@@ -1,7 +1,7 @@
 import { esc, empty } from '../../core/util.js';
 import { S, savePrefs } from '../../core/store.js';
 import { render, toast } from '../../core/ui.js';
-import { AISLES, metaOf, fmtQty, guessAisle, productKey } from './model.js';
+import { AISLES, metaOf, fmtQty, qtyText, guessAisle, productKey, legacyKey, addQty } from './model.js';
 import { addShop } from './shop.js';
 import { addToWeek, weekParts, partsLabel } from './semaine.js';
 
@@ -12,26 +12,30 @@ import { addToWeek, weekParts, partsLabel } from './semaine.js';
 export const selected = () => (S.ui.rcSel || []).map(id => S.items.get(id)).filter(r => r && r.status !== 'trashed');
 export const partsOf = r => S.ui.rcParts[r.id] ?? metaOf(r).servings;
 
+// Ingrédients des recettes cochées, fusionnés par produit (singulier et pluriel confondus) ; les unités qui se
+// convertissent s'additionnent (200 g + 1 kg = 1,2 kg), une quantité absente rejoint la ligne du même produit.
 export function basketLines() {
-  const map = new Map();
+  const lines = [];
   for (const r of selected()) {
     const m = metaOf(r), k = partsOf(r) / (m.servings || 1);
     for (const g of m.ingredients) {
-      const key = productKey(g.name) + '|' + (g.unit || '');
-      const l = map.get(key) || { key, name: g.name, unit: g.unit || '', qty: null, from: [] };
-      if (g.qty != null) l.qty = (l.qty ?? 0) + g.qty * k;
+      if (!g.name?.trim()) continue;
+      const pk = productKey(g.name), add = { qty: g.qty == null ? null : g.qty * k, unit: g.unit || '' };
+      let l = null, sum = null;
+      for (const x of lines) if (x.pk === pk && (sum = addQty(x, add))) { l = x; break; }
+      if (l) Object.assign(l, sum);
+      else { l = { pk, name: g.name.trim(), ...addQty({ qty: null, unit: '' }, add), from: [] }; lines.push(l); }
       if (!l.from.includes(r.title)) l.from.push(r.title);
-      map.set(key, l);
     }
   }
   const rank = l => AISLES.indexOf(l.aisle);
-  return [...map.values()].map(l => ({ ...l, qty: l.qty == null ? null : Math.round(l.qty * 100) / 100, aisle: guessAisle(l.name) }))
+  return lines.map(l => ({ ...l, key: l.pk + '|' + (lines.filter(x => x.pk === l.pk).indexOf(l)), qty: l.qty == null ? null : Math.round(l.qty * 100) / 100, aisle: guessAisle(l.name) }))
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'fr'));
 }
-const haveOf = l => S.ui.pnHave[l.key] ?? (S.prefs.rcHave || []).includes(productKey(l.name));
+const haveOf = l => { const h = S.prefs.rcHave || []; return S.ui.pnHave[l.key] ?? (h.includes(productKey(l.name)) || h.includes(legacyKey(l.name))); };
 
 function line(l) {
-  const have = haveOf(l), q = [fmtQty(l.qty), l.unit].filter(Boolean).join(' ');
+  const have = haveOf(l), q = qtyText(l.qty, l.unit);
   return `<div class="pn-line ${have ? 'have' : ''}" data-act="pn-toggle" data-k="${esc(l.key)}"><div class="row-main"><div class="row-title">${esc(l.name)}${q ? ` <span class="sh-q">${esc(q)}</span>` : ''}</div><div class="sh-from">${esc(l.from.join(', '))}</div></div>
     <div class="seg small"><button type="button" class="${have ? 'on' : ''}" data-act="pn-set" data-k="${esc(l.key)}" data-v="1">Déjà là</button><button type="button" class="${have ? '' : 'on'}" data-act="pn-set" data-k="${esc(l.key)}" data-v="0">Acheter</button></div></div>`;
 }
@@ -75,7 +79,7 @@ export const panierActs = {
     for (const l of basketLines()) {
       const pk = productKey(l.name);
       if (haveOf(l)) { have.add(pk); continue; }
-      have.delete(pk);
+      have.delete(pk); have.delete(legacyKey(l.name));
       addShop({ title: l.name, meta: { qty: l.qty, unit: l.unit, aisle: l.aisle, stage: 'list' }, from: l.from });
       n++;
     }

@@ -3,7 +3,7 @@ import { S, ofKindAll } from '../../core/store.js';
 import { foyerView } from './foyer.js';
 import { panierView, partsOf } from './panier.js';
 import { semaineView, weekParts, partsLabel, WEEK_GOAL } from './semaine.js';
-import { KINDS, AISLES, aisleFor, metaOf, seasonOf, seasonOrder, inSeason, shopMeta, fmtQty, STORES } from './model.js';
+import { KINDS, AISLES, guessAisle, metaOf, seasonOf, seasonOrder, inSeason, shopMeta, fmtQty, qtyText, STORES } from './model.js';
 
 // ---------------------------------------------------------------------------
 // Banque de recettes : liste, recherche, filtres (favoris, tags, saison)
@@ -91,7 +91,7 @@ views.semaine = semaineView;
 // ---------------------------------------------------------------------------
 export function shopRow(it) {
   const m = shopMeta(it), done = it.status === 'done';
-  const q = [fmtQty(m.qty), m.unit].filter(Boolean).join(' '), promo = [m.price > 0 ? `${fmtQty(m.price)} €/kg` : '', S.ui.shSort === 'store' ? '' : m.store].filter(Boolean).join(' · ');
+  const q = qtyText(m.qty, m.unit), promo = [m.price > 0 ? `${fmtQty(m.price)} €/kg` : '', S.ui.shSort === 'store' ? '' : m.store].filter(Boolean).join(' · ');
   // toute la ligne coche ; la fiche s'ouvre par appui long ou par le bouton ⋯ (pas de zone morte entre les deux)
   return `<div class="row sh-row ${done ? 'done' : ''}" data-act="sh-check" data-long="edit" data-id="${it.id}">
     <button type="button" class="check ${done ? 'on' : ''}" aria-label="${done ? 'Remettre dans la liste' : 'Marquer comme pris'}"></button>
@@ -105,7 +105,7 @@ const sortChips = () => `<div class="chips scroll">${SORTS.map(([v, l]) => chip(
 
 // Rayons d'une liste de produits, dans l'ordre des rayons ; un rayon inconnu retombe dans Autre
 function byAisle(list) {
-  const groups = AISLES.map(a => [a, list.filter(i => aisleFor(i.title, shopMeta(i).aisle) === a).sort(byName)]).filter(([, l]) => l.length);
+  const groups = AISLES.map(a => [a, list.filter(i => guessAisle(i.title) === a).sort(byName)]).filter(([, l]) => l.length);
   const known = new Set(groups.flatMap(([, l]) => l.map(i => i.id)));
   const rest = list.filter(i => !known.has(i.id));
   if (rest.length) { const g = groups.find(([a]) => a === 'Autre'); if (g) g[1].push(...rest); else groups.push(['Autre', rest]); }
