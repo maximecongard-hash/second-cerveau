@@ -1,7 +1,7 @@
 import { esc, I, empty, chip, fmtDur } from '../../core/util.js';
 import { S, ofKindAll } from '../../core/store.js';
 import { foyerView } from './foyer.js';
-import { panierView, partsOf } from './panier.js';
+import { panierView, partsOf, selected, isSelected } from './panier.js';
 import { semaineView, weekParts, partsLabel, WEEK_GOAL } from './semaine.js';
 import { KINDS, AISLES, guessAisle, metaOf, seasonOf, seasonOrder, inSeason, shopMeta, fmtQty, qtyText, STORES } from './model.js';
 
@@ -15,7 +15,7 @@ const heart = on => `<button type="button" class="rc-heart ${on ? 'on' : ''}" ar
 export function recipeRow(r) {
   const m = metaOf(r), n = m.ingredients.length;
   const meta = [r.duration_min ? fmtDur(r.duration_min) : '', ...(r.tags || []).map(t => esc(t)), m.seasons.length ? esc(m.seasons.join(' / ')) : '', n ? `${n} ingrédient${n > 1 ? 's' : ''}` : ''].filter(Boolean);
-  const on = (S.ui.rcSel || []).includes(r.id);
+  const on = isSelected(r.id);
   // toute la ligne ajoute la recette au panier ; la fiche s'ouvre par appui long ou par le bouton ⋯
   return `<div class="row rc-row" data-act="rc-sel" data-long="edit" data-id="${r.id}">
     <button type="button" class="check ${on ? 'on' : ''}" aria-label="${on ? 'Retirer du panier' : 'Ajouter au panier'}"></button>
@@ -29,7 +29,7 @@ export function recipeRow(r) {
 // Carte de la banque : photo en haut (ou pastille neutre), titre et sous-ligne dessous.
 // Toucher = panier, appui long ou ⋯ = fiche, cœur = favori.
 export function recipeCard(r) {
-  const m = metaOf(r), on = (S.ui.rcSel || []).includes(r.id);
+  const m = metaOf(r), on = isSelected(r.id);
   const sub = [`${m.servings} pers.`, m.seasons.length ? m.seasons.join(' / ') : ''].filter(Boolean).map(esc).join(' · ');
   return `<div class="rc-card ${on ? 'sel' : ''}" data-act="rc-sel" data-long="edit" data-id="${r.id}">
     <div class="rc-ph">${r.image_path ? `<img data-img="${esc(r.image_path)}" alt="" loading="lazy">` : `<span class="rc-ph-none">${I.camera}</span>`}
@@ -72,8 +72,8 @@ function seasonChips() {
 }
 
 function selBar() {
-  const n = (S.ui.rcSel || []).length;
-  const parts = weekParts((S.ui.rcSel || []).map(id => S.items.get(id)).filter(Boolean).map(r => ({ id: r.id, parts: partsOf(r) })));
+  const sel = selected(), n = sel.length;
+  const parts = weekParts(sel.map(r => ({ id: r.id, parts: partsOf(r) })));
   return n ? `<div class="rc-bar"><span class="muted small">${n} recette${n > 1 ? 's' : ''} · <span class="${parts >= WEEK_GOAL ? 'wk-ok' : ''}">${partsLabel(parts)}</span></span><button class="link" data-act="rc-sel-clear">Vider</button><button class="btn primary" data-act="rc-prepare">Préparer les courses</button></div>` : '';
 }
 export const views = {};
@@ -82,7 +82,7 @@ views.recettes = () => ({
   html: `<input id="rc-q" class="search" type="search" placeholder="Rechercher une recette ou un ingrédient" value="${esc(S.ui.rcQuery)}" data-live="recipes" autocomplete="off">
     ${filterChips()}${seasonChips()}
     <div id="rc-list" class="list">${recipesList()}</div>${selBar()}`,
-  fab: (S.ui.rcSel || []).length ? undefined : 'recipe'
+  fab: selected().length ? undefined : 'recipe'
 });
 views.panier = panierView;
 views.semaine = semaineView;

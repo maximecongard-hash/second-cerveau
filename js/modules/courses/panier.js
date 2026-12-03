@@ -8,9 +8,24 @@ import { addToWeek, weekParts, partsLabel } from './semaine.js';
 // ---------------------------------------------------------------------------
 // Panier : les recettes cochées, leurs ingrédients fusionnés, puis le tri « déjà là / à acheter » avant la liste.
 // Les produits marqués « déjà là » sont retenus (S.prefs.rcHave) et pré-cochés la fois suivante.
+// La sélection en cours est gardée dans les préférences (S.prefs.rcBasket = { sel: [id], parts: { id: n }, have: { ligne: bool } }) :
+// elle survit à la fermeture de l'app et n'est vidée qu'à l'envoi vers la liste, par « Vider », ou quand on retire la dernière recette.
 // ---------------------------------------------------------------------------
-export const selected = () => (S.ui.rcSel || []).map(id => S.items.get(id)).filter(r => r && r.status !== 'trashed');
-export const partsOf = r => S.ui.rcParts[r.id] ?? metaOf(r).servings;
+const emptyBasket = () => ({ sel: [], parts: {}, have: {} });
+const basket = () => ({ ...emptyBasket(), ...S.prefs.rcBasket });
+// une recette supprimée entre-temps est ignorée, puis oubliée à la prochaine modification du panier
+export const selected = () => basket().sel.map(id => S.items.get(id)).filter(r => r && r.status !== 'trashed');
+export const isSelected = id => basket().sel.includes(id);
+export const partsOf = r => basket().parts[r.id] ?? metaOf(r).servings;
+// Plus aucune recette : les réglages partent avec la sélection
+function saveBasket(change) {
+  const b = { ...basket(), ...change };
+  b.sel = b.sel.filter(id => { const r = S.items.get(id); return r && r.status !== 'trashed'; });
+  b.parts = Object.fromEntries(Object.entries(b.parts).filter(([id]) => b.sel.includes(id)));
+  S.prefs.rcBasket = b.sel.length ? b : emptyBasket();
+  savePrefs();
+}
+const setHave = (key, v) => saveBasket({ have: { ...basket().have, [key]: v } });
 
 // Ingrédients des recettes cochées, fusionnés par produit (singulier et pluriel confondus) ; les unités qui se
 // convertissent s'additionnent (200 g + 1 kg = 1,2 kg), une quantité absente rejoint la ligne du même produit.
@@ -32,7 +47,7 @@ export function basketLines() {
   return lines.map(l => ({ ...l, key: l.pk + '|' + (lines.filter(x => x.pk === l.pk).indexOf(l)), qty: l.qty == null ? null : Math.round(l.qty * 100) / 100, aisle: guessAisle(l.name) }))
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'fr'));
 }
-const haveOf = l => { const h = S.prefs.rcHave || []; return S.ui.pnHave[l.key] ?? (h.includes(productKey(l.name)) || h.includes(legacyKey(l.name))); };
+const haveOf = l => { const h = S.prefs.rcHave || []; return basket().have[l.key] ?? (h.includes(productKey(l.name)) || h.includes(legacyKey(l.name))); };
 
 function line(l) {
   const have = haveOf(l), q = qtyText(l.qty, l.unit);
@@ -58,20 +73,22 @@ export function panierView() {
 
 export const panierActs = {
   'rc-sel': el => {
-    const id = el.dataset.id, sel = S.ui.rcSel || [];
-    S.ui.rcSel = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id];
+    const id = el.dataset.id;
+    // panier vide (ou dont toutes les recettes ont été supprimées) : on repart sans anciens réglages
+    const b = selected().length ? basket() : emptyBasket();
+    saveBasket({ ...b, sel: b.sel.includes(id) ? b.sel.filter(x => x !== id) : [...b.sel, id] });
     render();
   },
-  'rc-sel-clear': () => { S.ui.rcSel = []; render(); },
-  'rc-prepare': () => { S.ui.pnHave = {}; location.hash = '#/panier'; },
+  'rc-sel-clear': () => { saveBasket(emptyBasket()); render(); },
+  'rc-prepare': () => { location.hash = '#/panier'; },
   'pn-parts': el => {
     const r = S.items.get(el.dataset.id);
-    if (r) S.ui.rcParts[r.id] = Math.max(1, Math.min(99, partsOf(r) + +el.dataset.d));
+    if (r) saveBasket({ parts: { ...basket().parts, [r.id]: Math.max(1, Math.min(99, partsOf(r) + +el.dataset.d)) } });
     render();
   },
   // toute la ligne bascule entre « Déjà là » et « Acheter »
-  'pn-toggle': el => { const l = basketLines().find(x => x.key === el.dataset.k); if (l) S.ui.pnHave[l.key] = !haveOf(l); render(); },
-  'pn-set': el => { S.ui.pnHave[el.dataset.k] = el.dataset.v === '1'; render(); },
+  'pn-toggle': el => { const l = basketLines().find(x => x.key === el.dataset.k); if (l) setHave(l.key, !haveOf(l)); render(); },
+  'pn-set': el => { setHave(el.dataset.k, el.dataset.v === '1'); render(); },
   'pn-send': () => {
     const have = new Set(S.prefs.rcHave || []);
     addToWeek(selected().map(r => ({ id: r.id, parts: partsOf(r) })));
@@ -84,8 +101,7 @@ export const panierActs = {
       n++;
     }
     S.prefs.rcHave = [...have];
-    S.ui.rcSel = []; S.ui.rcParts = {}; S.ui.pnHave = {};
-    savePrefs();
+    saveBasket(emptyBasket());
     location.hash = '#/courses';
     toast(n ? `${n} produit${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} à la liste` : 'Rien à acheter');
   }
