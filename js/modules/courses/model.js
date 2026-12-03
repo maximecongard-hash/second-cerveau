@@ -7,7 +7,7 @@ import { S } from '../../core/store.js';
 //   { servings, seasons: ['Automne', ...], ingredients: [{ id, qty, unit, name }] }
 // `seasons` vide = toute l'année. `qty` est un nombre ou null (« sel », « un peu de »).
 // ---------------------------------------------------------------------------
-export const KINDS = ['recipe', 'shop_item', 'foyer'];
+export const KINDS = ['recipe', 'shop_item', 'foyer', 'week_dish'];
 export const SEASONS = ['Printemps', 'Été', 'Automne', 'Hiver'];
 export const QUICK_TAGS = ['Rapide', 'Batch cooking'];
 export const UNITS = ['g', 'kg', 'mg', 'ml', 'cl', 'l', 'c. à s.', 'c. à c.', 'pincée', 'sachet', 'boîte', 'gousse', 'tranche', 'botte'];
