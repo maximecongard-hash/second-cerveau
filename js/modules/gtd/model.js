@@ -144,6 +144,8 @@ export function spawnNext(t) {
     remind_at: t.remind_at ? shiftDays(t.remind_at, daysBetween(base, next)) : null
   });
   if (!t.scheduled_date && !t.due_date) copy.scheduled_date = next;
+  // créneau de travail : l'action associée n'est reprise que si elle est encore ouverte
+  if (t.kind === 'work' && copy.meta?.task && !openTaskOf(t)) copy.meta = { ...copy.meta, task: null };
   saveItem(copy);
   return copy;
 }
@@ -190,6 +192,37 @@ export function complete(id) {
   toast(spawned ? `Terminé · prochaine le ${fmtDate(spawned.scheduled_date || spawned.due_date)}` : 'Terminé', () => {
     patch(id, { status: prev, completed_at: null, completed_by: null });
     if (spawned) patch(spawned.id, { status: 'trashed' });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Créneau de travail sur un projet (kind 'work') : parent_id = projet, meta.task = action associée.
+// Ce n'est pas une action : rien ne change sur le projet.
+// ---------------------------------------------------------------------------
+export const workName = w => S.items.get(w.parent_id)?.title || w.title;
+export function workTask(w) {
+  const t = w.meta?.task && S.items.get(w.meta.task);
+  return t && t.kind === 'task' && t.status !== 'trashed' && t.parent_id === w.parent_id ? t : null;
+}
+export const openTaskOf = w => { const t = workTask(w); return t && t.status !== 'done' ? t : null; };
+export const worksOn = test => ofKindAll('work').filter(w => w.scheduled_date && S.items.get(w.parent_id)?.status !== 'trashed' && test(w));
+// Termine le créneau, et l'action associée seulement si on le demande ; « Annuler » revient sur les deux
+export function finishWork(id, withTask) {
+  const w = S.items.get(id);
+  if (!w) return;
+  const done = () => ({ status: 'done', completed_at: nowIso(), completed_by: meId() });
+  const back = [], made = [];
+  const close = (it, extra = {}) => {
+    back.push([it.id, { status: it.status, completed_at: null, completed_by: null }]);
+    patch(it.id, { ...done(), ...extra });
+    if (it.recurrence) made.push(spawnNext(it));
+  };
+  const t = withTask ? openTaskOf(w) : null;
+  if (t) close(t, stopPatch(t)); // l'action d'abord : la copie répétée du créneau ne la reprend pas
+  close(w);
+  toast(t ? 'Créneau et action terminés' : 'Créneau terminé', () => {
+    back.forEach(([i, p]) => patch(i, p));
+    made.forEach(c => patch(c.id, { status: 'trashed' }));
   });
 }
 

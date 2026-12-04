@@ -1,10 +1,10 @@
 import { esc, I, empty, sec, chip, md, today, ymd, parseYmd, addDays, daysBetween, cap, domain, plural, fmtDate, fmtDur, fmtAgo, FMT_LONG } from '../../core/util.js';
 import { S, live, liveAll, ofKind, ofKindAll, byTitle, canEdit, isMine } from '../../core/store.js';
 import { kindOwner, viewOwner, isEnabled, fromModules } from '../../core/modules.js';
-import { inboxItems, areas, projectsBy, nextActions, hasNextAction, topOf, sortTasks, timeStats } from './model.js';
+import { inboxItems, areas, projectsBy, nextActions, hasNextAction, topOf, sortTasks, timeStats, worksOn } from './model.js';
 import { historyHTML } from './history.js';
 import { actionsHTML, friseHTML, sectionOptions } from './frise.js';
-import { taskRow, starBtn, projectRow, projectCard, planBtn } from './rows.js';
+import { taskRow, starBtn, projectRow, projectCard, planBtn, workRow } from './rows.js';
 import { linkedSection, itemRow } from '../../core/links.js';
 import { sharedWithMe, shareMeta, personName } from '../../core/share.js';
 
@@ -106,6 +106,11 @@ views.today = () => {
   const agLink = ag && isEnabled(ag) ? `<a class="link" href="#/agenda" data-act="ag-open" data-d="${day}">Voir la grille</a>` : '';
   if (timed.length) html += sec('Agenda', `<div class="timeline">${timed.map(t => `<div class="slot"><div class="slot-time">${t.scheduled_time}</div>${taskRow(t, { extra: starBtn(t, day) })}</div>`).join('')}</div>`, agLink);
 
+  // créneaux de travail sur un projet : ceux du jour, et ceux restés ouverts avant aujourd'hui
+  const works = worksOn(w => (w.scheduled_date === day && (w.status === 'active' || w.status === 'done')) || (isToday && w.status === 'active' && w.scheduled_date < day))
+    .sort((a, b) => (a.scheduled_date + (a.scheduled_time || '')).localeCompare(b.scheduled_date + (b.scheduled_time || '')));
+  if (works.length) html += sec('Travail sur projet', works.map(w => workRow(w, { showDate: w.scheduled_date !== day })).join(''));
+
   // sections des autres modules actifs (séances de sport…)
   html += fromModules('todayRows', day).join('');
 
@@ -189,7 +194,7 @@ views.project = id => {
       <div class="row-meta"><span>${statusLabel}</span>${area ? `<span class="m-proj">${esc(area.title)}</span>` : ''}${p.due_date ? `<span class="m-due">Échéance ${fmtDate(p.due_date).toLowerCase()}</span>` : ''}${p.review_date ? `<span class="${p.review_date <= today() ? 'warn' : ''}">Revue ${fmtDate(p.review_date).toLowerCase()}</span>` : ''}${shareMeta(p)}${ro ? '<span>Lecture seule</span>' : ''}</div>
       ${p.outcome ? `<div class="outcome"><span>Résultat attendu</span>${esc(p.outcome)}</div>` : ''}
       ${p.body ? `<div class="md">${md(p.body)}</div>` : ''}
-      <div class="btn-row"><button class="btn" data-act="edit" data-id="${p.id}">${ro ? 'Détails' : 'Modifier'}</button>${isMine(p) ? `<button class="btn" data-act="share-open" data-id="${p.id}">Partager</button>` : ''}${p.status !== 'done' && !ro ? `<button class="btn" data-act="proj-done" data-id="${p.id}">Projet terminé</button>` : ''}</div>
+      <div class="btn-row"><button class="btn" data-act="edit" data-id="${p.id}">${ro ? 'Détails' : 'Modifier'}</button>${p.status !== 'done' && !ro ? `<button class="btn" data-act="work-new" data-id="${p.id}">Programmer</button>` : ''}${isMine(p) ? `<button class="btn" data-act="share-open" data-id="${p.id}">Partager</button>` : ''}${p.status !== 'done' && !ro ? `<button class="btn" data-act="proj-done" data-id="${p.id}">Projet terminé</button>` : ''}</div>
     </div>`;
   if (!isMine(p)) html += `<div class="banner soft">Projet de ${esc(personName(p.user_id))}</div>`;
   if (p.status === 'clarify') html += `<div class="banner warn">À clarifier : précise le résultat attendu et la prochaine action, puis passe le projet en Actif. <button class="link" data-act="proj-activate" data-id="${p.id}">Activer</button></div>`;

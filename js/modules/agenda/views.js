@@ -15,7 +15,9 @@ const FMT_COL = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numer
 
 export const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 export const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
-const shown = i => i.status !== 'someday';
+const shown = i => i.status !== 'someday' && !(i.kind === 'work' && S.items.get(i.parent_id)?.status === 'trashed');
+// Un créneau de travail porte le nom actuel de son projet
+const nameOf = i => (i.kind === 'work' && S.items.get(i.parent_id)?.title) || i.title;
 
 // Numéro de semaine ISO (le jeudi de la semaine décide de l'année)
 export function weekNum(day) {
@@ -87,11 +89,16 @@ function block(i, a, compact) {
   const done = i.status === 'done';
   const dur = i.duration_min || DEFAULT_DUR;
   const h = Math.max(MIN_H, dur * PX_MIN - 2);
-  const label = i.kind === 'task' ? '' : `<span class="ag-kind">${esc(kindLabel(i.kind))}</span>`;
-  return `<button class="ag-ev ag-k-${esc(i.kind)} ${done ? 'done' : ''} ${i.focus ? 'top' : ''} ${h < 40 ? 'short' : ''} ${dueLate(i, i.scheduled_date) ? 'due' : ''}" data-act="edit" data-id="${i.id}" data-drag
+  const work = i.kind === 'work';
+  const label = i.kind === 'task' ? '' : `<span class="ag-kind">${work ? 'Projet' : esc(kindLabel(i.kind))}</span>`;
+  const act = work && i.meta?.task && S.items.get(i.meta.task);
+  const sub = act && act.status !== 'trashed' && act.parent_id === i.parent_id ? `<span class="ag-sub">↳ ${esc(act.title)}</span>` : '';
+  const check = `<span class="ag-act" role="button" data-act="toggle" data-id="${i.id}" aria-label="Terminer">${I.check}</span>`;
+  return `<button class="ag-ev ag-k-${esc(i.kind)} ${done ? 'done' : ''} ${i.focus ? 'top' : ''} ${h < 40 ? 'short' : ''} ${sub && h < 62 ? 'tight' : ''} ${dueLate(i, i.scheduled_date) ? 'due' : ''}" data-act="edit" data-id="${i.id}" data-drag
       style="top:${(i._s - a) * PX_MIN + 1}px;height:${h}px;left:calc(${(i.col / i.n) * 100}% + 1px);width:calc(${100 / i.n}% - 2px)">
     <span class="ag-time">${i.scheduled_time}${!compact && i.duration_min ? ` · ${fmtDur(i.duration_min)}` : ''}</span>
-    <span class="ag-title">${label}${esc(i.title) || '<i>Sans titre</i>'}</span>
+    <span class="ag-title">${label}${esc(nameOf(i)) || '<i>Sans titre</i>'}</span>${sub}
+    ${work && !done ? `<span class="ag-acts">${check}</span>` : ''}
     ${i.kind === 'task' && !done ? `<span class="ag-acts"><span class="ag-act ${i.timer_started_at ? 'on' : ''}" role="button" data-act="timer-toggle" data-id="${i.id}" aria-label="${i.timer_started_at ? 'Pause du chrono' : 'Lancer le chrono'}">${i.timer_started_at ? I.pause : I.play}</span><span class="ag-act" role="button" data-act="toggle" data-id="${i.id}" aria-label="Terminer">${I.check}</span></span>` : ''}
     <span class="ag-rs" aria-hidden="true"></span>
   </button>`;
@@ -128,14 +135,14 @@ function gutter(a, b) {
   return `<div class="ag-gutter" style="height:${(b - a) * PX_MIN}px">${h}</div>`;
 }
 
-const chipOf = (i, extra = '') => `<button class="ag-chip ${i.focus ? 'top' : ''} ${extra ? 'due' : ''}" data-act="edit" data-id="${i.id}">${extra}${esc(i.title) || '<i>Sans titre</i>'}</button>`;
+const chipOf = (i, extra = '') => `<button class="ag-chip ${i.focus ? 'top' : ''} ${extra ? 'due' : ''}" data-act="edit" data-id="${i.id}">${extra}${esc(nameOf(i)) || '<i>Sans titre</i>'}</button>`;
 const extChip = e => `<button class="ag-chip ext" data-act="ag-event" data-eid="${esc(e.id)}">${esc(e.title) || '<i>Sans titre</i>'}</button>`;
 
 // Panneau de tâches à glisser dans la grille (tablette et ordinateur, masqué sur téléphone par le CSS)
 const planned = () => live().filter(i => isSchedulable(i) && i.status === 'active' && !i.scheduled_time);
 function card(i) {
   const meta = [i.duration_min ? fmtDur(i.duration_min) : '', i.due_date ? `éch. ${fmtDate(i.due_date).toLowerCase()}` : '', ...(i.contexts || [])].filter(Boolean).map(esc).join(' · ');
-  return `<div class="ag-task ${i.focus ? 'top' : ''}" data-drag data-act="edit" data-id="${i.id}"><div class="ag-task-title">${esc(i.title) || '<i>Sans titre</i>'}</div>${meta ? `<div class="ag-task-meta">${meta}</div>` : ''}</div>`;
+  return `<div class="ag-task ${i.focus ? 'top' : ''}" data-drag data-act="edit" data-id="${i.id}"><div class="ag-task-title">${esc(nameOf(i)) || '<i>Sans titre</i>'}</div>${meta ? `<div class="ag-task-meta">${meta}</div>` : ''}</div>`;
 }
 const GROUPS = [['due', 'Échéance'], ['project', 'Projet'], ['ctx', 'Contexte']];
 const dueKey = i => (i.due_date ? (i.due_date <= today() ? 'En retard ou aujourd’hui' : i.due_date <= addDays(today(), 7) ? 'Cette semaine' : 'Plus tard') : 'Sans échéance');

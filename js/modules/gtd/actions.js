@@ -1,10 +1,10 @@
 import { $, today, addDays, fmtDate, nowIso } from '../../core/util.js';
 import { S, newItem, saveItem, patch, savePrefs, ofKind } from '../../core/store.js';
 import { SH, render, queueRender, route, openEditor, renderEditor, setField, closeSheet, toast } from '../../core/ui.js';
-import { complete, clarify, moveInDay, evening, remindPreset, nextOrder, toggleFocus, timerStart, timerPause, timerReset, refreshEndAt, recRuleOf } from './model.js';
+import { complete, clarify, moveInDay, evening, remindPreset, nextOrder, toggleFocus, timerStart, timerPause, timerReset, refreshEndAt, recRuleOf, openTaskOf, finishWork } from './model.js';
 import { loadEvents } from './history.js';
 import { setMeta } from './frise.js';
-import { openMove, createAndEdit, openCapture, saveCapture, openPicker, renderPicker, pickSel } from './sheets.js';
+import { openMove, createAndEdit, openCapture, saveCapture, openPicker, renderPicker, pickSel, openWorkEnd } from './sheets.js';
 
 // ---------------------------------------------------------------------------
 // Actions GTD (data-act) et formulaires (data-form)
@@ -18,8 +18,30 @@ export function fab(v) {
   else if (v.startsWith('proj-task:')) openCapture({ kind: 'task', parent_id: v.split(':')[1], label: 'Action du projet' });
 }
 
+// Nouveau créneau de travail : le projet peut être choisi ensuite dans la fiche
+export function newWork({ project = null, day = today(), time } = {}) {
+  const d = new Date(), m = Math.min(23 * 60 + 30, Math.ceil((d.getHours() * 60 + d.getMinutes() + 1) / 30) * 30);
+  const t = time || `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  createAndEdit({ kind: 'work', parent_id: project, title: S.items.get(project)?.title || '', scheduled_date: day, scheduled_time: t, duration_min: 60 });
+}
+// Cocher : un créneau avec une action encore ouverte demande quoi terminer
+function toggle(id) {
+  const it = S.items.get(id);
+  if (it?.kind !== 'work' || it.status === 'done') {
+    complete(id);
+    if (SH.mode === 'editor' && SH.editingId === id) renderEditor();
+    return;
+  }
+  const t = openTaskOf(it);
+  if (t) { openWorkEnd(it, t); return; }
+  if (SH.mode === 'editor') closeSheet();
+  finishWork(id, false);
+}
+
 export const acts = {
-  toggle: el => complete(el.dataset.id),
+  toggle: el => toggle(el.dataset.id),
+  'work-new': el => newWork({ project: el.dataset.id }),
+  'work-end': el => { closeSheet(); finishWork(el.dataset.id, el.dataset.v === 'both'); },
   kind: el => {
     const it = S.items.get(SH.editingId);
     const kind = el.dataset.v;

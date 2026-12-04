@@ -36,7 +36,7 @@ function renderSlot() {
   const untimed = untimedOn(day), next = nextActions().slice(0, 40);
   // Éléments des autres modules plaçables sans date (séances à caler) et leurs boutons de création
   const others = live().filter(i => i.kind !== 'task' && isSchedulable(i) && i.status === 'active' && !i.scheduled_date).slice(0, 40);
-  const makers = enabledModules().filter(m => m.createAt && m.kinds).map(m => `<button type="button" class="chip" data-act="ag-new-kind" data-v="${m.kinds[0]}">+ ${esc(m.kindLabel?.[m.kinds[0]] || m.label)}</button>`).join('');
+  const makers = enabledModules().filter(m => m.createAt && m.kinds).flatMap(m => (m.createKinds || [m.kinds[0]]).map(k => `<button type="button" class="chip" data-act="ag-new-kind" data-v="${k}">+ ${esc(m.kindLabel?.[k] || m.label)}</button>`)).join('');
   sheet.innerHTML = `${sheetHead(fmtDate(day), { cancel: true, ok: null })}
     <div class="ag-slot-time"><label for="ag-time">Heure</label><input type="time" id="ag-time" value="${t}" step="300"></div>
     ${kindOwner('task') ? `<form class="inline-add" data-form="ag-new"><input id="ag-new" placeholder="+ Nouvelle tâche à cette heure" enterkeyhint="done" autocomplete="off"></form>` : ''}

@@ -6,7 +6,7 @@ import { refreshEndAt, fmtClock, spentSec, DEFAULT_AREAS, inboxItems, areas, mig
 import { anyRow } from './rows.js';
 import { views } from './views.js';
 import { editorHTML, setField } from './sheets.js';
-import { acts, forms, fab, onChange } from './actions.js';
+import { acts, forms, fab, onChange, newWork } from './actions.js';
 
 // ---------------------------------------------------------------------------
 // Module « Organisation » : le GTD d'origine (inbox, aujourd'hui, actions, projets)
@@ -64,8 +64,12 @@ registerModule({
     ['projects', 'Projets', I.folder]
   ],
   tabOf: { clarify: 'inbox', project: 'projects', evening: 'today' },
-  kinds: ['inbox', 'task', 'project', 'area', 'section', 'plog'],
-  kindLabel: { inbox: 'Inbox', task: 'Tâche', project: 'Projet', area: 'Domaine', section: 'Section', plog: 'Frise' },
+  kinds: ['inbox', 'task', 'project', 'area', 'section', 'plog', 'work'],
+  schedulable: ['work'],
+  endNotify: ['work'],
+  createKinds: ['work'],
+  createAt: (kind, day, time) => newWork({ day, time }),
+  kindLabel: { inbox: 'Inbox', task: 'Tâche', project: 'Projet', area: 'Domaine', section: 'Section', plog: 'Frise', work: 'Travail sur un projet' },
   views, acts, forms, fab,
   prefs: {
     contexts: ['@maison', '@bureau', '@ordi', '@tél', '@courses', '@dehors'],
@@ -88,7 +92,7 @@ registerModule({
   editor: editorHTML,
   setField,
   row: anyRow,
-  searchable: it => !['area', 'section', 'plog'].includes(it.kind),
+  searchable: it => !['area', 'section', 'plog', 'work'].includes(it.kind),
   settings,
   settingsMeta: 'Contextes · domaines',
   notifSettings,
