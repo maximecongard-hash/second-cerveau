@@ -2,13 +2,14 @@ import { sb } from '../../core/config.js';
 import { ymd, pad, plural } from '../../core/util.js';
 import { S, newItem, saveItem, patch } from '../../core/store.js';
 import { render, toast } from '../../core/ui.js';
-import { SPORTS, EXERCISE_SPORTS, workouts, logs, logWorkout } from './model.js';
+import { SPORTS, EXERCISE_SPORTS, workouts, logs, logWorkout, logIdOf } from './model.js';
 import { isFit, parseFit } from './fit.js';
 
 // ---------------------------------------------------------------------------
 // Import de séances faites depuis un fichier FIT, TCX ou GPX (export de l'app COROS), lu dans l'appareil :
 // rien n'est envoyé ailleurs qu'à la base de Brain, comme n'importe quelle séance saisie.
-// Chaque séance importée garde meta.result.ext_id (« file: » + heure de départ) : la déposer deux fois ne la double pas.
+// Chaque séance importée garde meta.result.ext_id (« file: » + heure de départ). Deux départs à 2 minutes ou moins
+// sont la même activité (même sortie en FIT, TCX ou GPX) : la déposer deux fois ne la double pas.
 // ---------------------------------------------------------------------------
 const named = (root, name) => [...root.getElementsByTagNameNS('*', name)];
 const text = (root, name) => named(root, name)[0]?.textContent?.trim() || '';
@@ -75,12 +76,50 @@ export function parseActivities(xml) {
 }
 
 
-// Range une activité : complète la séance prévue du même jour et du même sport, sinon crée une séance faite
+const SAME_START_MS = 120000;
+const startOf = w => Date.parse(String(w.meta?.result?.ext_id || '').replace(/^file:/, ''));
+// Déjà là ? Une séance dont la trace d'historique est à la corbeille peut être réimportée.
+const imported = start => [...logs(), ...workouts().filter(w => S.items.get(logIdOf(w.id))?.status !== 'trashed')]
+  .some(w => Math.abs(startOf(w) - start) <= SAME_START_MS);
+
+// Identifiant tiré du compte et de la minute de départ : deux appareils pas encore synchronisés créent la même ligne
+export function activityId(owner, start) {
+  const key = `${owner}|${start.toISOString().slice(0, 16)}`;
+  let hex = '';
+  for (let seed = 0; seed < 4; seed++) {
+    let h = 0x811c9dc5 ^ seed;
+    for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
+    hex += (h >>> 0).toString(16).padStart(8, '0');
+  }
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
+}
+
+// Séance notée à la main qui correspond : même jour, même sport, sans données de montre, durée à 25 % près
+function manualTwin(a, day) {
+  if (!a.dur_s) return null;
+  const secs = w => w.meta?.result?.dur_s || (w.duration_min || 0) * 60;
+  const gap = w => Math.abs(secs(w) - a.dur_s) / secs(w);
+  return logs().filter(w => w.scheduled_date === day && w.meta?.sport === a.sport && !w.meta?.result?.ext_id && secs(w) && gap(w) <= 0.25)
+    .sort((x, y) => gap(x) - gap(y))[0] || null;
+}
+
+// Ajoute les mesures de la montre ; titre, durée notée, ressenti, RPE et note restent ceux de la saisie
+function addMeasures(log, measures) {
+  const merge = it => {
+    const old = it.meta?.result || {};
+    patch(it.id, { meta: { ...it.meta, result: { ...old, ...measures, dur_s: old.dur_s || measures.dur_s } } }, { render: false });
+  };
+  merge(log);
+  const origin = workouts().find(w => logIdOf(w.id) === log.id);
+  if (origin) merge(origin);
+}
+
+// Range une activité : complète la séance notée à la main ou prévue du même jour et du même sport, sinon crée une séance faite
 export function importActivity(a) {
   if (isNaN(a.start) || (a.dur_s < 60 && !a.dist_m)) return 'skip';
   const ext = 'file:' + a.start.toISOString();
   const all = workouts();
-  if ([...all, ...logs()].some(w => w.meta?.result?.ext_id === ext)) return 'dup';
+  if (imported(a.start.getTime())) return 'dup';
   const endurance = !!SPORTS[a.sport]?.endurance;
   const result = { dur_s: a.dur_s || null, dist_m: endurance && a.dist_m ? a.dist_m : null, avg_hr: a.avg_hr || null, rpe: null, feeling: null, note: '', source: 'coros', ext_id: ext };
   // Mesures en plus, présentes surtout dans un FIT
@@ -88,6 +127,12 @@ export function importActivity(a) {
   if (a.kcal) result.kcal = a.kcal;
   if (a.asc_m) result.asc_m = a.asc_m;
   const day = ymd(a.start), time = `${pad(a.start.getHours())}:${pad(a.start.getMinutes())}`;
+  const twin = manualTwin(a, day);
+  if (twin) {
+    const measures = Object.fromEntries(Object.entries(result).filter(([k, v]) => v != null && !['rpe', 'feeling', 'note'].includes(k)));
+    addMeasures(twin, measures);
+    return 'merged';
+  }
   const planned = all.filter(w => w.status === 'active' && w.scheduled_date === day && w.meta?.sport === a.sport)
     .sort((x, y) => (x.scheduled_time || '').localeCompare(y.scheduled_time || ''))[0];
   if (planned) {
@@ -98,8 +143,11 @@ export function importActivity(a) {
   const meta = { sport: a.sport, goal: '', result };
   if (EXERCISE_SPORTS.includes(a.sport)) meta.exercises = []; else meta.blocks = [];
   // Séance non prévue : seulement un objet figé dans l'historique, pas de séance
+  const id = activityId(S.uid || S.user?.id, a.start);
+  const known = S.items.get(id);
+  if (known && known.status !== 'trashed') return 'dup';
   saveItem(newItem({
-    kind: 'workout_log', status: 'done', title: a.name || SPORTS[a.sport].label, scheduled_date: day, scheduled_time: time,
+    id, kind: 'workout_log', status: 'done', title: a.name || SPORTS[a.sport].label, scheduled_date: day, scheduled_time: time,
     duration_min: Math.max(1, Math.round((a.dur_s || 60) / 60)), completed_at: a.start.toISOString(), source: 'import', meta
   }), { render: false });
   return 'added';
@@ -112,6 +160,7 @@ const summary = n => {
   const parts = [];
   if (n.added) parts.push(plural(n.added, 'séance ajoutée', 'séances ajoutées'));
   if (n.matched) parts.push(plural(n.matched, 'rapprochée d’une séance prévue', 'rapprochées de séances prévues'));
+  if (n.merged) parts.push(plural(n.merged, 'ajoutée à ta séance notée à la main', 'ajoutées à tes séances notées à la main'));
   if (n.dup) parts.push(plural(n.dup, 'déjà importée', 'déjà importées'));
   if (n.skip) parts.push(plural(n.skip, 'ignorée', 'ignorées'));
   return parts.join(', ');
@@ -126,7 +175,7 @@ export async function pullActivityInbox(client = sb) {
   try {
     const { data: rows, error } = await client.from('activity_inbox').select('id,path').order('created_at').limit(20);
     if (error || !rows?.length) return;
-    const n = { added: 0, matched: 0, dup: 0, skip: 0 };
+    const n = { added: 0, merged: 0, matched: 0, dup: 0, skip: 0 };
     let bad = 0;
     for (const r of rows) {
       const { data: blob, error: e } = await client.storage.from('captures').download(r.path);
@@ -146,7 +195,7 @@ export async function pullActivityInbox(client = sb) {
 export async function importFiles(input) {
   const files = [...input.files];
   input.value = '';
-  const n = { added: 0, matched: 0, dup: 0, skip: 0 }, errors = [];
+  const n = { added: 0, merged: 0, matched: 0, dup: 0, skip: 0 }, errors = [];
   for (const f of files) {
     try { for (const a of activitiesFromBytes(new Uint8Array(await f.arrayBuffer()))) n[importActivity(a)]++; }
     catch (e) { errors.push(`${f.name} : ${e.message || e}`); }
