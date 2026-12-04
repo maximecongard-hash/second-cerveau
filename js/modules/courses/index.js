@@ -11,7 +11,7 @@ import { addProduct, findOnList } from './shop.js';
 import { panierActs } from './panier.js';
 import { STARTERS } from './starters.js';
 import { createFoyer, inFoyer } from './foyer.js';
-import { toggleDone, toggleWeek, clearDone } from './semaine.js';
+import { toggleDone, toggleWeek, clearDone, syncWeek } from './semaine.js';
 
 // ---------------------------------------------------------------------------
 // Module « Courses » : banque de recettes, panier, liste de courses, foyer partagé.
@@ -97,7 +97,7 @@ const forms = {
 
 function settings() {
   const have = S.prefs.rcHave || [], aisles = Object.entries(S.prefs.rcAisles || {}).sort((a, b) => a[1].n.localeCompare(b[1].n, 'fr'));
-  return sec('Foyer', `<div class="muted small pad">Recettes et liste de courses, à partager avec les personnes de ton choix.</div>
+  return sec('Foyer', `<div class="muted small pad">Recettes, semaine et liste de courses, à partager avec les personnes de ton choix.</div>
       <div class="btn-row"><a class="btn" href="#/foyer">Foyer et partage</a></div>`) +
     sec('Rayons', `<div class="muted small pad">Le rayon est deviné d’après le nom du produit. Ici, tu imposes un rayon pour un produit : il sera retenu, au pluriel comme au singulier.</div>
       <form class="inline-add" data-form="rc-aisle-add"><input placeholder="+ Produit (courgette)" autocomplete="off"><select>${aisleOpts('Autre')}</select><button class="btn" type="submit">Ajouter</button></form>
@@ -127,12 +127,13 @@ registerModule({
   tabOf: { foyer: 'courses', panier: 'recettes' },
   menu: () => [['#/foyer', 'Foyer et partage']],
   views, acts, forms, fab,
-  prefs: { rcHave: [], rcAisles: {}, rcWeek: { w: '', l: [] } },
-  ui: { rcQuery: '', rcFilter: 'all', rcSeason: null, rcSel: [], rcParts: {}, pnHave: {}, shSort: 'aisle' },
+  afterSync: syncWeek,
+  prefs: { rcHave: [], rcAisles: {}, rcWeek: { w: '', l: [] }, rcBasket: { sel: [], parts: {}, have: {} } },
+  ui: { rcQuery: '', rcFilter: 'all', rcSeason: null, shSort: 'aisle' },
   editor: editorHTML,
   setField,
   row: it => (it.kind === 'shop_item' ? shopRow(it) : recipeRow(it)),
-  searchable: it => it.kind !== 'foyer',
+  searchable: it => !['foyer', 'week_dish'].includes(it.kind),
   keepKinds: ['foyer'],
   settings,
   settingsMeta: 'Foyer · rayons · placard',
