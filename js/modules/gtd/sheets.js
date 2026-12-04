@@ -1,11 +1,11 @@
 import { $, esc, I, chip, fRow, seg, sel, plural, today, fmtDate, fmtDur, domain, nowIso, empty } from '../../core/util.js';
-import { S, meId, NULLABLE, newItem, saveItem, patch, ofKind, byTitle } from '../../core/store.js';
+import { S, meId, NULLABLE, newItem, saveItem, patch, ofKind, ofKindAll, byTitle } from '../../core/store.js';
 import { uploadImage } from '../../core/images.js';
-import { SH, sheet, showSheet, closeSheet, openEditor, toast, sheetHead } from '../../core/ui.js';
+import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast, sheetHead } from '../../core/ui.js';
 import { linksBlock } from '../../core/links.js';
 import { shareBlock, firstName } from '../../core/share.js';
 import { kindOwner } from '../../core/modules.js';
-import { spentSec, fmtClock, areas, nextActions, nextOrder, sortTasks, spawnNext, recOptions, recText, slotEnd, recDraftFor, WEEK_DAYS, NTH, toLocalInput, fromLocalInput } from './model.js';
+import { spentSec, fmtClock, areas, nextActions, nextOrder, sortTasks, spawnNext, recOptions, recText, slotEnd, recDraftFor, workName, workTask, WEEK_DAYS, NTH, toLocalInput, fromLocalInput } from './model.js';
 import { loadEvents, historyHTML } from './history.js';
 import { pushHint } from '../../core/push.js';
 import { sectionOptions, setMeta, sectionEditor, logEditor, sectionsOf } from './frise.js';
@@ -34,6 +34,7 @@ export function editorHTML(it) {
   if (it.kind === 'section' || it.kind === 'plog') {
     return sheetHead('', { midHtml: `<span class="sheet-kind">${it.kind === 'section' ? 'Section' : 'Entrée de frise'}</span>` }) + (it.kind === 'section' ? sectionEditor(it) : logEditor(it));
   }
+  if (it.kind === 'work') return workEditor(it);
   const head = editorHead(it);
   const title = ph => `<input class="title-input" data-f="title" id="f-title" value="${esc(it.title)}" placeholder="${ph}" autocomplete="off">`;
   const tagsF = fRow('Tags', `<input data-f="tags" value="${esc((it.tags || []).join(', '))}" placeholder="séparés par des virgules" autocomplete="off">`);
@@ -94,6 +95,35 @@ export function editorHTML(it) {
 `;
 }
 
+// Fiche d'un créneau de travail sur un projet
+function workEditor(it) {
+  const cur = workTask(it);
+  const ts = it.parent_id ? ofKindAll('task').filter(t => t.parent_id === it.parent_id && (t.status === 'active' || t.status === 'waiting')).sort(sortTasks) : [];
+  if (cur && !ts.includes(cur)) ts.unshift(cur);
+  const done = it.status === 'done';
+  return `${sheetHead('Travail sur un projet')}
+    <div class="fields">
+      ${fRow('Projet', sel('parent_id', it.parent_id, projectOptions(it.parent_id)))}
+      ${it.parent_id ? fRow('Action', sel('wtask', cur?.id || '', [['', 'Aucune'], ...ts.map(t => [t.id, t.title + (t.status === 'done' ? ' (faite)' : '')])])) : ''}
+      ${fRow('Prévu le', `<div class="date-line"><input type="date" data-f="scheduled_date" value="${it.scheduled_date || ''}"><input type="time" data-f="scheduled_time" value="${it.scheduled_time || ''}"></div>`)}
+      ${fRow('Durée', sel('duration_min', it.duration_min, [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [180, '3 h'], [240, '4 h']]))}
+      ${fRow('Répéter', recField(it))}
+    </div>
+    <textarea class="notes-input" data-f="body" rows="3" placeholder="Notes">${esc(it.body)}</textarea>
+    ${it.parent_id ? `<button class="btn primary block" data-act="toggle" data-id="${it.id}">${done ? 'Rouvrir le créneau' : 'Créneau fait'}</button>
+    <a class="btn block" href="#/project/${it.parent_id}" data-act="close-go">Ouvrir le projet</a>` : '<div class="muted small pad">Choisis un projet pour garder ce créneau.</div>'}`;
+}
+// Question posée à la fin d'un créneau dont l'action associée est encore ouverte
+export function openWorkEnd(w, t) {
+  SH.mode = 'work-end';
+  SH.draftId = null;
+  sheet.innerHTML = `${sheetHead('Créneau terminé', { cancel: true, ok: null })}
+    <div class="muted pad">${esc(workName(w))} : l'action « ${esc(t.title)} » est-elle finie aussi ?</div>
+    <button class="btn block" data-act="work-end" data-id="${w.id}" data-v="">Créneau seul</button>
+    <button class="btn primary block" data-act="work-end" data-id="${w.id}" data-v="both">Créneau et action</button>`;
+  showSheet();
+}
+
 // ---------------------------------------------------------------------------
 // Fiche d'une tâche : résumé et sections repliables
 // ---------------------------------------------------------------------------
@@ -152,6 +182,15 @@ export function setField(id, f, v) {
     S.ui.recDraft = null;
   }
   if (f === 'sec') { setMeta(id, 'sec', v || null); return; }
+  if (f === 'wtask') { setMeta(id, 'task', v || null); renderEditor(); return; }
+  if (it.kind === 'work') {
+    if (f === 'scheduled_date' && !v) return; // un créneau a toujours un jour
+    if (f === 'parent_id') {
+      patch(id, { parent_id: v || null, title: S.items.get(v)?.title || '', meta: { ...(it.meta || {}), task: null } });
+      renderEditor();
+      return;
+    }
+  }
   if (f === 'pl_date') { setMeta(id, 'date', v || null); return; }
   if (f === 'pl_version') { setMeta(id, 'version', v.trim() || null); return; }
   if (f === 'energy' && it.energy === v) v = ''; // retoucher l'énergie choisie la retire

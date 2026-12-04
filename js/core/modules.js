@@ -25,6 +25,7 @@ import { S, DEFAULT_PREFS } from './state.js';
 //   onInput(el), onChange(el)      saisies propres au module (renvoie true si traité)
 //   onResume()                     retour au premier plan
 //   schedulable                    kinds que l'Agenda peut placer comme des tâches (['workout'])
+//   createKinds                    kinds proposés par ces boutons (par défaut le premier de `kinds`)
 //   endNotify                      kinds qui reçoivent une notification de fin de créneau (end_at)
 //   todayRows(day)                 HTML ajouté à « Aujourd'hui » (section du module)
 //   reviewStep()                   { key, title, desc } étape ajoutée à la revue hebdo

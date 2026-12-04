@@ -1,7 +1,7 @@
 import { esc, I, today, fmtDate, fmtDur, plural } from '../../core/util.js';
 import { S, meId, ofKindAll, linkedIds } from '../../core/store.js';
 import { shareMeta, firstName } from '../../core/share.js';
-import { hasNextAction, spentSec, fmtClock } from './model.js';
+import { hasNextAction, spentSec, fmtClock, workName, workTask } from './model.js';
 
 // ---------------------------------------------------------------------------
 // Lignes de liste GTD
@@ -71,7 +71,18 @@ export function projectCard(p) {
     <div class="row-meta"><span>${plural(open, 'action', 'actions')}${done ? ` · ${done} faite${done > 1 ? 's' : ''}` : ''}</span>${shareMeta(p)}${p.due_date ? `<span class="m-due ${p.due_date <= today() ? 'late' : ''}">Échéance ${fmtDate(p.due_date).toLowerCase()}</span>` : ''}${warn ? '<span class="warn">Pas de prochaine action</span>' : ''}${toReview ? '<span class="warn">À revoir</span>' : ''}</div>
   </a>`;
 }
+// Ligne d'un créneau de travail sur un projet (Aujourd'hui)
+export function workRow(w, { showDate = false } = {}) {
+  const done = w.status === 'done', t = workTask(w);
+  const meta = [showDate ? fmtDate(w.scheduled_date) : '', w.scheduled_time || '', w.duration_min ? fmtDur(w.duration_min) : '', w.recurrence ? '↻' : ''].filter(Boolean);
+  return `<div class="row task work ${done ? 'done' : ''}" data-act="edit" data-id="${w.id}">
+    <button class="check" data-act="toggle" data-id="${w.id}" aria-label="${done ? 'Rouvrir' : 'Terminer'}"></button>
+    <div class="row-main"><div class="row-title"><span class="work-tag">Projet</span><span class="rt">${esc(workName(w)) || '<i>Sans projet</i>'}</span></div>
+    <div class="row-meta">${meta.map(x => `<span>${esc(x)}</span>`).join('')}${t ? `<span class="m-proj">↳ ${esc(t.title)}</span>` : ''}</div></div>
+  </div>`;
+}
 export function anyRow(it) {
+  if (it.kind === 'work') return workRow(it, { showDate: true });
   if (it.kind === 'task') return taskRow(it, { showSched: true });
   if (it.kind === 'project') return projectRow(it);
   const label = { inbox: 'Inbox', area: 'Domaine' }[it.kind];
