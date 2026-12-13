@@ -2,7 +2,7 @@
 // Les fichiers viennent du cache : sans nouvelle version, personne ne reçoit les changements.
 // À chaque version, changer CACHE ici (c'est ce qui déclenche la mise à jour) et VERSION dans js/core/config.js.
 // Tout nouveau fichier de js/ s'ajoute à SHELL. scripts/check.py vérifie les deux.
-const CACHE = 'sc-0.48.0';
+const CACHE = 'sc-0.49.0';
 const SHELL = [
   './',
   'index.html',
@@ -47,6 +47,7 @@ const SHELL = [
   'js/modules/gtd/sheets.js',
   'js/modules/gtd/views.js',
   'js/modules/notes/folders.js',
+  'js/modules/notes/live.js',
   'js/modules/notes/map.js',
   'js/modules/notes/wiki.js',
   'js/modules/notes/editor.js',

@@ -3,6 +3,7 @@ import { S, newItem, saveItem, patch, live, findByTitle, canEdit } from '../../c
 import { SH } from '../../core/ui.js';
 import { kindLabel } from '../../core/links.js';
 import { folderOf } from './folders.js';
+import { repaint } from './live.js';
 
 // ---------------------------------------------------------------------------
 // Saisie d'un [[lien]] : pastilles de titres juste au-dessus du clavier
@@ -21,6 +22,18 @@ const isNoteBody = t => SH.mode === 'editor' && t?.tagName === 'TEXTAREA' && t.d
 
 const hide = () => { if (bar) bar.hidden = true; area = null; };
 
+// Lien sous le curseur : le texte se modifie, la barre sert à l'ouvrir
+function linkAt(t) {
+  const at = t.selectionStart, from = t.value.lastIndexOf('\n', at - 1) + 1;
+  const end = t.value.indexOf('\n', at), line = t.value.slice(from, end < 0 ? t.value.length : end), pos = at - from;
+  for (const m of line.matchAll(/\[\[([^[\]]+)\]\]|https?:\/\/[^\s<)]+/g)) {
+    if (pos <= m.index || pos >= m.index + m[0].length) continue;
+    return m[1] ? `<button class="chip" data-act="wiki" data-title="${esc(m[1])}">Ouvrir « ${esc(m[1])} »</button>`
+      : `<a class="chip" href="${esc(m[0])}" target="_blank" rel="noopener">Ouvrir le lien</a>`;
+  }
+  return '';
+}
+
 // La barre suit le haut du clavier (la fenêtre visible rétrécit, pas la page)
 function place() {
   const v = window.visualViewport;
@@ -28,8 +41,9 @@ function place() {
 }
 
 function show(t) {
-  const p = isNoteBody(t) && canEdit(S.items.get(SH.editingId)) && pending(t);
-  if (!p) return hide();
+  if (!isNoteBody(t) || !canEdit(S.items.get(SH.editingId))) return hide();
+  const open = t.selectionStart === t.selectionEnd && linkAt(t), p = !open && pending(t);
+  if (!p && !open) return hide();
   if (!bar) {
     bar = document.createElement('div');
     bar.className = 'wiki-bar';
@@ -38,6 +52,7 @@ function show(t) {
     $('#sheet-wrap').appendChild(bar);
   }
   area = t;
+  if (open) { bar.innerHTML = open; bar.hidden = false; place(); return; }
   const q = fold(p.q.trim());
   const hits = live()
     .filter(i => i.id !== SH.editingId && i.kind in RANK && i.title.trim() && !/[[\]]/.test(i.title) && fold(i.title).includes(q))
@@ -56,6 +71,7 @@ function insert(title) {
   const end = t.selectionStart + (t.value.startsWith(']]', t.selectionStart) ? 2 : 0);
   t.setRangeText(`[[${title}]]`, p.from, end, 'end');
   patch(SH.editingId, { body: t.value });
+  repaint(t);
   hide();
   t.focus();
 }
@@ -72,10 +88,10 @@ export const wikiActs = {
   }
 };
 
-export const wikiInput = t => { if (isNoteBody(t)) show(t); };
+export const wikiInput = t => { if (isNoteBody(t)) { repaint(t); show(t); } };
 
 // curseur déplacé sans saisie, champ quitté, clavier qui bouge
-document.addEventListener('selectionchange', () => { if (area && document.activeElement === area) show(area); });
+document.addEventListener('selectionchange', () => { if (isNoteBody(document.activeElement)) show(document.activeElement); });
 document.addEventListener('focusout', e => { if (e.target === area) setTimeout(() => { if (document.activeElement !== area) hide(); }, 150); });
 // feuille redessinée ou fermée : le champ n'existe plus, la barre non plus
 new MutationObserver(() => { if (area && !area.isConnected) hide(); }).observe($('#sheet'), { childList: true });

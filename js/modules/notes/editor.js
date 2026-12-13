@@ -1,9 +1,10 @@
 import { esc, I, fRow, seg, sel, md, domain, nowIso } from '../../core/util.js';
-import { S, NULLABLE, newItem, saveItem, patch, ofKind, byTitle } from '../../core/store.js';
+import { S, NULLABLE, newItem, saveItem, patch, ofKind, byTitle, canEdit } from '../../core/store.js';
 import { kindOwner } from '../../core/modules.js';
 import { SH, openEditor, sheetHead } from '../../core/ui.js';
 import { linksBlock, neighbours } from '../../core/links.js';
 import { folderOf } from './folders.js';
+import { liveField } from './live.js';
 import { shareBlock } from '../../core/share.js';
 
 // ---------------------------------------------------------------------------
@@ -44,9 +45,9 @@ export function editorHTML(it) {
       ${shareBlock(it)}`;
   }
   return head + title +
-    `<div class="seg small mode">${[['0', 'Écrire'], ['1', 'Aperçu']].map(([v, l]) => `<button class="${(S.ui.preview ? '1' : '0') === v ? 'on' : ''}" data-act="note-preview" data-v="${v}">${l}</button>`).join('')}</div>
-    ${S.ui.preview ? `<div class="md note-preview">${md(it.body) || '<p class="muted">Vide</p>'}</div>`
-      : `<textarea class="notes-input big" data-f="body" rows="12" placeholder="Écris librement… [[Titre]] pour citer une note, une tâche ou un projet, #tag pour classer">${esc(it.body)}</textarea>`}
+    // en lecture seule, le texte mis en forme avec ses liens à toucher
+    (canEdit(it) ? liveField(it.body, 'Écris librement… [[Titre]] pour citer une note, une tâche ou un projet, #tag pour classer')
+      : `<div class="md note-preview">${md(it.body) || '<p class="muted">Vide</p>'}</div>`) + `
     ${img}${it.url ? linkCard(it.url) : ''}
     <div class="fields">${folderF}${common}${urlF}</div>
     ${linksBlock(it, linkTask)}
