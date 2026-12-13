@@ -117,14 +117,21 @@ def has_value(v):
     return {'WFCondition': 100, 'WFInput': {'Type': 'Variable', 'Variable': var(v)}}
 
 
+# Dossier Raccourcis d'iCloud Drive. Sur l'iPhone, « Enregistrer le fichier » sans dossier s'arrête
+# (« Please choose a value for each parameter ») ; le Mac, lui, prend ce dossier par défaut.
+SHORTCUTS_FOLDER = {'displayName': 'Shortcuts', 'filename': 'Documents',
+                    'fileLocation': {'WFFileLocationType': 'Shortcuts', 'relativeSubpath': '',
+                                     'appContainerBundleIdentifier': 'com.apple.shortcuts'}}
+
+
 def save_file(path, value):
     return act('documentpicker.save', WFInput=var(value), WFAskWhereToSave=False, WFSaveFileOverwrite=True,
-               WFFileDestinationPath=path)
+               WFFolder=SHORTCUTS_FOLDER, WFFileDestinationPath=path)
 
 
 def get_file(u, path):
     return act('documentpicker.open', UUID=u, WFShowFilePicker=False, WFGetFilePath=path,
-               WFFileErrorIfNotFound=False)
+               WFFile=SHORTCUTS_FOLDER, WFFileErrorIfNotFound=False)
 
 
 def stamp_actions(u):
@@ -150,7 +157,7 @@ def send_pending(tok):
     """Envoie tout ce qui attend sur l'iPhone, photos comprises."""
     folder, files, rep, only, data, body, url, photo = (uid() for _ in range(8))
     upload, jpg, up, upok, ready, send, pathif, pic, sent, ok, done, clean, old = (uid() for _ in range(13))
-    result = uid()
+    result, phototxt = uid(), uid()
     item = {'Type': 'Variable', 'VariableName': 'Repeat Item'}
     name = repeat_item('Name')
 
@@ -163,7 +170,8 @@ def send_pending(tok):
                    WFNotificationActionBody=text('Gardée sur l’iPhone, pas envoyée : ', out(u, 'Contents of URL')))
 
     def delete(v):
-        return act('file.delete', WFInput=var(v), WFDeleteImmediatelyDelete=True)
+        # Sans « Confirmer avant de supprimer » coupé, l'iPhone demande à chaque capture.
+        return act('file.delete', WFInput=var(v), WFDeleteFileConfirmDeletion=False, WFDeleteImmediatelyDelete=True)
 
     return [
         get_file(folder, PENDING),
@@ -173,8 +181,11 @@ def send_pending(tok):
              WFInput={'Type': 'Variable', 'Variable': var(repeat_item('File Extension'))}),
         act('detect.dictionary', UUID=data, WFInput=var(item)),
         value(body, 'text', 'Texte'), value(url, 'url', 'Lien'), value(photo, 'photo', 'Photo'),
+        # Sur l'iPhone, « Si … est » ne compare que du texte : une valeur de dictionnaire laisse la
+        # condition vide (« Please choose a value for each parameter »). On la passe donc en texte.
+        act('gettext', UUID=phototxt, WFTextActionText=text(out(photo, 'Photo'))),
         # Photo : le fichier part d'abord ; « Duplicate » veut dire qu'il était déjà parti.
-        cond(upload, 0, **is_photo(out(photo, 'Photo'))),
+        cond(upload, 0, **is_photo(out(phototxt, 'Text'))),
         get_file(jpg, text(PENDING + '/', name, '.jpg')),
         act('downloadurl', UUID=up, WFURL=text(URL + '/storage/v1/object/captures/inbox/', out(tok, 'Jeton'), '/', name, '.jpg'),
             WFHTTPMethod='POST', ShowHeaders=True,
@@ -185,7 +196,7 @@ def send_pending(tok):
         act('gettext', WFTextActionText='ok'),
         cond(upload, 2, UUID=ready),
         cond(send, 0, **has_value(out(ready, 'If Result'))),
-        cond(pathif, 0, **is_photo(out(photo, 'Photo'))),
+        cond(pathif, 0, **is_photo(out(phototxt, 'Text'))),
         act('gettext', WFTextActionText=text('inbox/', out(tok, 'Jeton'), '/', name, '.jpg')),
         cond(pathif, 1),
         act('gettext', WFTextActionText=''),
@@ -195,7 +206,7 @@ def send_pending(tok):
         act('text.match', UUID=ok, WFMatchTextPattern=UUID_PATTERN, WFMatchTextCaseSensitive=False,
             text=text(out(sent, 'Contents of URL'))),
         cond(done, 0, **has_value(out(ok, 'Matches'))),
-        cond(clean, 0, **is_photo(out(photo, 'Photo'))),
+        cond(clean, 0, **is_photo(out(phototxt, 'Text'))),
         get_file(old, text(PENDING + '/', name, '.jpg')),
         delete(out(old, 'File')),
         cond(clean, 2),

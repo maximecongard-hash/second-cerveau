@@ -186,6 +186,8 @@ Pour un lien, le raccourci demande « Titre ou note ? » : la première ligne de
 
 **Sans réseau**, Capturer et Capturer photo gardent d'abord l'idée sur l'iPhone (Fichiers > iCloud Drive > Shortcuts > **Brain en attente**), puis essaient de l'envoyer. Hors ligne, l'iPhone affiche une erreur de connexion et il n'y a pas de vibration : c'est normal, l'idée est gardée et part à la prochaine capture faite avec du réseau (les deux raccourcis se partagent le dossier). Rien ne part tout seul au retour du réseau. Si la réponse du serveur se perd en route, une idée peut arriver deux fois.
 
+Une fois l'idée reçue, le raccourci efface sa copie gardée. iOS demande alors à chaque fois « Autoriser … à supprimer 1 fichier ? » : pour ne plus l'avoir, Réglages iPhone > Raccourcis > Avancé > **Autoriser la suppression sans confirmation**. Toucher Annuler garde l'idée, qui repart (en double) à la capture suivante.
+
 ### Widget Scriptable « Ma journée »
 
 Le widget met en avant ce qui compte : le créneau en cours (avec sa barre de progression) ou le suivant, puis, en grand format, le Top 3 sur une ligne, la grille horaire de la journée (tâches faites estompées avec ✓, tâches prévues, événements des autres calendriers, trait rouge pour l'heure) et les 2 prochaines tâches à venir. Le moyen format garde le créneau mis en avant et deux lignes de la journée (avec le nom du calendrier), le petit seulement le créneau. Il demande le `schema.sql` à jour (schéma 22) : recolle-le dans le SQL Editor.
