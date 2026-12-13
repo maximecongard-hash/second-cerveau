@@ -1,5 +1,6 @@
 import { esc, I, empty, chip, plain, domain, fmtAgo } from '../../core/util.js';
 import { S, live, ofKind, linkedIds, itemTags } from '../../core/store.js';
+import { folderOf, treeHTML } from './folders.js';
 
 // ---------------------------------------------------------------------------
 // Lignes et vues du module Notes : notes, signets, épinglés
@@ -50,6 +51,8 @@ export function notesList() {
   if (S.ui.noteTag) list = list.filter(n => itemTags(n).includes(S.ui.noteTag));
   if (q) list = list.filter(n => matches(n, q));
   list.sort(byPin);
+  // arbre des dossiers, sauf pendant une recherche ou un filtre
+  if (!q && !S.ui.noteTag && list.some(folderOf)) return treeHTML(list);
   return list.length ? list.map(noteRow).join('') : empty(q || S.ui.noteTag ? 'Aucune note trouvée' : 'Aucune note', q ? '' : 'Ton second cerveau commence ici : idées, références, apprentissages.');
 }
 export function bookmarksList() {

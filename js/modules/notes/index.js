@@ -5,12 +5,17 @@ import { SH, render, renderEditor, toast } from '../../core/ui.js';
 import { hydrateImages } from '../../core/images.js';
 import { KINDS, views, anyRow, notesList, bookmarksList } from './views.js';
 import { editorHTML, setField, createAndEdit } from './editor.js';
+import { folderActs, folderForms } from './folders.js';
+import { mapActs } from './map.js';
+import { wikiActs, wikiInput } from './wiki.js';
+import { renameCitations } from '../../core/links.js';
 
 // ---------------------------------------------------------------------------
 // Module « Notes » : notes Markdown, signets à lire, éléments épinglés
 // Les liens avec les tâches et projets passent par le cœur (core/links.js).
 // ---------------------------------------------------------------------------
 const acts = {
+  ...folderActs, ...mapActs, ...wikiActs,
   'note-kind': el => {
     const it = S.items.get(SH.editingId);
     const kind = el.dataset.v;
@@ -26,6 +31,7 @@ const acts = {
 };
 
 const forms = {
+  ...folderForms,
   // prochaine action liée à la note ou au signet (et rattachée à son projet)
   'note-task': f => {
     const input = f.querySelector('input'), v = input.value.trim();
@@ -40,6 +46,7 @@ const forms = {
 };
 
 function onInput(t) {
+  wikiInput(t);
   const live = t.dataset.live;
   if (live !== 'notes' && live !== 'bookmarks') return false;
   const box = $(live === 'notes' ? '#notes-list' : '#bm-list');
@@ -47,6 +54,14 @@ function onInput(t) {
   else { S.ui.bmQuery = t.value; box.innerHTML = bookmarksList(); }
   hydrateImages(box);
   return true;
+}
+
+// Titre d'une note ou d'un signet modifié : ses citations suivent
+function onChange(t) {
+  if (SH.mode !== 'editor' || t.id !== 'f-title' || !KINDS.includes(S.items.get(SH.editingId)?.kind)) return false;
+  renameCitations(SH.editingId, t.dataset.old || '', t.value);
+  t.dataset.old = t.value;
+  return false;
 }
 
 function fab(v) {
@@ -69,10 +84,10 @@ registerModule({
   kinds: KINDS,
   kindLabel: { note: 'Note', bookmark: 'Signet' },
   views, acts, forms, fab,
-  ui: { noteTag: null, noteQuery: '', preview: false, bmFilter: 'todo', bmTag: null, bmQuery: '' },
+  ui: { noteTag: null, noteQuery: '', preview: false, bmFilter: 'todo', bmTag: null, bmQuery: '', openFolders: [], mapId: null },
   editor: editorHTML,
   setField,
   row: anyRow,
   searchable: () => true,
-  onInput
+  onInput, onChange
 });
