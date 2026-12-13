@@ -18,6 +18,7 @@ const SHELL = [
   'js/core/state.js',
   'js/core/store.js',
   'js/core/scene.js',
+  'js/core/decors.js',
   'js/core/sync.js',
   'js/core/ui.js',
   'js/core/users.js',
