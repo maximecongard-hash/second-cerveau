@@ -47,6 +47,7 @@ const SHELL = [
   'js/modules/gtd/sheets.js',
   'js/modules/gtd/views.js',
   'js/modules/notes/folders.js',
+  'js/modules/notes/live.js',
   'js/modules/notes/map.js',
   'js/modules/notes/wiki.js',
   'js/modules/notes/editor.js',
