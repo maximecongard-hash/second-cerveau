@@ -931,7 +931,7 @@ body.ag-dragging, body.ag-dragging * { cursor: grabbing !important; -webkit-user
 .act-bar small, .act-n { font-size: 11px; color: var(--muted); }
 .act-bar.today small { color: var(--accent); font-weight: 500; }
 
-/* Fond Bivouac (js/core/scene.js) : canvas fixe derrière l'app, contenu posé sur une feuille translucide */
+/* Fond d'écran (js/core/scene.js) : canvas fixe derrière l'app, contenu posé sur une feuille translucide */
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; display: block; }
 body.scene { background: transparent; }
 body.scene #app { position: relative; z-index: 1; }
