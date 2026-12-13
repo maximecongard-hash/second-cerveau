@@ -1,5 +1,5 @@
 import { $, esc, empty, sec } from './util.js';
-import { S, newItem, saveItem, patch, live, linked, linkedIds, link, unlink, mentionsOf, findByTitle } from './store.js';
+import { S, newItem, saveItem, patch, live, linked, linkedIds, link, unlink, mentionsOf, findByTitle, canEdit } from './store.js';
 import { ACTS, kindOwner } from './modules.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast } from './ui.js';
 
@@ -11,15 +11,50 @@ export const kindLabel = k => kindOwner(k)?.kindLabel?.[k] || k;
 const titleOf = x => esc(x.title) || '<i>Sans titre</i>';
 const linkable = i => !['inbox', 'area'].includes(i.kind) && kindOwner(i.kind)?.searchable?.(i) !== false;
 
-// Bloc « Liés » + « Mentionné dans » d'un éditeur ; extra : HTML ajouté par le module (ex. « + Action liée »)
+// Phrase autour de la première citation [[titre]] d'un texte, citation surlignée
+function excerpt(body, title) {
+  const key = `[[${title.toLowerCase()}]]`;
+  const line = (body || '').split('\n').find(l => l.toLowerCase().includes(key)) || '';
+  const at = line.toLowerCase().indexOf(key);
+  if (at < 0) return '';
+  const clean = s => s.replace(/\[\[|\]\]|\*\*|`/g, '').replace(/^\s*(#{1,3}|[-*]( \[[ x]\])?)\s+/i, '');
+  const before = clean(line.slice(0, at)), after = clean(line.slice(at + key.length));
+  return `${before.length > 60 ? '…' + esc(before.slice(-60)) : esc(before)}<mark>${esc(line.slice(at + 2, at + key.length - 2))}</mark>${after.length > 60 ? esc(after.slice(0, 60)) + '…' : esc(after)}`;
+}
+
+// Voisins d'un élément : liens posés à la main, éléments qui le citent, éléments qu'il cite
+export function neighbours(id) {
+  const it = S.items.get(id);
+  if (!it) return [];
+  const out = new Set([...linkedIds(id), ...mentionsOf(it).map(x => x.id)]);
+  for (const m of (it.body || '').matchAll(/\[\[([^\]\n]+)\]\]/g)) { const hit = findByTitle(m[1]); if (hit) out.add(hit.id); }
+  out.delete(id);
+  return [...out].map(i => S.items.get(i)).filter(i => i && i.status !== 'trashed' && i.kind !== 'area');
+}
+
+// Bloc « Liés » + « Cité par » d'un éditeur ; extra : HTML ajouté par le module (ex. « + Action liée »)
 export function linksBlock(it, extra = '') {
   const ls = linked(it.id);
-  const ids = new Set(ls.map(x => x.id));
-  const ms = mentionsOf(it).filter(x => !ids.has(x.id));
+  const ms = mentionsOf(it).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const row = x => `<div class="link-item"><button class="sub-item link" data-act="edit" data-id="${x.id}"><span class="link-kind">${esc(kindLabel(x.kind))}</span>${titleOf(x)}</button><button class="x" data-act="link-del" data-id="${x.id}" aria-label="Retirer le lien">×</button></div>`;
   return `<div class="sub-list"><div class="sub-title">Liés${ls.length ? ` (${ls.length})` : ''}</div>${ls.map(row).join('')}
       <button class="link small-link" data-act="link-open" data-id="${it.id}">+ Lier à…</button>${extra}</div>
-    ${ms.length ? `<div class="sub-list"><div class="sub-title">Mentionné dans</div>${ms.map(x => `<button class="sub-item link" data-act="edit" data-id="${x.id}"><span class="link-kind">${esc(kindLabel(x.kind))}</span>${titleOf(x)}</button>`).join('')}</div>` : ''}`;
+    ${ms.length ? `<div class="sub-list"><div class="sub-title">Cité par (${ms.length})</div>${ms.map(x => `<button class="cite" data-act="edit" data-id="${x.id}"><span class="link-kind">${esc(kindLabel(x.kind))}</span><b>${titleOf(x)}</b><span class="cite-text">${excerpt(x.body, it.title)}</span></button>`).join('')}</div>` : ''}`;
+}
+
+// Titre changé : les [[ancien titre]] deviennent [[nouveau]]. Rien si un autre élément porte encore l'ancien titre.
+export function renameCitations(id, from, to) {
+  const old = from.trim(), next = to.trim();
+  if (!old || !next || old === next || /[\[\]]/.test(next) || findByTitle(old)) return;
+  const re = new RegExp(`\\[\\[${old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\]\\]`, 'gi');
+  const done = [];
+  for (const x of live()) {
+    if (x.id === id || !canEdit(x) || !x.body) continue;
+    const body = x.body.replace(re, () => `[[${next}]]`);
+    if (body !== x.body) { done.push([x.id, x.body]); patch(x.id, { body }); }
+  }
+  if (done.length) toast(done.length > 1 ? `Liens mis à jour dans ${done.length} éléments` : 'Lien mis à jour dans 1 élément',
+    () => done.forEach(([i, body]) => patch(i, { body })));
 }
 
 // Section « Liés » d'une page (fiche projet…), avec les lignes propres à chaque module
