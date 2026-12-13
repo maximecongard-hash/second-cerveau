@@ -58,17 +58,13 @@ def token_action(u):
 
 def token_question():
     return [{'ActionIndex': 0, 'Category': 'Parameter', 'ParameterKey': 'WFTextActionText', 'DefaultValue': '',
-             'Text': 'Colle ton jeton de capture (app Brain : Réglages > Capture iPhone > Copier).'}]
+             'Text': 'Colle ton jeton de capture (app Brain : Réglages > iPhone et Calendrier > Clés d’accès > Copier).'}]
 
 
 def rpc_call(fn, token_uuid, fields, **extra):
     return act('downloadurl', WFURL=URL + '/rest/v1/rpc/' + fn, WFHTTPMethod='POST', ShowHeaders=True,
                WFHTTPHeaders=dictionary([('apikey', KEY)]), WFHTTPBodyType='JSON',
                WFJSONValues=dictionary([('p_token', text(out(token_uuid, 'Jeton')))] + fields), **extra)
-
-
-def capture_call(token_uuid, fields):
-    return rpc_call('capture', token_uuid, fields)
 
 
 def repeat_item(prop, date_format=None):
@@ -102,52 +98,162 @@ def workflow(actions, inputs, types, no_input=None, questions=(), glyph=59511, c
 VIBRATE = act('vibrate')
 
 
+# ---------- Capture : garder d'abord, envoyer ensuite ----------
+# Raccourcis ne sait pas rattraper une erreur : sans réseau, « Obtenir le contenu de l'URL » arrête le
+# raccourci. Chaque capture est donc d'abord écrite dans un fichier (dossier « Brain en attente » de
+# Raccourcis), puis tout ce qui attend est envoyé, et un fichier n'est effacé que si le serveur a répondu
+# par l'identifiant du nouvel élément. Les deux raccourcis partagent le dossier. La clé n'y est pas écrite.
+# Limite connue : si le serveur reçoit la capture mais que sa réponse se perd, elle est envoyée deux fois.
+PENDING = 'Brain en attente'
+UUID_PATTERN = r'^\s*"?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"?\s*$'
+
+
+def cond(group, mode, **params):
+    """Si (mode 0), Sinon (1), Fin (2)."""
+    return act('conditional', GroupingIdentifier=group, WFControlFlowMode=mode, **params)
+
+
+def has_value(v):
+    return {'WFCondition': 100, 'WFInput': {'Type': 'Variable', 'Variable': var(v)}}
+
+
+def save_file(path, value):
+    return act('documentpicker.save', WFInput=var(value), WFAskWhereToSave=False, WFSaveFileOverwrite=True,
+               WFFileDestinationPath=path)
+
+
+def get_file(u, path):
+    return act('documentpicker.open', UUID=u, WFShowFilePicker=False, WFGetFilePath=path,
+               WFFileErrorIfNotFound=False)
+
+
+def stamp_actions(u):
+    """Nom unique de la capture : date et heure à la milliseconde."""
+    now = uid()
+    return [act('date', UUID=now, WFDateActionMode='Current Date'),
+            act('format.date', UUID=u, WFDateFormatStyle='Custom', WFDateFormat='yyyyMMdd-HHmmss-SSS',
+                WFDate=text(out(now, 'Date')))]
+
+
+def keep(stamp, body='', url='', photo='non'):
+    d = uid()
+    return [act('dictionary', UUID=d, WFItems=dictionary([('text', body), ('url', url), ('photo', photo)])),
+            save_file(text(PENDING + '/', out(stamp, 'Formatted Date'), '.json'), out(d, 'Dictionary'))]
+
+
+def is_photo(v):
+    """« Photo : oui ». Une valeur vide compterait comme « a une valeur », d'où le oui / non."""
+    return {'WFCondition': 4, 'WFConditionalActionString': 'oui', 'WFInput': {'Type': 'Variable', 'Variable': var(v)}}
+
+
+def send_pending(tok):
+    """Envoie tout ce qui attend sur l'iPhone, photos comprises."""
+    folder, files, rep, only, data, body, url, photo = (uid() for _ in range(8))
+    upload, jpg, up, upok, ready, send, pathif, pic, sent, ok, done, clean, old = (uid() for _ in range(13))
+    result = uid()
+    item = {'Type': 'Variable', 'VariableName': 'Repeat Item'}
+    name = repeat_item('Name')
+
+    def value(u, key, label):
+        return act('getvalueforkey', UUID=u, CustomOutputName=label, WFInput=var(out(data, 'Dictionary')),
+                   WFDictionaryKey=key)
+
+    def failed(u):
+        return act('notification', WFNotificationActionSound=False,
+                   WFNotificationActionBody=text('Gardée sur l’iPhone, pas envoyée : ', out(u, 'Contents of URL')))
+
+    def delete(v):
+        return act('file.delete', WFInput=var(v), WFDeleteImmediatelyDelete=True)
+
+    return [
+        get_file(folder, PENDING),
+        act('file.getfoldercontents', UUID=files, WFFolder=var(out(folder, 'File'))),
+        act('repeat.each', GroupingIdentifier=rep, WFControlFlowMode=0, WFInput=var(out(files, 'Contents of Folder'))),
+        cond(only, 0, WFCondition=4, WFConditionalActionString='json',
+             WFInput={'Type': 'Variable', 'Variable': var(repeat_item('File Extension'))}),
+        act('detect.dictionary', UUID=data, WFInput=var(item)),
+        value(body, 'text', 'Texte'), value(url, 'url', 'Lien'), value(photo, 'photo', 'Photo'),
+        # Photo : le fichier part d'abord ; « Duplicate » veut dire qu'il était déjà parti.
+        cond(upload, 0, **is_photo(out(photo, 'Photo'))),
+        get_file(jpg, text(PENDING + '/', name, '.jpg')),
+        act('downloadurl', UUID=up, WFURL=text(URL + '/storage/v1/object/captures/inbox/', out(tok, 'Jeton'), '/', name, '.jpg'),
+            WFHTTPMethod='POST', ShowHeaders=True,
+            WFHTTPHeaders=dictionary([('apikey', KEY), ('Content-Type', 'image/jpeg')]),
+            WFHTTPBodyType='File', WFRequestVariable=var(out(jpg, 'File'))),
+        act('text.match', UUID=upok, WFMatchTextPattern=r'captures\\?/inbox|Duplicate', text=text(out(up, 'Contents of URL'))),
+        cond(upload, 1),
+        act('gettext', WFTextActionText='ok'),
+        cond(upload, 2, UUID=ready),
+        cond(send, 0, **has_value(out(ready, 'If Result'))),
+        cond(pathif, 0, **is_photo(out(photo, 'Photo'))),
+        act('gettext', WFTextActionText=text('inbox/', out(tok, 'Jeton'), '/', name, '.jpg')),
+        cond(pathif, 1),
+        act('gettext', WFTextActionText=''),
+        cond(pathif, 2, UUID=pic),
+        rpc_call('capture', tok, [('p_text', text(out(body, 'Texte'))), ('p_url', text(out(url, 'Lien'))),
+                                  ('p_image_path', text(out(pic, 'If Result')))], UUID=sent),
+        act('text.match', UUID=ok, WFMatchTextPattern=UUID_PATTERN, WFMatchTextCaseSensitive=False,
+            text=text(out(sent, 'Contents of URL'))),
+        cond(done, 0, **has_value(out(ok, 'Matches'))),
+        cond(clean, 0, **is_photo(out(photo, 'Photo'))),
+        get_file(old, text(PENDING + '/', name, '.jpg')),
+        delete(out(old, 'File')),
+        cond(clean, 2),
+        delete(item),
+        cond(done, 1),
+        failed(sent),
+        cond(done, 2, UUID=result),
+        cond(send, 1),
+        failed(up),
+        cond(send, 2),
+        cond(only, 2),
+        act('repeat.each', GroupingIdentifier=rep, WFControlFlowMode=2),
+    ]
+
+
 # ---------- Capturer : texte, dictée, liens ----------
-tok, match, grp, note = uid(), uid(), uid(), uid()
+tok, match, grp, note, stamp = uid(), uid(), uid(), uid(), uid()
 capturer = workflow(
-    [token_action(tok),
-     # Un lien seul : on demande un titre ou une note, et le lien part à part (p_url).
+    [token_action(tok)] + stamp_actions(stamp) + [
+     # Un lien seul : il est gardé tout de suite, puis on demande un titre ou une note.
      act('text.match', UUID=match, WFMatchTextPattern=r'^\s*https?://\S+\s*$', WFMatchTextCaseSensitive=False,
          text=text(INPUT)),
-     act('conditional', GroupingIdentifier=grp, WFControlFlowMode=0, WFCondition=100,
-         WFInput={'Type': 'Variable', 'Variable': var(out(match, 'Matches'))}),
-     act('ask', UUID=note, WFAskActionPrompt='Titre ou note ? (facultatif)', WFInputType='Text',
-         WFAskActionDefaultAnswer='', WFAllowsMultilineText=True),
-     capture_call(tok, [('p_text', text(out(note, 'Provided Input'))), ('p_url', text(INPUT))]),
-     act('conditional', GroupingIdentifier=grp, WFControlFlowMode=1),
-     capture_call(tok, [('p_text', text(INPUT))]),
-     act('conditional', GroupingIdentifier=grp, WFControlFlowMode=2),
-     VIBRATE],
+     cond(grp, 0, **has_value(out(match, 'Matches')))]
+    + keep(stamp, url=text(INPUT))
+    + [act('ask', UUID=note, WFAskActionPrompt='Titre ou note ? (facultatif)', WFInputType='Text',
+           WFAskActionDefaultAnswer='', WFAllowsMultilineText=True)]
+    + keep(stamp, url=text(INPUT), body=text(out(note, 'Provided Input')))
+    + [cond(grp, 1)]
+    + keep(stamp, body=text(INPUT))
+    + [cond(grp, 2)]
+    + send_pending(tok)
+    + [VIBRATE],
     ['WFStringContentItem', 'WFURLContentItem'], ['ActionExtension', 'Watch'],
     no_input={'Name': 'WFWorkflowNoInputBehaviorAskForInput', 'Parameters': {'ItemClass': 'WFStringContentItem'}},
     questions=token_question())
 
 # ---------- Capturer photo ----------
 tok, grp, endif, photo = uid(), uid(), uid(), uid()
-resized, jpeg, now, stamp, path, legend = uid(), uid(), uid(), uid(), uid(), uid()
+resized, jpeg, stamp, legend = uid(), uid(), uid(), uid()
 capturer_photo = workflow(
     [token_action(tok),
      # Rien de partagé : on prend une photo. Sinon : l'image partagée.
-     act('conditional', GroupingIdentifier=grp, WFControlFlowMode=0, WFCondition=101,
-         WFInput={'Type': 'Variable', 'Variable': var(INPUT)}),
+     cond(grp, 0, WFCondition=101, WFInput={'Type': 'Variable', 'Variable': var(INPUT)}),
      act('takephoto', UUID=photo, WFCameraCaptureShowPreview=True),
-     act('conditional', GroupingIdentifier=grp, WFControlFlowMode=1),
+     cond(grp, 1),
      act('getvariable', WFVariable=var(INPUT)),
-     act('conditional', GroupingIdentifier=grp, WFControlFlowMode=2, UUID=endif),
+     cond(grp, 2, UUID=endif),
      act('image.resize', UUID=resized, WFImageResizeKey='Longest Edge', WFImageResizeLength='1600',
          WFImage=var(out(endif, 'If Result'))),
      act('image.convert', UUID=jpeg, WFImageFormat='JPEG', WFImageCompressionQuality=0.7,
-         WFImagePreserveMetadata=False, WFInput=var(out(resized, 'Resized Image'))),
-     act('date', UUID=now, WFDateActionMode='Current Date'),
-     act('format.date', UUID=stamp, WFDateFormatStyle='Custom', WFDateFormat='yyyyMMdd-HHmmss',
-         WFDate=text(out(now, 'Date'))),
-     act('gettext', UUID=path, WFTextActionText=text('inbox/', out(tok, 'Jeton'), '/', out(stamp, 'Formatted Date'), '.jpg'), CustomOutputName='Chemin'),
-     act('downloadurl', WFURL=text(URL + '/storage/v1/object/captures/', out(path, 'Chemin')), WFHTTPMethod='POST',
-         ShowHeaders=True, WFHTTPHeaders=dictionary([('apikey', KEY), ('Content-Type', 'image/jpeg')]),
-         WFHTTPBodyType='File', WFRequestVariable=var(out(jpeg, 'Converted Image'))),
-     act('ask', UUID=legend, WFAskActionPrompt='Légende ? (facultatif)', WFInputType='Text', WFAskActionDefaultAnswer=''),
-     capture_call(tok, [('p_text', text(out(legend, 'Provided Input'))), ('p_image_path', text(out(path, 'Chemin')))]),
-     VIBRATE],
+         WFImagePreserveMetadata=False, WFInput=var(out(resized, 'Resized Image')))]
+    + stamp_actions(stamp)
+    + [save_file(text(PENDING + '/', out(stamp, 'Formatted Date'), '.jpg'), out(jpeg, 'Converted Image'))]
+    + keep(stamp, photo='oui')
+    + [act('ask', UUID=legend, WFAskActionPrompt='Légende ? (facultatif)', WFInputType='Text', WFAskActionDefaultAnswer='')]
+    + keep(stamp, photo='oui', body=text(out(legend, 'Provided Input')))
+    + send_pending(tok)
+    + [VIBRATE],
     ['WFImageContentItem'], ['ActionExtension'],
     no_input={'Name': 'WFWorkflowNoInputBehaviorPassthrough', 'Parameters': {}},
     questions=token_question(), glyph=59448)
