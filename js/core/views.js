@@ -21,7 +21,7 @@ function searchResults() {
   if (!q) return '<div class="muted pad">Tape pour chercher partout.</div>';
   const res = live()
     .filter(i => kindOwner(i.kind)?.searchable?.(i) !== false)
-    .filter(i => (i.title + ' ' + i.body + ' ' + (i.tags || []).join(' ') + ' ' + (i.url || '')).toLowerCase().includes(q))
+    .filter(i => (i.title + ' ' + i.body + ' ' + (i.tags || []).join(' ') + ' ' + (i.url || '') + ' ' + (i.meta?.author || '')).toLowerCase().includes(q))
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 80);
   return res.length ? res.map(i => (kindOwner(i.kind)?.row || genericRow)(i)).join('') : empty('Aucun résultat');
 }
