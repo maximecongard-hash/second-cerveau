@@ -23,7 +23,7 @@ RLS), hors ligne via localStorage + service worker.
 
 ## Où en est le projet (13 décembre 2026)
 
-- **0.48.0** (13 décembre 2026) : cinq lots faits en parallèle, sans schéma. Essai commun sur une copie déconnectée seulement ; iPhone et synchro réelle non testés.
+- **0.48.0** (13 décembre 2026) : cinq lots faits en parallèle, sans schéma. Chaque lot essayé seul sur une copie déconnectée ; l'ensemble réuni n'a pas été essayé dans le navigateur (seulement `check.py` et la cohérence des imports) ; iPhone et synchro réelle non testés.
   - Organisation : icônes d'ajout sur la page Projet ; page Actions en onglets À faire / Agenda / Délégué / Un jour, groupement Par défaut / Projet / Date ; question « Faite quand ? » en cochant une action en retard. Lecture seule d'un projet partagé non testée.
   - Raccourcis « Capturer » et « Capturer photo » : la capture est gardée sur l'iPhone puis envoyée. **À réinstaller et tester sur l'iPhone** (mode avion, photo) ; rien ne repart sans nouvelle capture.
   - Fond d'écran : quatre décors (Bivouac, Bord de mer, Jardin, Cabane) dans Réglages (`js/core/decors.js`).
