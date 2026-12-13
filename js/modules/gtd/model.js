@@ -182,12 +182,14 @@ export function timeStats() {
   const week = ofKind('task').filter(t => t.status === 'done' && t.spent_sec >= 60 && t.duration_min && t.completed_at && daysBetween(ymd(new Date(t.completed_at)), today()) < 7);
   return { n: week.length, real: Math.round(week.reduce((s, t) => s + t.spent_sec, 0) / 60), planned: week.reduce((s, t) => s + t.duration_min, 0) };
 }
-export function complete(id) {
+// Date passée (prévue, sinon échéance) d'une tâche encore ouverte : au moment de la cocher, on demande quand elle a été faite
+export const lateDate = t => (t?.kind === 'task' && t.status !== 'done' ? [t.scheduled_date, t.due_date].find(d => d && d < today()) : undefined);
+export function complete(id, at) {
   const t = S.items.get(id);
   if (!t) return;
   if (t.status === 'done') { patch(id, { status: 'active', completed_at: null, completed_by: null }); return; }
   const prev = t.status;
-  patch(id, { status: 'done', completed_at: nowIso(), completed_by: meId(), ...stopPatch(t) });
+  patch(id, { status: 'done', completed_at: at || nowIso(), completed_by: meId(), ...stopPatch(t) });
   const spawned = t.recurrence ? spawnNext(t) : null;
   toast(spawned ? `Terminé · prochaine le ${fmtDate(spawned.scheduled_date || spawned.due_date)}` : 'Terminé', () => {
     patch(id, { status: prev, completed_at: null, completed_by: null });

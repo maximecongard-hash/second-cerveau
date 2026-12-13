@@ -1,10 +1,10 @@
 import { $, today, addDays, fmtDate, nowIso } from '../../core/util.js';
 import { S, newItem, saveItem, patch, savePrefs, ofKind } from '../../core/store.js';
 import { SH, render, queueRender, route, openEditor, renderEditor, setField, closeSheet, toast } from '../../core/ui.js';
-import { complete, clarify, moveInDay, evening, remindPreset, nextOrder, toggleFocus, timerStart, timerPause, timerReset, refreshEndAt, recRuleOf, openTaskOf, finishWork } from './model.js';
+import { complete, clarify, moveInDay, evening, remindPreset, nextOrder, toggleFocus, timerStart, timerPause, timerReset, refreshEndAt, recRuleOf, openTaskOf, finishWork, lateDate } from './model.js';
 import { loadEvents } from './history.js';
 import { setMeta } from './frise.js';
-import { openMove, createAndEdit, openCapture, saveCapture, openPicker, renderPicker, pickSel, openWorkEnd } from './sheets.js';
+import { openMove, createAndEdit, openCapture, saveCapture, openPicker, renderPicker, pickSel, openWorkEnd, openDoneDate, openAdd } from './sheets.js';
 
 // ---------------------------------------------------------------------------
 // Actions GTD (data-act) et formulaires (data-form)
@@ -13,7 +13,15 @@ import { openMove, createAndEdit, openCapture, saveCapture, openPicker, renderPi
 export function fab(v) {
   if (v === 'capture') openCapture();
   else if (v === 'today') openCapture({ kind: 'task', scheduled_date: S.ui.day, day_order: nextOrder(S.ui.day), label: `Tâche · ${fmtDate(S.ui.day)}` });
-  else if (v === 'task') openCapture({ kind: 'task', contexts: S.ui.ctx !== 'all' && S.ui.ctx !== 'none' ? [S.ui.ctx] : [], label: 'Prochaine action' });
+  else if (v === 'task') {
+    // l'ajout suit l'onglet de la page Actions, pour que la tâche y apparaisse
+    const [label, extra] = {
+      agenda: ["Tâche · aujourd'hui", { scheduled_date: today(), day_order: nextOrder(today()) }],
+      delegated: ['Tâche déléguée', { status: 'waiting' }],
+      someday: ['Un jour', { status: 'someday' }]
+    }[S.ui.tab] || ['Prochaine action', {}];
+    openCapture({ kind: 'task', contexts: S.ui.ctx !== 'all' && S.ui.ctx !== 'none' ? [S.ui.ctx] : [], label, ...extra });
+  }
   else if (v === 'project') createAndEdit({ kind: 'project' });
   else if (v.startsWith('proj-task:')) openCapture({ kind: 'task', parent_id: v.split(':')[1], label: 'Action du projet' });
 }
@@ -27,6 +35,7 @@ export function newWork({ project = null, day = today(), time } = {}) {
 // Cocher : un créneau avec une action encore ouverte demande quoi terminer
 function toggle(id) {
   const it = S.items.get(id);
+  if (lateDate(it)) { openDoneDate(it); return; }
   if (it?.kind !== 'work' || it.status === 'done') {
     complete(id);
     if (SH.mode === 'editor' && SH.editingId === id) renderEditor();
@@ -36,6 +45,12 @@ function toggle(id) {
   if (t) { openWorkEnd(it, t); return; }
   if (SH.mode === 'editor') closeSheet();
   finishWork(id, false);
+}
+
+// Réponse à « Faite quand ? » : un autre jour qu'aujourd'hui est noté à midi
+function doneOn(id, day) {
+  closeSheet();
+  complete(id, day === today() ? null : new Date(`${day}T12:00`).toISOString());
 }
 
 export const acts = {
@@ -148,7 +163,14 @@ export const acts = {
     toggleFocus(SH.editingId, it.scheduled_date || today());
     renderEditor();
   },
-  ev: el => evening(el.dataset.id, el.dataset.v),
+  ev: el => {
+    const t = S.items.get(el.dataset.id);
+    if (el.dataset.v === 'done' && lateDate(t)) openDoneDate(t); else evening(el.dataset.id, el.dataset.v);
+  },
+  'done-on': el => doneOn(el.dataset.id, el.dataset.v),
+  'add-open': el => openAdd(el.dataset.id, el.dataset.sec, el.dataset.v),
+  'add-save': () => $('#sheet form[data-form="add-named"]').requestSubmit(),
+  'act-tab': el => { S.ui.tab = el.dataset.v; render(); },
   'ev-all': () => {
     const t0 = today(), t1 = addDays(t0, 1);
     let o = nextOrder(t1);
@@ -196,12 +218,15 @@ export const forms = {
     input.value = '';
     if (SH.mode === 'editor') { renderEditor(); $('#ed-next')?.focus(); }
   },
-  'add-sec': f => {
-    const input = f.querySelector('input'), v = input.value.trim();
+  'add-named': f => {
+    const v = f.querySelector('input').value.trim(), sid = f.dataset.sec;
     if (!v) return;
-    saveItem(newItem({ kind: 'section', title: v, parent_id: f.dataset.id, ...(f.dataset.sup ? { meta: { sup: f.dataset.sup } } : {}) }));
-    input.value = '';
+    const task = f.dataset.v === 'task';
+    saveItem(newItem({ kind: task ? 'task' : 'section', title: v, parent_id: f.dataset.id, ...(sid ? { meta: { [task ? 'sec' : 'sup']: sid } } : {}) }));
+    if (sid) (S.ui.secOpen ??= {})[sid] = true; // montrer ce qui vient d'être ajouté
+    closeSheet();
   },
+  'done-other': f => { const d = f.querySelector('input').value; if (d && d <= today()) doneOn(f.dataset.id, d); },
   'ctx-add': f => {
     const input = f.querySelector('input');
     let v = input.value.trim();

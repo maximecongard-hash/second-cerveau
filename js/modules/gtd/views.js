@@ -3,7 +3,7 @@ import { S, live, liveAll, ofKind, ofKindAll, byTitle, canEdit, isMine } from '.
 import { kindOwner, viewOwner, isEnabled, fromModules } from '../../core/modules.js';
 import { inboxItems, areas, projectsBy, nextActions, hasNextAction, topOf, sortTasks, timeStats, worksOn } from './model.js';
 import { historyHTML } from './history.js';
-import { actionsHTML, friseHTML, sectionOptions } from './frise.js';
+import { actionsHTML, friseHTML, sectionOptions, sectionTree } from './frise.js';
 import { taskRow, starBtn, projectRow, projectCard, planBtn, workRow } from './rows.js';
 import { linkedSection, itemRow } from '../../core/links.js';
 import { sharedWithMe, shareMeta, personName } from '../../core/share.js';
@@ -126,35 +126,74 @@ views.today = () => {
   return { title: isToday ? "Aujourd'hui" : fmtDate(day), html, fab: 'today' };
 };
 
+// Page Actions : quatre onglets. Une action datée (prévue ou échéance) est dans « Agenda », plus dans « À faire »
+const ACT_TABS = [['todo', 'À faire'], ['agenda', 'Agenda'], ['delegated', 'Délégué'], ['someday', 'Un jour']];
+const dated = t => !!(t.scheduled_date || t.due_date);
+const firstDate = t => [t.scheduled_date, t.due_date].filter(Boolean).sort()[0];
+const byAge = (a, b) => a.created_at.localeCompare(b.created_at);
+const projOf = t => { const p = t.parent_id && S.items.get(t.parent_id); return p && p.status !== 'trashed' ? p : null; };
+const actList = tab => (tab === 'delegated' ? ofKind('task').filter(t => t.status === 'waiting')
+  : tab === 'someday' ? ofKind('task').filter(t => t.status === 'someday')
+  : nextActions().filter(t => dated(t) === (tab === 'agenda')));
+// Regroupe en sections, dans l'ordre des clés données ; les groupes vides sont omis
+function grouped(list, keys, keyOf, row) {
+  return keys.map(k => [k, list.filter(t => keyOf(t) === k)]).filter(([, ts]) => ts.length)
+    .map(([k, ts]) => sec(`${esc(k)} · ${ts.length}`, `<div class="list">${ts.map(row).join('')}</div>`)).join('');
+}
+// Un projet : les actions sans section, puis l'arbre des sections qui en contiennent
+function projectGroup(p, list, row) {
+  const tree = sectionTree(p.id), ids = new Set(tree.map(s => s.id));
+  const secOf = t => (ids.has(t.meta?.sec) ? t.meta.sec : null);
+  const subtree = i => { let j = i + 1; while (j < tree.length && tree[j].depth > tree[i].depth) j++; return tree.slice(i, j); };
+  const body = list.filter(t => !secOf(t)).map(row).join('') + tree.map((s, i) => {
+    if (!subtree(i).some(x => list.some(t => secOf(t) === x.id))) return '';
+    return `<div class="act-sec" style="margin-left:${s.depth * 14}px">${esc(s.title) || '<i>Sans titre</i>'}</div>` + list.filter(t => secOf(t) === s.id).map(row).join('');
+  }).join('');
+  return sec(`${esc(p.title)} · ${list.length}`, `<div class="list">${body}</div>`);
+}
 views.actions = () => {
-  const ctx = S.ui.ctx;
-  const all = nextActions();
+  const ctx = S.ui.ctx, tab = S.ui.tab, t0 = today();
+  const all = actList(tab);
   let list = all;
   if (ctx === 'none') list = list.filter(t => !t.contexts.length);
   else if (ctx !== 'all') list = list.filter(t => t.contexts.includes(ctx));
-  list = list.sort(sortTasks);
+  list = list.sort(byAge);
   const count = c => all.filter(t => t.contexts.includes(c)).length;
   const ctxs = [...new Set([...S.prefs.contexts, ...all.flatMap(t => t.contexts)])];
+  const tabs = `<div class="seg full">${ACT_TABS.map(([v, l]) => `<button class="${tab === v ? 'on' : ''}" data-act="act-tab" data-v="${v}">${l}</button>`).join('')}</div>`;
   const chips = `<div class="chips scroll">${chip('Toutes', ctx === 'all', 'ctx-filter', 'all', ` <small>${all.length}</small>`)}${ctxs.map(c => chip(esc(c), ctx === c, 'ctx-filter', c, ` <small>${count(c)}</small>`)).join('')}${chip('Sans contexte', ctx === 'none', 'ctx-filter', 'none')}</div>`;
-  const t0 = today();
-  const row = t => taskRow(t, { showSched: t.scheduled_date !== t0, extra: t.scheduled_date === t0 ? '<span class="today-tag">Auj.</span>' : `<button class="plan-btn" data-act="plan-today" data-id="${t.id}" aria-label="Prévoir aujourd'hui">${I.sun}</button>` });
-  const grp = S.ui.group || 'none';
-  const groupBar = `<div class="chips scroll"><span class="muted small chips-label">Grouper</span>${[['none', 'Aucun'], ['project', 'Projet'], ['date', 'Date']].map(([v, l]) => chip(l, grp === v, 'group-set', v)).join('')}</div>`;
-  let body = '';
-  if (grp === 'none') body = list.length ? `<div class="list">${list.map(row).join('')}</div>` : '';
-  else {
+  const planToday = t => (t.status !== 'active' ? '' : t.scheduled_date === t0 ? '<span class="today-tag">Auj.</span>' : `<button class="plan-btn" data-act="plan-today" data-id="${t.id}" aria-label="Prévoir aujourd'hui">${I.sun}</button>`);
+  const row = (t, o = {}) => taskRow(t, { showSched: t.scheduled_date !== t0, extra: planToday(t), ...o });
+  const rows = ts => (ts.length ? `<div class="list">${ts.map(t => row(t)).join('')}</div>` : '');
+  let groupBar = '', body = '';
+  if (tab === 'agenda') {
     const week = addDays(t0, 7);
-    const keyOf = grp === 'project'
-      ? t => { const p = t.parent_id && S.items.get(t.parent_id); return p && p.status !== 'trashed' ? p.title : 'Sans projet'; }
-      : t => !t.scheduled_date ? 'Sans date' : t.scheduled_date < t0 ? 'En retard' : t.scheduled_date === t0 ? "Aujourd'hui" : t.scheduled_date <= week ? 'Cette semaine' : 'Plus tard';
-    const order = grp === 'date' ? ['En retard', "Aujourd'hui", 'Cette semaine', 'Plus tard', 'Sans date'] : [];
-    const groups = new Map();
-    for (const t of list) { const k = keyOf(t); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
-    const keys = [...groups.keys()].sort((a, b) => grp === 'date' ? order.indexOf(a) - order.indexOf(b)
-      : (b === 'Sans projet') - (a === 'Sans projet') || a.localeCompare(b, 'fr'));
-    body = keys.map(k => sec(`${esc(k)} · ${groups.get(k).length}`, `<div class="list">${groups.get(k).map(row).join('')}</div>`)).join('');
+    const sorted = [...list].sort((a, b) => firstDate(a).localeCompare(firstDate(b)) || (a.scheduled_time || '').localeCompare(b.scheduled_time || ''));
+    body = grouped(sorted, ['En retard', "Aujourd'hui", 'Cette semaine', 'Plus tard'],
+      t => { const d = firstDate(t); return d < t0 ? 'En retard' : d === t0 ? "Aujourd'hui" : d <= week ? 'Cette semaine' : 'Plus tard'; }, row);
+  } else if (tab !== 'todo') body = rows(list);
+  else {
+    const grp = S.ui.group;
+    groupBar = `<div class="chips scroll"><span class="muted small chips-label">Grouper</span>${[['none', 'Par défaut'], ['project', 'Projet'], ['date', 'Date']].map(([v, l]) => chip(l, grp === v, 'group-set', v)).join('')}</div>`;
+    if (grp === 'project') {
+      const loose = list.filter(t => !projOf(t));
+      const projs = [...new Set(list.map(projOf).filter(Boolean))].sort(byTitle);
+      body = (loose.length ? sec(`Sans projet · ${loose.length}`, rows(loose)) : '') +
+        projs.map(p => projectGroup(p, list.filter(t => t.parent_id === p.id), t => row(t, { noProject: true }))).join('');
+    } else if (grp === 'date') {
+      // date d'ajout : depuis lundi, puis le reste du mois, puis avant
+      const monday = addDays(t0, -((parseYmd(t0).getDay() + 6) % 7));
+      body = grouped(list, ['Cette semaine', 'Ce mois-ci', 'Plus ancien'],
+        t => { const d = ymd(new Date(t.created_at)); return d >= monday ? 'Cette semaine' : d.slice(0, 7) === t0.slice(0, 7) ? 'Ce mois-ci' : 'Plus ancien'; }, row);
+    } else body = rows([...list.filter(t => !projOf(t)), ...list.filter(projOf)]);
   }
-  return { title: 'Actions', html: chips + groupBar + (body || empty('Aucune action ici', 'Trie ton Inbox ou ajoute une action avec +.')), fab: 'task' };
+  const none = {
+    todo: ['Aucune action ici', 'Trie ton Inbox ou ajoute une action avec +.'],
+    agenda: ['Rien de daté', 'Les actions avec une date prévue ou une échéance arrivent ici.'],
+    delegated: ['Rien en attente', 'Ce que tu as délégué apparaîtra ici.'],
+    someday: ['Liste vide', 'Les actions « un jour » arriveront ici.']
+  }[tab];
+  return { title: 'Actions', html: tabs + chips + groupBar + (body || empty(...none)), fab: 'task' };
 };
 
 views.projects = () => {

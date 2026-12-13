@@ -951,3 +951,18 @@ body.scene .tabs { background: color-mix(in srgb, var(--surface) 86%, transparen
   }
 }
 .scene-seg { margin: 4px 0 10px; }
+
+/* Onglets de la page Actions, titres de section dans un groupe Projet */
+.seg.full { display: flex; margin-top: 6px; }
+.seg.full button { flex: 1; padding: 7px 2px; }
+.act-sec { padding: 10px 2px 2px; font-weight: 600; font-size: 14px; color: var(--muted); }
+/* Icônes d'ajout de la page Projet */
+.add-ics { display: inline-flex; align-self: center; flex: none; }
+.add-ic { display: inline-flex; background: none; border: 0; padding: 4px 8px; color: var(--accent); cursor: pointer; }
+.add-ic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sec-head .add-ics { margin: -4px -8px -4px 0; }
+/* « Faite quand ? » */
+.done-other { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.done-other label { flex: 1; font-weight: 500; }
+.done-other input { font: 15px var(--f-mono); color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; }
+.done-other .btn { flex: none; }
