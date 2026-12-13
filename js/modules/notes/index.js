@@ -24,7 +24,6 @@ const acts = {
     patch(it.id, { kind, status: 'active', completed_at: null });
     renderEditor();
   },
-  'note-preview': el => { S.ui.preview = el.dataset.v === '1'; renderEditor(); },
   'note-tag': el => { S.ui.noteTag = S.ui.noteTag === el.dataset.v ? null : el.dataset.v; render(); },
   'bm-tag': el => { S.ui.bmTag = S.ui.bmTag === el.dataset.v ? null : el.dataset.v; render(); },
   'bm-filter': el => { S.ui.bmFilter = el.dataset.v; render(); }
@@ -84,7 +83,7 @@ registerModule({
   kinds: KINDS,
   kindLabel: { note: 'Note', bookmark: 'Signet' },
   views, acts, forms, fab,
-  ui: { noteTag: null, noteQuery: '', preview: false, bmFilter: 'todo', bmTag: null, bmQuery: '', openFolders: [], mapId: null },
+  ui: { noteTag: null, noteQuery: '', bmFilter: 'todo', bmTag: null, bmQuery: '', openFolders: [], mapId: null },
   editor: editorHTML,
   setField,
   row: anyRow,

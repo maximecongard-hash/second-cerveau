@@ -384,7 +384,6 @@ main {
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { background: var(--text); color: var(--bg); }
 .seg.small button { padding: 5px 9px; font-size: 13px; }
-.seg.mode { margin: 4px 0 6px; }
 
 .sub-list { margin: 12px 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
 .sub-title { font: 500 11px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
@@ -986,3 +985,17 @@ body.scene .tabs { background: color-mix(in srgb, var(--surface) 86%, transparen
 .wiki-bar .chip { flex: none; white-space: nowrap; }
 .wiki-bar small { color: var(--muted); font: 500 10px var(--f-mono); text-transform: uppercase; }
 .wiki-bar .new { color: var(--accent); }
+/* Écriture mise en forme en direct : calque et champ superposés, métriques identiques */
+.live { display: grid; min-height: 40vh; margin: 4px 0; }
+.live > * { grid-area: 1 / 1; min-width: 0; }
+.live-paint, .live textarea.notes-input { font-family: var(--f-display); font-size: 17px; font-weight: 400; line-height: 1.55; letter-spacing: normal; padding: 4px 0; margin: 0; border: 0; white-space: pre-wrap; overflow-wrap: break-word; }
+.live textarea.notes-input { width: 100%; height: 100%; min-height: 0; resize: none; overflow: hidden; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--accent); }
+.live textarea::placeholder { color: var(--muted); -webkit-text-fill-color: var(--muted); }
+/* iOS ajoute 3 px de chaque côté dans un champ de texte */
+@supports (-webkit-touch-callout: none) { .live-paint { padding-left: 3px; padding-right: 3px; } }
+.live-paint .dim { opacity: .4; }
+.live-paint .a { color: var(--accent); }
+.live-paint .b, .live-paint .h { -webkit-text-stroke: .45px currentColor; }
+.live-paint .code { background: var(--surface-2); border-radius: 3px; }
+.live-paint s { color: var(--muted); }
+.wiki-bar a.chip { text-decoration: none; }
