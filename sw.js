@@ -2,7 +2,7 @@
 // Les fichiers viennent du cache : sans nouvelle version, personne ne reçoit les changements.
 // À chaque version, changer CACHE ici (c'est ce qui déclenche la mise à jour) et VERSION dans js/core/config.js.
 // Tout nouveau fichier de js/ s'ajoute à SHELL. scripts/check.py vérifie les deux.
-const CACHE = 'sc-0.47.0';
+const CACHE = 'sc-0.48.0';
 const SHELL = [
   './',
   'index.html',
@@ -18,6 +18,7 @@ const SHELL = [
   'js/core/state.js',
   'js/core/store.js',
   'js/core/scene.js',
+  'js/core/decors.js',
   'js/core/sync.js',
   'js/core/ui.js',
   'js/core/users.js',
@@ -45,6 +46,9 @@ const SHELL = [
   'js/modules/gtd/rows.js',
   'js/modules/gtd/sheets.js',
   'js/modules/gtd/views.js',
+  'js/modules/notes/folders.js',
+  'js/modules/notes/map.js',
+  'js/modules/notes/wiki.js',
   'js/modules/notes/editor.js',
   'js/modules/notes/index.js',
   'js/modules/notes/views.js',
@@ -58,6 +62,10 @@ const SHELL = [
   'js/modules/sport/import.js',
   'js/modules/sport/fit.js',
   'js/modules/sport/views.js',
+  'js/modules/library/editor.js',
+  'js/modules/library/index.js',
+  'js/modules/library/model.js',
+  'js/modules/library/views.js',
   'config.js',
   'manifest.webmanifest',
   'manifest-papier.webmanifest',

@@ -1,11 +1,11 @@
-import { $, esc, I, chip, fRow, seg, sel, plural, today, fmtDate, fmtDur, domain, nowIso, empty } from '../../core/util.js';
+import { $, esc, I, chip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, domain, nowIso, empty } from '../../core/util.js';
 import { S, meId, NULLABLE, newItem, saveItem, patch, ofKind, ofKindAll, byTitle } from '../../core/store.js';
 import { uploadImage } from '../../core/images.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast, sheetHead } from '../../core/ui.js';
 import { linksBlock } from '../../core/links.js';
 import { shareBlock, firstName } from '../../core/share.js';
 import { kindOwner } from '../../core/modules.js';
-import { spentSec, fmtClock, areas, nextActions, nextOrder, sortTasks, spawnNext, recOptions, recText, slotEnd, recDraftFor, workName, workTask, WEEK_DAYS, NTH, toLocalInput, fromLocalInput } from './model.js';
+import { spentSec, fmtClock, areas, nextActions, nextOrder, sortTasks, spawnNext, recOptions, recText, slotEnd, recDraftFor, workName, workTask, WEEK_DAYS, NTH, toLocalInput, fromLocalInput, lateDate } from './model.js';
 import { loadEvents, historyHTML } from './history.js';
 import { pushHint } from '../../core/push.js';
 import { sectionOptions, setMeta, sectionEditor, logEditor, sectionsOf } from './frise.js';
@@ -124,6 +124,32 @@ export function openWorkEnd(w, t) {
   showSheet();
 }
 
+// Tâche en retard : « Faite quand ? » La date choisie devient completed_at (utilisée par le récap)
+export function openDoneDate(t) {
+  SH.mode = 'done-date';
+  SH.editingId = null;
+  SH.draftId = null;
+  const planned = lateDate(t), t0 = today();
+  const btn = (d, label) => `<button class="btn block" data-act="done-on" data-id="${t.id}" data-v="${d}">${label}</button>`;
+  sheet.innerHTML = `${sheetHead('Faite quand ?', { cancel: true, ok: null })}
+    <div class="muted pad">${esc(t.title) || '<i>Sans titre</i>'}</div>
+    ${btn(t0, "Aujourd'hui")}${btn(addDays(t0, -1), 'Hier')}${btn(planned, `Le jour prévu · ${esc(fmtDate(planned).toLowerCase())}`)}
+    <form class="done-other" data-form="done-other" data-id="${t.id}"><label for="done-date">Autre date</label><input type="date" id="done-date" max="${t0}"><button class="btn">Terminer</button></form>`;
+  showSheet();
+}
+
+// Ajout depuis une icône de la page Projet : une action ou une (sous-)section, dans la section sid
+export function openAdd(pid, sid, type) {
+  SH.mode = 'add';
+  SH.editingId = null;
+  const where = sid ? S.items.get(sid)?.title : '';
+  const label = type === 'task' ? 'Action' : sid ? 'Sous-section' : 'Section';
+  sheet.innerHTML = `${sheetHead(where ? `${label} · ${where}` : label, { cancel: true, ok: 'Ajouter', okAct: 'add-save' })}
+    <form class="inline-add" data-form="add-named" data-id="${pid}" data-sec="${sid}" data-v="${type}"><input id="add-name" placeholder="${type === 'task' ? "Nom de l'action" : 'Nom de la section'}" enterkeyhint="done" autocomplete="off"></form>`;
+  showSheet();
+  $('#add-name').focus();
+}
+
 // ---------------------------------------------------------------------------
 // Fiche d'une tâche : résumé et sections repliables
 // ---------------------------------------------------------------------------
@@ -193,6 +219,8 @@ export function setField(id, f, v) {
   }
   if (f === 'pl_date') { setMeta(id, 'date', v || null); return; }
   if (f === 'pl_version') { setMeta(id, 'version', v.trim() || null); return; }
+  // en retard : la question remplace la fiche, une fois qu'elle a été redessinée
+  if (f === 'status' && v === 'done' && lateDate(it)) { queueMicrotask(() => openDoneDate(it)); return; }
   if (f === 'energy' && it.energy === v) v = ''; // retoucher l'énergie choisie la retire
   if (f === 'timer_start') {
     const ms = Date.parse(fromLocalInput(v) || '');

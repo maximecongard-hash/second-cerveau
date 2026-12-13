@@ -26,6 +26,15 @@ export function sectionOptions(pid) {
 // Mise à jour d'un champ de meta sans écraser les autres
 export const setMeta = (id, f, v) => patch(id, { meta: { ...(S.items.get(id)?.meta || {}), [f]: v } });
 
+// Sections d'un projet dans l'ordre de l'arbre
+export function sectionTree(pid, sup = null, depth = 0) {
+  return subsOf(pid, sup).flatMap(s => [{ id: s.id, title: s.title, depth }, ...sectionTree(pid, s.id, depth + 1)]);
+}
+const FOLDER_PLUS = '<svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 10v6M9 13h6"/></svg>';
+// Les deux icônes d'ajout, à côté d'« Actions » (sid vide) ou d'un titre de section
+const addIcons = (pid, sid) => `<span class="add-ics">${[['task', I.plus, 'Ajouter une action'], ['section', FOLDER_PLUS, sid ? 'Ajouter une sous-section' : 'Ajouter une section']]
+  .map(([v, icon, l]) => `<button class="add-ic" data-act="add-open" data-id="${pid}" data-sec="${sid}" data-v="${v}" aria-label="${l}" title="${l}">${icon}</button>`).join('')}</span>`;
+
 // ---------------------------------------------------------------------------
 // Actions : arbre de sections, terminées masquées derrière un interrupteur
 // ---------------------------------------------------------------------------
@@ -41,14 +50,13 @@ export function actionsHTML(p, tasks, ro) {
     return subsOf(pid, sid).reduce((a, s) => { const c = count(s.id); return [a[0] + c[0], a[1] + c[1]]; }, [own.length, own.filter(t => t.status === 'done').length]);
   };
   const row = t => taskRow(t, { noProject: true, showSched: true, extra: ro || t.status === 'done' || !ids.size ? '' : `<button class="mv-btn" data-act="move-open" data-id="${t.id}" aria-label="Déplacer vers une section">⇄</button>` });
-  const form = (sid, ph) => ro ? '' : `<form class="inline-add" data-form="add-proj" data-id="${pid}" data-sec="${sid || ''}"><input placeholder="${ph}" enterkeyhint="done" autocomplete="off"></form>`;
   const node = (s, depth) => {
     const [n, d] = count(s.id), open = S.ui.secOpen?.[s.id] ?? !big;
     const mine = shown.filter(t => secOf(t, ids) === s.id).sort((a, b) => (a.status === 'done') - (b.status === 'done'));
     return `<div class="psec ${depth ? 'sub' : ''}">
-      <div class="psec-h"><button class="psec-t" data-act="sec-toggle" data-id="${s.id}" data-open="${open}" aria-expanded="${open}"><span class="psec-chev ${open ? 'open' : ''}">${I.right}</span><span class="psec-name">${esc(s.title) || '<i>Sans titre</i>'}</span><span class="psec-count">${d} / ${n}</span></button>${ro ? '' : `<button class="psec-edit" data-act="edit" data-id="${s.id}" aria-label="Modifier la section">⋯</button>`}</div>
+      <div class="psec-h"><button class="psec-t" data-act="sec-toggle" data-id="${s.id}" data-open="${open}" aria-expanded="${open}"><span class="psec-chev ${open ? 'open' : ''}">${I.right}</span><span class="psec-name">${esc(s.title) || '<i>Sans titre</i>'}</span><span class="psec-count">${d} / ${n}</span></button>${ro ? '' : `${addIcons(pid, s.id)}<button class="psec-edit" data-act="edit" data-id="${s.id}" aria-label="Modifier la section">⋯</button>`}</div>
       <div class="psec-bar"><i style="width:${n ? Math.round(d / n * 100) : 0}%"></i></div>
-      ${open ? `<div class="psec-body">${mine.map(row).join('')}${subsOf(pid, s.id).map(x => node(x, depth + 1)).join('')}${form(s.id, '+ Action')}${ro ? '' : `<form class="inline-add" data-form="add-sec" data-id="${pid}" data-sup="${s.id}"><input placeholder="+ Sous-section" enterkeyhint="done" autocomplete="off"></form>`}</div>` : ''}
+      ${open ? `<div class="psec-body">${mine.map(row).join('')}${subsOf(pid, s.id).map(x => node(x, depth + 1)).join('')}</div>` : ''}
     </div>`;
   };
   const loose = shown.filter(t => !secOf(t, ids)).sort((a, b) => (a.status === 'done') - (b.status === 'done'));
@@ -58,9 +66,8 @@ export function actionsHTML(p, tasks, ro) {
   const tools = `<div class="ptools"><span class="muted small">${plural(tasks.filter(t => t.status === 'active').length, 'action ouverte', 'actions ouvertes')}${top.length ? ` · ${plural(sectionsOf(pid).length, 'section', 'sections')}` : ''}</span>
     ${top.length ? `<button class="link" data-act="sec-all" data-id="${pid}" data-any="${top.some(x => (S.ui.secOpen?.[x.id] ?? !big))}">Tout replier / déplier</button>` : ''}</div>
     ${doneN ? `<div class="ptools"><span class="muted small">Afficher les terminées (${doneN})</span>${switchBtn(showDone, 'done-show', 'Afficher les terminées', pid)}</div>` : ''}`;
-  return sec('Actions', tools + bar + loose.map(row).join('') + top.map(s => node(s, 0)).join('') +
-    form(null, '+ Ajouter une action') +
-    (ro ? '' : `<form class="inline-add" data-form="add-sec" data-id="${pid}" data-sup=""><input placeholder="+ Nouvelle section" enterkeyhint="done" autocomplete="off"></form>`));
+  const body = loose.map(row).join('') + top.map(s => node(s, 0)).join('');
+  return sec('Actions', tools + bar + (body || '<div class="muted pad">Aucune action.</div>'), ro ? '' : addIcons(pid, ''));
 }
 
 // ---------------------------------------------------------------------------
