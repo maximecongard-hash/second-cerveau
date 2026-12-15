@@ -1,6 +1,7 @@
-import { esc, I, empty, chip, plain, domain, fmtAgo } from '../../core/util.js';
+import { esc, I, empty, chip, plain, domain, fmtAgo, sec } from '../../core/util.js';
 import { S, live, ofKind, linkedIds, itemTags } from '../../core/store.js';
 import { folderOf, treeHTML } from './folders.js';
+import { received, shareMeta } from '../../core/share.js';
 
 // ---------------------------------------------------------------------------
 // Lignes et vues du module Notes : notes, signets, épinglés
@@ -8,7 +9,7 @@ import { folderOf, treeHTML } from './folders.js';
 export const KINDS = ['note', 'bookmark'];
 const byPin = (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated_at.localeCompare(a.updated_at);
 const pinMark = it => (it.pinned ? `<span class="pin-mark" aria-label="Épinglé">${I.pin}</span>` : '');
-const linkMeta = it => { const n = linkedIds(it.id).length; return n ? `<span class="m-link" title="Éléments liés">${I.link}${n}</span>` : ''; };
+const linkMeta = it => { const n = linkedIds(it.id).filter(i => S.items.has(i)).length; return n ? `<span class="m-link" title="Éléments liés">${I.link}${n}</span>` : ''; };
 const projMeta = it => { const p = it.parent_id && S.items.get(it.parent_id); return p && p.status !== 'trashed' ? `<span class="m-proj">${esc(p.title)}</span>` : ''; };
 const tagsMeta = it => itemTags(it).map(t => `<span class="m-tag">#${esc(t)}</span>`).join('');
 export const bmTitle = b => esc(b.title) || (b.url ? esc(domain(b.url)) : '<i>Sans titre</i>');
@@ -19,7 +20,7 @@ export function noteRow(n) {
     <div class="row-icon">${I.note}</div>
     <div class="row-main"><div class="row-title">${pinMark(n)}${esc(n.title) || '<i>Sans titre</i>'}</div>
     ${snippet ? `<div class="row-snippet">${esc(snippet)}</div>` : ''}
-    <div class="row-meta">${projMeta(n)}${tagsMeta(n)}${linkMeta(n)}<span>${fmtAgo(n.updated_at)}</span></div></div>
+    <div class="row-meta">${shareMeta(n)}${projMeta(n)}${tagsMeta(n)}${linkMeta(n)}<span>${fmtAgo(n.updated_at)}</span></div></div>
     ${n.image_path ? `<img class="thumb" data-img="${esc(n.image_path)}" alt="">` : ''}
   </div>`;
 }
@@ -30,7 +31,7 @@ export function bookmarkRow(b) {
     <div class="row-icon">${I.link}</div>
     <div class="row-main"><div class="row-title">${pinMark(b)}${bmTitle(b)}</div>
     ${snippet ? `<div class="row-snippet">${esc(snippet)}</div>` : ''}
-    <div class="row-meta">${b.url && b.title ? `<span>${esc(domain(b.url))}</span>` : ''}${read ? '<span>Lu</span>' : ''}${projMeta(b)}${tagsMeta(b)}${linkMeta(b)}</div></div>
+    <div class="row-meta">${shareMeta(b)}${b.url && b.title ? `<span>${esc(domain(b.url))}</span>` : ''}${read ? '<span>Lu</span>' : ''}${projMeta(b)}${tagsMeta(b)}${linkMeta(b)}</div></div>
     ${b.url ? `<a class="icon-btn open-btn" data-act="open-url" href="${esc(b.url)}" target="_blank" rel="noopener" aria-label="Ouvrir le lien">${I.external}</a>` : ''}
   </div>`;
 }
@@ -45,15 +46,21 @@ const tagChips = (list, cur, act) => {
   return tags.length ? `<div class="chips scroll">${tags.map(t => chip('#' + esc(t), cur === t, act, t)).join('')}</div>` : '';
 };
 
+// Notes reçues (partagées avec moi) : à part, sous les miennes, ou seules avec le filtre « Partagées »
 export function notesList() {
   const q = S.ui.noteQuery.trim().toLowerCase();
-  let list = ofKind('note');
-  if (S.ui.noteTag) list = list.filter(n => itemTags(n).includes(S.ui.noteTag));
-  if (q) list = list.filter(n => matches(n, q));
-  list.sort(byPin);
+  const pick = list => {
+    if (S.ui.noteTag) list = list.filter(n => itemTags(n).includes(S.ui.noteTag));
+    if (q) list = list.filter(n => matches(n, q));
+    return list.sort(byPin);
+  };
+  const got = pick(received('note'));
+  if (S.ui.noteScope === 'shared' && got.length) return got.map(noteRow).join('');
+  const list = pick(ofKind('note'));
+  const shared = got.length ? sec(`Partagées avec moi · ${got.length}`, got.map(noteRow).join('')) : '';
   // arbre des dossiers, sauf pendant une recherche ou un filtre
-  if (!q && !S.ui.noteTag && list.some(folderOf)) return treeHTML(list);
-  return list.length ? list.map(noteRow).join('') : empty(q || S.ui.noteTag ? 'Aucune note trouvée' : 'Aucune note', q ? '' : 'Ton second cerveau commence ici : idées, références, apprentissages.');
+  if (!q && !S.ui.noteTag && list.some(folderOf)) return treeHTML(list) + shared;
+  return (list.length ? list.map(noteRow).join('') : got.length ? '' : empty(q || S.ui.noteTag ? 'Aucune note trouvée' : 'Aucune note', q ? '' : 'Ton second cerveau commence ici : idées, références, apprentissages.')) + shared;
 }
 export function bookmarksList() {
   const q = S.ui.bmQuery.trim().toLowerCase();
@@ -63,7 +70,12 @@ export function bookmarksList() {
   if (S.ui.bmTag) list = list.filter(b => itemTags(b).includes(S.ui.bmTag));
   if (q) list = list.filter(b => matches(b, q));
   list.sort(byPin);
-  if (list.length) return list.map(bookmarkRow).join('');
+  let got = received('bookmark');
+  if (S.ui.bmFilter === 'todo') got = got.filter(b => b.status !== 'done');
+  if (S.ui.bmFilter === 'done') got = got.filter(b => b.status === 'done');
+  if (q) got = got.filter(b => matches(b, q));
+  const shared = got.length ? sec(`Partagés avec moi · ${got.length}`, got.sort(byPin).map(bookmarkRow).join('')) : '';
+  if (list.length || shared) return list.map(bookmarkRow).join('') + shared;
   return q || S.ui.bmTag ? empty('Aucun signet trouvé')
     : S.ui.bmFilter === 'todo' ? empty('Rien à lire', 'Partage une page vers Brain, puis choisis « Signet » au tri de l’Inbox.')
     : empty('Aucun signet');
@@ -73,11 +85,19 @@ export function bookmarksList() {
 // Vues
 // ---------------------------------------------------------------------------
 export const views = {};
+// « Les miennes / Partagées » : seulement quand on m'a partagé des notes
+function scopeChips() {
+  const n = received('note').length;
+  if (!n) return '';
+  const cur = S.ui.noteScope === 'shared' ? 'shared' : 'mine';
+  return `<div class="chips scroll">${chip('Les miennes', cur === 'mine', 'note-scope', 'mine')}${chip('Partagées', cur === 'shared', 'note-scope', 'shared', ` <small>${n}</small>`)}</div>`;
+}
 
 views.notes = () => ({
   title: 'Notes',
   html: `<input id="note-q" class="search" type="search" placeholder="Rechercher dans les notes" value="${esc(S.ui.noteQuery)}" data-live="notes" autocomplete="off">
-    ${tagChips(ofKind('note'), S.ui.noteTag, 'note-tag')}
+    ${scopeChips()}
+    ${tagChips(S.ui.noteScope === 'shared' ? received('note') : ofKind('note'), S.ui.noteTag, 'note-tag')}
     <div id="notes-list" class="list">${notesList()}</div>`,
   fab: 'note'
 });

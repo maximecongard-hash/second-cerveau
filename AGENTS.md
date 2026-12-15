@@ -148,6 +148,21 @@ mobile (~390 px) et en mode sombre, puis regarder la console (une erreur d'impor
 4. Ajouter le module à la liste des tests manuels (pas de données d'exemple).
 5. Si le module stocke de nouveaux champs, suivre la section suivante.
 
+## Objets, liens et partage (schéma 27, version 0.50)
+
+Tous les objets sont des lignes de la table unique `items`, distinguées par `kind`. Deux relations seulement :
+
+- **Rangé dans** (`parent_id`) : domaine (`area`) > projet > action, section, frise (`plog`), créneau (`work`), note… à toutes les profondeurs. Une note peut être rangée dans un projet ou une action. Un partage **emporte tout ce qui est rangé dedans**. Le propriétaire d'un élément est aussi propriétaire de ce qu'un invité y range.
+- **Lié à** (`links`, tableau d'identifiants stocké d'un seul côté, lu dans les deux sens par `linkedIds`) : un élément lié directement à un élément partagé (ou à ce qui y est rangé) est partagé aussi, avec le même droit (« modifier » au plus). **Un seul saut** : le lien d'un lien ne suit pas. Un lien posé depuis l'élément d'un autre propriétaire n'ouvre rien (sinon on s'ouvrirait un élément caché en le liant depuis sa propre note). Les `[[ ]]` du texte ne partagent rien.
+
+Règles côté serveur : `tree_role`, `row_role(id, parent, user, links)`, `parent_ok` dans `supabase/schema.sql` ; côté app : `roleOf` dans `js/core/store.js` (mêmes règles, à garder en phase). Ranger un élément dans un parent demande le droit de modifier ce parent. Le trigger `touch_related` et `share_item` « touchent » les lignes ouvertes pour que l'invité les reçoive à la synchro incrémentale.
+
+Tout se partage (fiches action, projet, domaine, note, signet, livre, séance) sauf ce qui passe par le foyer (`recipe`, `shop_item`, `week_dish`) et les morceaux d'un projet (`section`, `plog`), qui suivent leur projet. La feuille Partager affiche ce qui part avec l'élément (`goesWith` dans `share.js`).
+
+Ce que reçoit l'invité est à part dans ses écrans : Notes (filtre « Les miennes / Partagées » et section « Partagées avec moi »), Signets et Bibliothèque (section), Actions (onglet « Reçues »), Projets (« Partagés avec moi »). Dans son Agenda et son Aujourd'hui : seulement ce qui lui est partagé directement (`forMe`, `myAgendaItems` dans `share.js`), avec le prénom de la personne sur le créneau ; une action reçue par un projet ou un domaine n'y va pas (elle ira quand elle lui sera confiée, lot 3).
+
+Test : `python3 scripts/test-partage.py` (compte agent propriétaire, compte de test invité, `BRAIN_TEST_EMAIL` / `BRAIN_TEST_PASSWORD` dans `.env.local`), éléments « TEST partage » mis à la corbeille à la fin.
+
 ## Changer le modèle de données
 
 Une nouvelle colonne demande **toutes** ces étapes :

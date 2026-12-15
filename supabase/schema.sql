@@ -608,7 +608,7 @@ revoke update on public.profiles from authenticated;
 grant update (name) on public.profiles to authenticated;
 
 -- Partages : un élément (projet, tâche, foyer…) partagé avec un autre compte.
--- Un élément partagé donne aussi accès à ses enfants directs (parent_id).
+-- Un élément partagé donne aussi accès à tout ce qui y est rangé et à ce qui y est lié (voir row_role).
 create table if not exists public.shares (
   id         uuid primary key default gen_random_uuid(),
   item_id    uuid not null references public.items(id) on delete cascade,
@@ -654,28 +654,101 @@ create policy "agent_grants_delete" on public.agent_grants
   for delete to authenticated using (owner_id = auth.uid());
 revoke insert, update on public.agent_grants from authenticated, anon;
 
--- Droit de l'utilisateur courant sur une ligne : 'owner', 'edit', 'view' ou null
-create or replace function public.row_role(p_id uuid, p_parent uuid, p_user uuid)
+-- Droits d'une ligne (schéma 27). Le partage suit deux chemins :
+--   1. le rangement : un élément partagé emporte tout ce qui est rangé dedans (parent_id), à toutes les profondeurs ;
+--      le propriétaire d'un ancêtre est aussi propriétaire de ce qu'un invité y range ;
+--   2. les liens (colonne links, lus dans les deux sens) : un élément lié directement à un élément accessible
+--      par le rangement reçoit le même droit (« modifier » au plus). Un seul saut : le lien d'un lien ne suit pas.
+--      Un lien posé depuis l'élément d'un autre propriétaire n'ouvre rien.
+-- Ranger un élément dans un parent (insertion ou déplacement) demande le droit de modifier ce parent.
+create index if not exists items_links_idx on public.items using gin (links);
+
+-- Droit par le rangement seul : la ligne (valeurs données, pour qu'une insertion se teste avant d'exister) puis ses ancêtres
+create or replace function public.tree_role(p_id uuid, p_parent uuid, p_user uuid)
 returns text language sql stable security definer set search_path = public as $$
+  with recursive up (id, user_id, parent_id, depth) as (
+    select p_id, p_user, p_parent, 0
+    union all
+    select i.id, i.user_id, i.parent_id, u.depth + 1
+    from public.items i join up u on i.id = u.parent_id
+    where u.depth < 12
+  )
   select case
     when p_user = auth.uid() then 'owner'
-    else coalesce(
-      (select 'edit' from public.agent_grants g where g.owner_id = p_user and g.agent_id = auth.uid()),
-      (select s.role from public.shares s
-        where s.user_id = auth.uid() and s.item_id in (p_id, p_parent)
-        order by (s.role = 'edit') desc limit 1),
-      (select 'owner' from public.items p where p.id = p_parent and p.user_id = auth.uid())
-    )
+    when exists (select 1 from up where up.depth > 0 and up.user_id = auth.uid()) then 'owner'
+    when exists (select 1 from up join public.agent_grants g on g.owner_id = up.user_id where g.agent_id = auth.uid()) then 'edit'
+    else (select s.role from public.shares s join up on s.item_id = up.id
+          where s.user_id = auth.uid() order by (s.role = 'edit') desc limit 1)
   end;
+$$;
+
+-- Droit de l'utilisateur courant sur une ligne : 'owner', 'edit', 'view' ou null
+create or replace function public.row_role(p_id uuid, p_parent uuid, p_user uuid, p_links uuid[])
+returns text language sql stable security definer set search_path = public as $$
+  select r.role from (
+    select public.tree_role(p_id, p_parent, p_user) as role
+    union all
+    select case t.role when 'owner' then 'edit' else t.role end
+    from (
+      select public.tree_role(l.id, l.parent_id, l.user_id) as role
+      from public.items l
+      where l.id <> p_id and l.status <> 'trashed'
+        -- un lien posé sur un autre élément ne compte que si cet élément a le même propriétaire :
+        -- sinon n'importe qui pourrait s'ouvrir un élément caché en le liant depuis sa propre note
+        and (l.id = any (coalesce(p_links, '{}')) or (l.links @> array[p_id] and l.user_id = p_user))
+    ) t
+  ) r
+  where r.role is not null
+  order by case r.role when 'owner' then 0 when 'edit' then 1 else 2 end
+  limit 1;
+$$;
+
+-- Ancienne forme (sans les liens), gardée pour les appels existants : lit les liens dans la table
+create or replace function public.row_role(p_id uuid, p_parent uuid, p_user uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select public.row_role(p_id, p_parent, p_user, coalesce((select i.links from public.items i where i.id = p_id), '{}'));
 $$;
 
 create or replace function public.item_role(p_id uuid)
 returns text language sql stable security definer set search_path = public as $$
-  select public.row_role(i.id, i.parent_id, i.user_id) from public.items i where i.id = p_id;
+  select public.row_role(i.id, i.parent_id, i.user_id, i.links) from public.items i where i.id = p_id;
 $$;
 
--- Règles d'accès des éléments : le propriétaire, les invités du partage,
--- et le propriétaire d'un projet pour les tâches que ses invités y ajoutent
+-- Ranger dans ce parent est permis : pas de parent, droit de modifier le parent, ou parent encore absent
+-- (envoyé dans le même lot que l'élément : sa propre ligne est vérifiée à part)
+create or replace function public.parent_ok(p_parent uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select p_parent is null
+      or not exists (select 1 from public.items i where i.id = p_parent)
+      or public.item_role(p_parent) in ('owner', 'edit');
+$$;
+
+-- Un lien ajouté ou un élément déplacé ouvre l'accès à d'autres lignes : elles sont « touchées »
+-- pour que les invités les reçoivent à leur prochaine synchro (curseur updated_at)
+create or replace function public.touch_related() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if pg_trigger_depth() > 1 then return null; end if;
+  if new.links is distinct from old.links then
+    update public.items set updated_at = updated_at
+    where id = any (new.links) and not (id = any (coalesce(old.links, '{}')));
+  end if;
+  if new.parent_id is distinct from old.parent_id then
+    with recursive down (id, depth) as (
+      select i.id, 1 from public.items i where i.parent_id = new.id
+      union all
+      select i.id, d.depth + 1 from public.items i join down d on i.parent_id = d.id where d.depth < 12
+    )
+    update public.items set updated_at = updated_at where id in (select id from down);
+  end if;
+  return null;
+end $$;
+drop trigger if exists items_touch_related on public.items;
+create trigger items_touch_related after update of links, parent_id on public.items
+  for each row execute function public.touch_related();
+
+-- Règles d'accès des éléments : le propriétaire, les invités du partage (rangement et liens),
+-- le propriétaire d'un ancêtre pour ce que ses invités y rangent, et le compte agent
 drop policy if exists "items_owner" on public.items;
 drop policy if exists "items_select" on public.items;
 drop policy if exists "items_insert" on public.items;
@@ -684,19 +757,22 @@ drop policy if exists "items_delete" on public.items;
 
 create policy "items_select" on public.items
   for select to authenticated
-  using (public.row_role(id, parent_id, user_id) is not null);
+  using (public.row_role(id, parent_id, user_id, links) is not null);
 
 create policy "items_insert" on public.items
   for insert to authenticated
   with check (
-    (user_id = auth.uid() and (parent_id is null or public.item_role(parent_id) in ('owner', 'edit')))
-    or public.row_role(id, parent_id, user_id) in ('owner', 'edit')
+    public.row_role(id, parent_id, user_id, links) in ('owner', 'edit')
+    and public.parent_ok(parent_id)
   );
 
 create policy "items_update" on public.items
   for update to authenticated
-  using (public.row_role(id, parent_id, user_id) in ('owner', 'edit'))
-  with check (public.row_role(id, parent_id, user_id) in ('owner', 'edit'));
+  using (public.row_role(id, parent_id, user_id, links) in ('owner', 'edit'))
+  with check (
+    public.row_role(id, parent_id, user_id, links) in ('owner', 'edit')
+    and public.parent_ok(parent_id)
+  );
 
 create policy "items_delete" on public.items
   for delete to authenticated
@@ -731,7 +807,16 @@ begin
   on conflict (item_id, user_id) do update set role = excluded.role
   returning id into v_share;
 
-  update public.items set updated_at = updated_at where id = p_item or parent_id = p_item;
+  -- tout ce que le partage ouvre (rangé dedans, à toutes les profondeurs, et liens directs) est « touché »
+  with recursive down (id, depth) as (
+    select p_item, 0
+    union all
+    select i.id, d.depth + 1 from public.items i join down d on i.parent_id = d.id where d.depth < 12
+  )
+  update public.items x set updated_at = x.updated_at
+  where x.id in (select id from down)
+     or x.links && (select array_agg(id) from down)
+     or x.id in (select unnest(i.links) from public.items i where i.id in (select id from down));
 
   select * into v_prof from public.profiles where id = v_guest;
   return jsonb_build_object('id', v_share, 'item_id', p_item, 'owner_id', auth.uid(), 'user_id', v_guest, 'role', v_role,
@@ -818,7 +903,7 @@ create trigger items_log_event after insert or update or delete on public.items
 create or replace function public.brain_status() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'schema', 26, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
+    'schema', 27, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
     'vapid', c.public_key is not null,
     'url', c.project_url,
     'cron', exists (select 1 from cron.job where jobname = 'brain-reminders'),
@@ -869,7 +954,7 @@ begin
   -- internes : jamais appelées depuis l'API
   foreach f in array array[
     'use_token(text, text)', 'brain_purge()', 'handle_new_user()', 'log_item_event()',
-    'touch_updated_at()', 'rearm_reminder()', 'keep_item_owner()', 'set_completed_by()'
+    'touch_updated_at()', 'rearm_reminder()', 'keep_item_owner()', 'set_completed_by()', 'touch_related()'
   ] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;
@@ -883,7 +968,7 @@ begin
   end loop;
   -- réservées aux comptes connectés
   foreach f in array array[
-    'push_public_key()', 'is_admin()', 'row_role(uuid, uuid, uuid)', 'item_role(uuid)',
+    'push_public_key()', 'is_admin()', 'row_role(uuid, uuid, uuid)', 'row_role(uuid, uuid, uuid, uuid[])', 'tree_role(uuid, uuid, uuid)', 'parent_ok(uuid)', 'item_role(uuid)',
     'share_item(uuid, text, text)', 'brain_status()', 'brain_setup(text)', 'inbox_key_is_mine(text)'
   ] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);

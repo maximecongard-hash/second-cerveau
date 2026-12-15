@@ -1,5 +1,6 @@
 import { esc, sec, empty, today, daysBetween, plural } from '../../core/util.js';
 import { metaOf, stateOf, reading, toRead, readByYear } from './model.js';
+import { received } from '../../core/share.js';
 
 // ---------------------------------------------------------------------------
 // L'étagère : livres en cours, pile à lire, livres lus par année
@@ -36,10 +37,11 @@ export const bookRow = b => `<div class="row" data-act="edit" data-id="${b.id}">
 
 export const views = {
   library: () => {
-    const now = reading(), pile = toRead(), years = readByYear();
+    const now = reading(), pile = toRead(), years = readByYear(), got = received('book');
     const html = (now.length ? sec('Sur la table de chevet', now.map(current).join('')) : '') +
       (pile.length ? sec(`Pile à lire · ${pile.length}`, shelf(pile)) : '') +
-      years.map(([y, list]) => sec(`${y ? 'Lus en ' + y : 'Lus'} · ${list.length}`, shelf(list))).join('');
+      years.map(([y, list]) => sec(`${y ? 'Lus en ' + y : 'Lus'} · ${list.length}`, shelf(list))).join('') +
+      (got.length ? sec(`Partagés avec moi · ${got.length}`, shelf(got)) : '');
     return {
       title: 'Bibliothèque',
       html: html || empty('Étagère vide', 'Touche + pour ajouter un livre à lire, en cours ou déjà lu.'),
