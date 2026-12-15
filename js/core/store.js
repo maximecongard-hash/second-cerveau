@@ -69,13 +69,34 @@ export function newItem(fields = {}) {
 export const meId = () => S.user?.id || S.uid;
 // Compte agent : les éléments du propriétaire qui m'a désigné comptent comme les miens (je les vois et les modifie partout)
 export const isMine = it => !it.user_id || it.user_id === meId() || S.grants.includes(it.user_id);
-// 'owner' (à moi, ou tâche d'un invité dans mon projet), 'edit', 'view' ou null
-export function roleOf(it) {
+// Mêmes règles que row_role() du schéma 27 : le partage suit le rangement (parent_id, à toutes les profondeurs)
+// et les liens directs (un saut, « modifier » au plus ; un lien posé depuis l'élément d'un autre propriétaire ne compte pas)
+const RANK = { owner: 3, edit: 2, view: 1 };
+const best = (a, b) => ((RANK[b] || 0) > (RANK[a] || 0) ? b : a);
+function treeRole(it) {
   if (isMine(it)) return 'owner';
-  const mine = id => S.shares.find(s => s.item_id === id && s.user_id === meId());
-  const s = mine(it.id) || (it.parent_id && mine(it.parent_id));
-  if (s) return s.role;
-  return it.parent_id && S.items.get(it.parent_id)?.user_id === meId() ? 'owner' : null;
+  let role = null;
+  const seen = new Set();
+  for (let x = it, depth = 0; x && depth <= 12 && !seen.has(x.id); x = x.parent_id && S.items.get(x.parent_id), depth++) {
+    seen.add(x.id);
+    if (depth > 0 && isMine(x)) return 'owner'; // ce qu'un invité range dans mon élément
+    const s = S.shares.find(s => s.item_id === x.id && s.user_id === meId());
+    if (s) role = best(role, s.role);
+  }
+  return role;
+}
+// 'owner' (à moi, ou rangé par un invité dans mon élément), 'edit', 'view' ou null
+export function roleOf(it) {
+  let role = treeRole(it);
+  if (role) return role;
+  const via = [...(it.links || []).map(id => S.items.get(id))];
+  for (const x of S.items.values()) if (x.links?.includes(it.id) && x.user_id === it.user_id) via.push(x);
+  for (const l of via) {
+    if (!l || l.id === it.id || l.status === 'trashed') continue;
+    const r = treeRole(l);
+    role = best(role, r === 'owner' ? 'edit' : r);
+  }
+  return role;
 }
 export const canEdit = it => ['owner', 'edit'].includes(roleOf(it));
 const denied = () => toast('Lecture seule : ce partage ne permet pas de modifier');

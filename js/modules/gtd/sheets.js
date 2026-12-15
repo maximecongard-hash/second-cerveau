@@ -42,7 +42,7 @@ export function editorHTML(it) {
 
   if (it.kind === 'area') {
     const n = ofKind('project').filter(p => p.parent_id === it.id).length;
-    return head + title('Nom du domaine') + `<div class="muted small pad">${plural(n, 'projet', 'projets')}</div>`;
+    return head + title('Nom du domaine') + `<div class="muted small pad">${plural(n, 'projet', 'projets')}</div>${shareBlock(it)}`;
   }
   if (it.kind === 'inbox') {
     return head + title('Idée') + `<textarea class="notes-input" data-f="body" rows="4" placeholder="Détails">${esc(it.body)}</textarea>${media(it)}

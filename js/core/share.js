@@ -1,15 +1,17 @@
 import { sb } from './config.js';
 import { esc, I, uuid, empty, chip } from './util.js';
-import { S, isMine, roleOf, persist } from './store.js';
+import { S, isMine, roleOf, persist, liveAll } from './store.js';
 import { ACTS } from './modules.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, toast, queueRender } from './ui.js';
 
 // ---------------------------------------------------------------------------
-// Partage de projets, tâches et notes avec d'autres comptes (table shares, droits 'edit' ou 'view').
-// Un projet partagé donne aussi accès à ses tâches. Seul le propriétaire partage et gère les droits.
-// En mode démo, tout reste local avec des comptes fictifs.
+// Partage avec d'autres comptes (table shares, droits 'edit' ou 'view'). Tout se partage, sauf ce qui passe
+// par le foyer (recettes, courses) et les morceaux d'un projet (sections, frise) qui suivent leur projet.
+// Un élément partagé emporte ce qui y est rangé et ce qui y est lié directement (schéma 27, roleOf).
+// Seul le propriétaire partage et gère les droits.
 // ---------------------------------------------------------------------------
-const SHAREABLE = new Set(['project', 'task', 'note', 'foyer']);
+const NOT_SHAREABLE = new Set(['inbox', 'recipe', 'shop_item', 'week_dish', 'section', 'plog']);
+const shareable = it => !NOT_SHAREABLE.has(it.kind);
 const ROLES = { edit: 'Peut modifier', view: 'Lecture seule' };
 const meId = () => S.user?.id || S.uid;
 let back = false;
@@ -19,6 +21,41 @@ export const firstName = id => (S.people[id] || id === meId() ? personName(id).s
 export const sharesOf = id => S.shares.filter(s => s.item_id === id && s.owner_id === meId());
 // Éléments d'autrui partagés directement avec moi
 export const sharedWithMe = () => S.shares.filter(s => s.user_id === meId()).map(s => S.items.get(s.item_id)).filter(i => i && i.status !== 'trashed');
+// Pour moi : un élément d'autrui partagé directement avec moi (pas seulement par son projet ou un lien).
+// Il va dans mon Agenda comme les miens ; une action d'un projet partagé n'y va pas (elle ira quand elle me sera confiée).
+export const forMe = it => !isMine(it) && S.shares.some(s => s.item_id === it.id && s.user_id === meId());
+export const myAgendaItems = () => liveAll().filter(i => isMine(i) || forMe(i));
+// Tout ce que je reçois (partagé directement, rangé dans un élément partagé, ou lié à lui), d'un type donné
+export const received = kind => liveAll().filter(i => !isMine(i) && (!kind || i.kind === kind));
+
+// Ce qui part avec un élément : rangé dedans (toutes profondeurs) et lié directement (à lui ou à ce qui est rangé dedans)
+export function goesWith(id) {
+  const it = S.items.get(id);
+  const live = [...S.items.values()].filter(i => i.status !== 'trashed' && i.id !== id);
+  const inside = new Set(), queue = [id];
+  while (queue.length) {
+    const p = queue.shift();
+    for (const x of live) if (x.parent_id === p && !inside.has(x.id)) { inside.add(x.id); queue.push(x.id); }
+  }
+  const tree = new Set([id, ...inside]), linked = new Set();
+  for (const t of tree) {
+    for (const l of S.items.get(t)?.links || []) linked.add(l);
+    for (const x of live) if (x.links?.includes(t) && x.user_id === it?.user_id) linked.add(x.id);
+  }
+  for (const t of tree) linked.delete(t);
+  const get = ids => [...ids].map(i => S.items.get(i)).filter(i => i && i.status !== 'trashed');
+  return { inside: get(inside), linked: get(linked) };
+}
+const PLURAL = { task: ['action', 'actions'], project: ['projet', 'projets'], area: ['domaine', 'domaines'], section: ['section', 'sections'],
+  plog: ['entrée de frise', 'entrées de frise'], work: ['créneau', 'créneaux'], note: ['note', 'notes'], bookmark: ['signet', 'signets'],
+  book: ['livre', 'livres'], workout: ['séance', 'séances'], workout_log: ['séance faite', 'séances faites'], workout_tpl: ['modèle', 'modèles'] };
+const KIND_ORDER = Object.keys(PLURAL);
+const countText = list => {
+  const by = {};
+  for (const i of list) by[i.kind] = (by[i.kind] || 0) + 1;
+  return Object.entries(by).sort(([a], [b]) => (KIND_ORDER.indexOf(a) + 1 || 99) - (KIND_ORDER.indexOf(b) + 1 || 99))
+    .map(([k, n]) => { const [one, many] = PLURAL[k] || [k, k + 's']; return `${n} ${n > 1 ? many : one}`; }).join(', ');
+};
 
 // Pastille des listes : « de Camille » pour un élément reçu, nombre d'invités pour un élément donné
 export function shareMeta(it) {
@@ -29,7 +66,7 @@ export function shareMeta(it) {
 
 // Bloc de l'éditeur
 export function shareBlock(it) {
-  if (!SHAREABLE.has(it.kind)) return '';
+  if (!shareable(it)) return '';
   if (isMine(it)) {
     const n = sharesOf(it.id);
     return `<div class="sub-list"><div class="sub-title">Partage${n.length ? ` (${n.length})` : ''}</div>
@@ -45,6 +82,23 @@ export function shareBlock(it) {
 // ---------------------------------------------------------------------------
 // Feuille « Partager »
 // ---------------------------------------------------------------------------
+// Résumé de ce qui part avec l'élément, détail à la demande
+function goesBlock(id) {
+  const { inside, linked } = goesWith(id);
+  const kind = S.items.get(id)?.kind;
+  const what = { project: 'le projet', area: 'le domaine', task: 'l’action', note: 'la note', book: 'le livre' }[kind] || 'l’élément';
+  if (!inside.length && !linked.length) return `<div class="muted small pad">Seul cet élément est partagé.</div>`;
+  const parts = [inside.length ? countText(inside) : '', linked.length ? `liés : ${countText(linked)}` : ''].filter(Boolean);
+  const row = i => `<div class="mini-row"><span class="link-kind">${esc(kindName(i.kind))}</span>${esc(i.title) || '<i>Sans titre</i>'}</div>`;
+  const detail = S.ui.shareDetail ? `<div class="share-detail">
+      ${inside.length ? `<div class="sub-title">Rangés dedans · ${inside.length}</div>${inside.map(row).join('')}` : ''}
+      ${linked.length ? `<div class="sub-title">Liés · ${linked.length}</div>${linked.map(row).join('')}` : ''}</div>` : '';
+  return `<div class="sub-list"><b>Aussi partagés avec ${what}</b><div>${esc(parts.join(' ; '))}</div>
+      <button class="link small-link" data-act="share-detail">${S.ui.shareDetail ? 'Masquer le détail' : 'Voir le détail'}</button>${detail}</div>
+    <div class="muted small pad">Tout ce qui est rangé dedans, et ce qui y est lié directement, suit le partage. Pour garder une note privée, retire son lien.</div>`;
+}
+const kindName = k => (PLURAL[k] ? PLURAL[k][0][0].toUpperCase() + PLURAL[k][0].slice(1) : k);
+
 function shareSheet(id) {
   const it = S.items.get(id);
   const list = sharesOf(id);
@@ -53,7 +107,8 @@ function shareSheet(id) {
   const others = Object.values(S.people).filter(p => p.id !== meId() && !shared.has(p.id)).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, 'fr'));
   sheet.innerHTML = `<div class="sheet-head"><button class="link" data-act="share-back">${back ? 'Retour' : 'Fermer'}</button><span class="sheet-kind">Partager</span><span></span></div>
     <div class="pad"><b>${esc(it?.title) || '<i>Sans titre</i>'}</b>
-      <div class="muted small">${it?.kind === 'project' ? 'Les tâches du projet sont partagées avec lui.' : it?.kind === 'foyer' ? 'Les recettes et la liste de courses du foyer sont partagées avec lui.' : 'Seul cet élément est partagé.'}</div></div>
+      ${it?.kind === 'foyer' ? '<div class="muted small">Les recettes et la liste de courses du foyer sont partagées avec lui.</div>' : ''}</div>
+    ${it?.kind === 'foyer' ? '' : goesBlock(id)}
     <div class="list">${list.length ? list.map(s => `<div class="row"><div class="row-main"><div class="row-title">${esc(personName(s.user_id))}</div>
         <div class="row-meta"><span>${esc(S.people[s.user_id]?.email || '')}</span></div></div>
         <button class="chip" data-act="share-role" data-id="${s.id}">${ROLES[s.role]}</button>
@@ -66,6 +121,7 @@ function shareSheet(id) {
 }
 export function openShare(id) {
   back = SH.mode === 'editor';
+  S.ui.shareDetail = false;
   SH.mode = 'share';
   SH.shareId = id;
   shareSheet(id);
@@ -86,6 +142,7 @@ const putShare = s => { S.shares = [...S.shares.filter(x => !(x.item_id === s.it
 Object.assign(ACTS, {
   'share-open': el => openShare(el.dataset.id),
   'share-back': () => { const id = SH.shareId; if (back) openEditor(id); else closeSheet(); },
+  'share-detail': () => { S.ui.shareDetail = !S.ui.shareDetail; shareSheet(SH.shareId); },
   'share-new-role': el => { S.ui.shareRole = el.dataset.v; shareSheet(SH.shareId); },
   'share-role': async el => {
     const s = S.shares.find(x => x.id === el.dataset.id);
@@ -113,7 +170,8 @@ Object.assign(ACTS, {
       if (error) { toast('Erreur : ' + error.message); return; }
     }
     S.shares = S.shares.filter(x => x.id !== s.id);
-    for (const x of [...S.items.values()]) if (!isMine(x) && (x.id === it.id || x.parent_id === it.id)) { S.items.delete(x.id); S.dirty.delete(x.id); }
+    // tout ce que ce partage ouvrait disparaît (rangé dedans, liens) ; ce qui reste accessible autrement est gardé
+    for (const x of [...S.items.values()]) if (!isMine(x) && !roleOf(x)) { S.items.delete(x.id); S.dirty.delete(x.id); }
     closeSheet();
     persist();
     toast('Partage quitté');

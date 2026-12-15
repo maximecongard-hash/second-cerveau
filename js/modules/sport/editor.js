@@ -2,6 +2,7 @@ import { esc, I, fRow, seg, sel, chip, today, addDays, nowIso, fmtDate, fmtDur }
 import { S, patch, ofKind, byTitle, newItem, saveItem } from '../../core/store.js';
 import { SH, render, renderEditor, toast, closeSheet, openEditor, sheetHead } from '../../core/ui.js';
 import { linksBlock } from '../../core/links.js';
+import { shareBlock } from '../../core/share.js';
 import { pushHint } from '../../core/push.js';
 import { library, restFor, GROUPS_BY } from './exercises.js';
 import {
@@ -130,7 +131,7 @@ export function editorHTML(it) {
       ${fRow('Tags', `<input data-f="tags" value="${esc((it.tags || []).join(', '))}" placeholder="séparés par des virgules" autocomplete="off">`)}
       ${fRow('Effort visé', `<input data-f="rpeTarget" inputmode="numeric" value="${m.rpeTarget || ''}" placeholder="Effort visé (1-10)">`)}
       ${!tpl && m.tpl && S.items.get(m.tpl) ? fRow('Modèle', `<span>${esc(S.items.get(m.tpl).title)}</span>`) : ''}
-    </div>${linksBlock(it)}
+    </div>${linksBlock(it)}${tpl ? '' : shareBlock(it)}
     <div class="sp-actions">${tpl ? '' : '<button type="button" class="btn" data-act="sp-tpl-save" data-id="' + it.id + '">Enregistrer comme modèle</button>'}<button type="button" class="btn" data-act="sp-dup" data-id="${it.id}">Dupliquer</button></div>`;
 
   return head + `<input class="title-input" data-f="title" id="f-title" value="${esc(it.title)}" placeholder="Nom de la séance" autocomplete="off">` + types +
