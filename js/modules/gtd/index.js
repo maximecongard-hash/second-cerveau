@@ -2,6 +2,7 @@ import { esc, I, sec, today, addDays, switchBtn } from '../../core/util.js';
 import { S, newItem, saveItem, ofKind, touchPrefs } from '../../core/store.js';
 import { registerModule } from '../../core/modules.js';
 import { queueRender, route } from '../../core/ui.js';
+import { unseenAssigned } from '../../core/share.js';
 import { refreshEndAt, fmtClock, spentSec, DEFAULT_AREAS, inboxItems, areas, migrateAreas, somedayItems } from './model.js';
 import { anyRow } from './rows.js';
 import { views } from './views.js';
@@ -58,7 +59,7 @@ registerModule({
   defaultOn: true,
   home: 'today',
   tabs: [
-    ['inbox', 'Inbox', I.inbox, () => inboxItems().length],
+    ['inbox', 'Inbox', I.inbox, () => inboxItems().length + unseenAssigned().length],
     ['today', "Aujourd'hui", I.sun],
     ['actions', 'Actions', I.list],
     ['projects', 'Projets', I.folder]
@@ -80,7 +81,7 @@ registerModule({
     endNotify: true
   },
   ui: { day: today(), ctx: 'all', group: 'none', tab: 'todo', reorder: false, review: new Set() },
-  badge: () => inboxItems().length,
+  badge: () => inboxItems().length + unseenAssigned().length,
   menu: () => [
     ['#/evening', 'Revue du soir'],
     ['#/waiting', 'En attente', ofKind('task').filter(t => t.status === 'waiting').length],

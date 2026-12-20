@@ -260,6 +260,19 @@ async function endedSlots(now: string, cfg: Vapid) {
   return rows.length;
 }
 
+// Avis en attente (action confiée, action confiée terminée), remplis par le trigger queue_notice (schéma 28).
+// Un avis de plus d'un jour ne part plus.
+async function sendNotices(now: string, cfg: Vapid) {
+  const since = new Date(Date.now() - 86400000).toISOString();
+  const rows = await db(`notices?select=id,user_id,item_id,title,body&sent_at=is.null&created_at=gte.${since}&order=created_at&limit=100`).catch(() => []);
+  if (!rows.length) return 0;
+  await db(`notices?id=in.(${rows.map((n: { id: string }) => n.id).join(',')})`, { method: 'PATCH', body: JSON.stringify({ sent_at: now }), headers: { Prefer: 'return=minimal' } });
+  for (const n of rows) {
+    await notifyUser(n.user_id, { title: n.title || 'Brain', body: n.body || '', tag: `notice-${n.id}`, url: n.item_id ? `./#/open/${n.item_id}` : './' }, cfg);
+  }
+  return rows.length;
+}
+
 async function reminders(req: Request) {
   const cfg = await config();
   const input = await req.json().catch(() => ({}));
@@ -276,7 +289,8 @@ async function reminders(req: Request) {
   const now = new Date().toISOString();
   const due = await db(`items?select=id,user_id,title,body,kind,parent_id&remind_at=lte.${now}&reminded_at=is.null&status=not.in.(done,trashed)&order=remind_at&limit=100`);
   const ended = await endedSlots(now, cfg);
-  if (!due.length) return json({ due: 0, ended });
+  const notices = await sendNotices(now, cfg);
+  if (!due.length) return json({ due: 0, ended, notices });
   // Marqué avant l'envoi : une notification ne part jamais deux fois
   await db(`items?id=in.(${due.map((i: { id: string }) => i.id).join(',')})`, { method: 'PATCH', body: JSON.stringify({ reminded_at: now }), headers: { Prefer: 'return=minimal' } });
   let sent = 0;
@@ -289,7 +303,7 @@ async function reminders(req: Request) {
     }, cfg);
     sent += r.sent;
   }
-  return json({ due: due.length, sent, ended });
+  return json({ due: due.length, sent, ended, notices });
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import { sb } from './config.js';
 import { esc, I, uuid, empty, chip } from './util.js';
-import { S, isMine, roleOf, persist, liveAll } from './store.js';
+import { S, isMine, roleOf, persist, liveAll, patch, savePrefs } from './store.js';
 import { ACTS } from './modules.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, toast, queueRender } from './ui.js';
 
@@ -23,10 +23,19 @@ export const sharesOf = id => S.shares.filter(s => s.item_id === id && s.owner_i
 export const sharedWithMe = () => S.shares.filter(s => s.user_id === meId()).map(s => S.items.get(s.item_id)).filter(i => i && i.status !== 'trashed');
 // Pour moi : un élément d'autrui partagé directement avec moi (pas seulement par son projet ou un lien).
 // Il va dans mon Agenda comme les miens ; une action d'un projet partagé n'y va pas (elle ira quand elle me sera confiée).
-export const forMe = it => !isMine(it) && S.shares.some(s => s.item_id === it.id && s.user_id === meId());
+export const forMe = it => !isMine(it) && (it.meta?.assignee === meId() || S.shares.some(s => s.item_id === it.id && s.user_id === meId()));
 export const myAgendaItems = () => liveAll().filter(i => isMine(i) || forMe(i));
 // Tout ce que je reçois (partagé directement, rangé dans un élément partagé, ou lié à lui), d'un type donné
 export const received = kind => liveAll().filter(i => !isMine(i) && (!kind || i.kind === kind));
+
+// Actions confiées (lot 3) : meta.assignee = compte à qui l'action est confiée, meta.assign_note = un mot pour lui,
+// meta.assign_share = le partage direct a été créé en confiant (retiré si on reprend l'action).
+// « Vu » est une préférence du compte qui reçoit (assignSeen), rien n'est écrit sur l'action d'autrui.
+export const assigneeOf = it => (it?.kind === 'task' && it.meta?.assignee) || null;
+export const assignedToMe = () => received('task').filter(t => t.meta?.assignee === meId() && t.status !== 'done');
+// Nouvelles et sans date : en tête de l'Inbox, avec pastille, jusqu'à « Vu » (une action datée va dans l'Agenda)
+export const unseenAssigned = () => assignedToMe().filter(t => !t.scheduled_date && !(S.prefs.assignSeen || []).includes(t.id));
+export const assignedByMe = () => liveAll().filter(t => isMine(t) && assigneeOf(t) && assigneeOf(t) !== meId() && t.status !== 'done');
 
 // Ce qui part avec un élément : rangé dedans (toutes profondeurs) et lié directement (à lui ou à ce qui est rangé dedans)
 export function goesWith(id) {
@@ -63,6 +72,12 @@ export function shareMeta(it) {
   const n = sharesOf(it.id);
   return n.length ? `<span class="m-share" title="Partagé avec ${esc(n.map(s => personName(s.user_id)).join(', '))}">${I.users}${n.length}</span>` : '';
 }
+
+// « → Léa » sur une action que j'ai confiée
+export const assignMeta = it => {
+  const a = assigneeOf(it);
+  return a && a !== meId() && isMine(it) ? `<span class="m-assign" title="Confiée à ${esc(personName(a))}">→ ${esc(firstName(a))}</span>` : '';
+};
 
 // Bloc de l'éditeur
 export function shareBlock(it) {
@@ -178,6 +193,88 @@ Object.assign(ACTS, {
     if (location.hash.startsWith('#/project/')) location.hash = '#/projects';
   }
 });
+// ---------------------------------------------------------------------------
+// Feuille « Confier à… » (lot 3)
+// ---------------------------------------------------------------------------
+let assignBack = false;
+function assignSheet(id) {
+  const it = S.items.get(id);
+  const cur = assigneeOf(it);
+  const pick = S.ui.assignPick === undefined ? cur : S.ui.assignPick;
+  const others = Object.values(S.people).filter(p => p.id !== meId()).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, 'fr'));
+  const p = it?.parent_id && S.items.get(it.parent_id);
+  const when = [p?.title, it?.scheduled_date ? `prévue ${fmtWhen(it)}` : 'sans date'].filter(Boolean).join(' · ');
+  const access = uid => (S.shares.some(s => s.item_id === id && s.user_id === uid) ? 'a déjà accès à l’action'
+    : 'l’action lui sera partagée, avec le droit de la modifier');
+  const row = (uid, label, sub) => `<button class="row" data-act="assign-pick" data-v="${uid || ''}"><div class="row-icon">${I.user}</div>
+    <div class="row-main"><div class="row-title">${esc(label)}</div>${sub ? `<div class="row-meta"><span>${esc(sub)}</span></div>` : ''}</div>
+    ${(pick || '') === (uid || '') ? '<span class="chip on">Choisi</span>' : ''}</button>`;
+  const name = pick ? firstName(pick) : '';
+  sheet.innerHTML = `<div class="sheet-head"><button class="link" data-act="assign-back">${assignBack ? 'Retour' : 'Fermer'}</button><span class="sheet-kind">Confier à…</span><span></span></div>
+    <div class="pad"><b>${esc(it?.title) || '<i>Sans titre</i>'}</b><div class="muted small">${esc(when)}</div></div>
+    ${others.length ? `<div class="list">${others.map(o => row(o.id, o.name || o.email, access(o.id))).join('')}${row('', 'Personne', cur ? 'tu reprends l’action' : '')}</div>
+      <div class="sub-title pad">Un mot (facultatif)</div>
+      <div class="pad"><textarea class="notes-input" id="assign-note" rows="2" placeholder="Ce qu’il faut savoir">${esc(S.ui.assignNote ?? it?.meta?.assign_note ?? '')}</textarea></div>
+      <div class="pad"><button class="btn primary block" data-act="assign-save" ${pick === cur && !cur ? 'disabled' : ''}>${pick ? `Confier à ${esc(name)}` : cur ? 'Reprendre l’action' : 'Confier'}</button>
+      <div class="muted small">${pick ? `${esc(name)} reçoit une notification sur son iPhone. Avec une date, l’action va dans son Agenda ; sans date, en tête de son Inbox.` : ''}</div></div>`
+      : '<div class="muted small pad">Aucun autre compte à qui confier une action.</div>'}`;
+}
+const fmtWhen = it => (it.scheduled_time ? `le ${it.scheduled_date.split('-').reverse().slice(0, 2).join('/')} à ${it.scheduled_time}` : `le ${it.scheduled_date.split('-').reverse().slice(0, 2).join('/')}`);
+export function openAssign(id) {
+  assignBack = SH.mode === 'editor';
+  S.ui.assignPick = undefined;
+  S.ui.assignNote = undefined;
+  SH.mode = 'assign';
+  SH.shareId = id;
+  assignSheet(id);
+  showSheet();
+  sheet.scrollTop = 0;
+}
+const assignDone = id => { if (assignBack) openEditor(id); else closeSheet(); queueRender(); persist(); };
+
+Object.assign(ACTS, {
+  'assign-open': el => openAssign(el.dataset.id || SH.editingId),
+  'assign-back': () => { const id = SH.shareId; if (assignBack) openEditor(id); else closeSheet(); },
+  'assign-pick': el => { S.ui.assignNote = document.getElementById('assign-note')?.value; S.ui.assignPick = el.dataset.v || null; assignSheet(SH.shareId); },
+  'assign-save': async () => {
+    const id = SH.shareId, it = S.items.get(id);
+    if (!it || !isMine(it)) return;
+    const cur = assigneeOf(it), pick = S.ui.assignPick === undefined ? cur : S.ui.assignPick;
+    const note = (document.getElementById('assign-note')?.value || '').trim();
+    const meta = { ...(it.meta || {}) };
+    // l'ancien partage créé en confiant part avec l'ancienne personne
+    if (cur && cur !== pick && meta.assign_share) {
+      const s = S.shares.find(x => x.item_id === id && x.user_id === cur);
+      if (s) {
+        const { error } = await sb.from('shares').delete().eq('id', s.id);
+        if (error) { toast('Erreur : ' + error.message); return; }
+        S.shares = S.shares.filter(x => x.id !== s.id);
+      }
+      delete meta.assign_share;
+    }
+    if (pick) {
+      const direct = S.shares.find(x => x.item_id === id && x.user_id === pick);
+      if (!direct || direct.role !== 'edit') {
+        try { putShare(await addShare(id, S.people[pick]?.email || '', 'edit')); } catch (e) { toast(e.message); return; }
+        if (!direct) meta.assign_share = true;
+      }
+      Object.assign(meta, { assignee: pick, assign_note: note || null });
+    } else { delete meta.assignee; delete meta.assign_note; }
+    patch(id, { meta });
+    assignDone(id);
+    toast(pick ? `Confiée à ${firstName(pick)}` : 'Action reprise');
+  },
+  // Côté de la personne qui reçoit : sortie de l'Inbox, reste dans Actions › Reçues
+  'assign-seen': el => {
+    const seen = new Set(S.prefs.assignSeen || []);
+    seen.add(el.dataset.id);
+    // on oublie ce qui n'existe plus
+    S.prefs.assignSeen = [...seen].filter(x => S.items.has(x));
+    savePrefs();
+    queueRender();
+  }
+});
+
 Object.assign(ACTS, {
   'share-pick': async el => {
     const who = S.people[el.dataset.v];

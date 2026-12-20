@@ -1,9 +1,9 @@
 import { $, esc, I, chip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, domain, nowIso, empty } from '../../core/util.js';
-import { S, meId, NULLABLE, newItem, saveItem, patch, ofKind, ofKindAll, byTitle } from '../../core/store.js';
+import { S, meId, isMine, NULLABLE, newItem, saveItem, patch, ofKind, ofKindAll, byTitle } from '../../core/store.js';
 import { uploadImage } from '../../core/images.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast, sheetHead } from '../../core/ui.js';
 import { linksBlock } from '../../core/links.js';
-import { shareBlock, firstName } from '../../core/share.js';
+import { shareBlock, firstName, assigneeOf } from '../../core/share.js';
 import { kindOwner } from '../../core/modules.js';
 import { spentSec, fmtClock, areas, nextActions, nextOrder, sortTasks, spawnNext, recOptions, recText, slotEnd, recDraftFor, workName, workTask, WEEK_DAYS, NTH, toLocalInput, fromLocalInput, lateDate } from './model.js';
 import { loadEvents, historyHTML } from './history.js';
@@ -82,6 +82,8 @@ export function editorHTML(it) {
       ${it.status === 'waiting' ? fRow('Attendu de', `<input data-f="waiting_for" id="f-waiting_for" value="${esc(it.waiting_for || '')}" placeholder="Personne, organisme…" autocomplete="off">`) : ''}
       ${fRow('Projet', sel('parent_id', it.parent_id, projectOptions(it.parent_id)))}
       ${it.parent_id && sectionsOf(it.parent_id).length ? fRow('Section', sel('sec', it.meta?.sec || '', sectionOptions(it.parent_id))) : ''}
+      ${isMine(it) && Object.keys(S.people).some(u => u !== meId()) ? fRow('Confiée à', `<button class="chip ${assigneeOf(it) ? 'on' : ''}" data-act="assign-open" data-id="${it.id}">${assigneeOf(it) ? esc(firstName(assigneeOf(it))) : 'Confier…'}</button>`) : ''}
+      ${!isMine(it) && assigneeOf(it) === meId() ? fRow('Confiée par', esc(firstName(it.user_id)) + (it.meta?.assign_note ? `<div class="muted small">« ${esc(it.meta.assign_note)} »</div>` : '')) : ''}
       ${fRow('Contextes', `<div class="chips wrap">${ctxs.map(c => chip(esc(c), (it.contexts || []).includes(c), 'ctx', c)).join('')}</div>`)}
       ${fRow('Top 3', `<button class="chip ${it.focus ? 'on' : ''}" data-act="focus-ed">${I.star} ${it.focus ? `n° ${it.focus} · ${fmtDate(it.scheduled_date).toLowerCase()}` : `Ajouter (${fmtDate(it.scheduled_date || today()).toLowerCase()})`}</button>`)}
       ${fRow('Énergie', seg('energy', it.energy, [['low', 'Faible'], ['medium', 'Moyenne'], ['high', 'Forte']]))}`;
@@ -159,7 +161,7 @@ function edSec(k, label, inner, hint = '', raw = false) {
   return `<div class="ed-sec ${open ? 'open' : ''}"><button type="button" class="ed-sec-h" data-act="ed-sec" data-v="${k}"><span class="ed-sec-t">${label}</span><span class="ed-sec-hint">${hint}</span><span class="chev">${I.right}</span></button>${open ? (raw ? `<div class="ed-sec-b">${inner}</div>` : `<div class="fields">${inner}</div>`) : ''}</div>`;
 }
 const hintQuand = it => esc([it.scheduled_date ? fmtDate(it.scheduled_date).toLowerCase() + (it.scheduled_time ? ' ' + it.scheduled_time : '') : '', it.recurrence ? '↻' : ''].filter(Boolean).join(' · '));
-const hintOu = it => esc([it.parent_id && S.items.get(it.parent_id)?.title, (it.contexts || []).join(' ')].filter(Boolean).join(' · '));
+const hintOu = it => esc([it.parent_id && S.items.get(it.parent_id)?.title, assigneeOf(it) && assigneeOf(it) !== meId() ? '→ ' + firstName(assigneeOf(it)) : '', (it.contexts || []).join(' ')].filter(Boolean).join(' · '));
 
 function summaryHTML(it) {
   const p = it.parent_id && S.items.get(it.parent_id);
