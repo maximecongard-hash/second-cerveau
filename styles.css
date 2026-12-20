@@ -1040,3 +1040,10 @@ body.scene .tabs { background: color-mix(in srgb, var(--surface) 86%, transparen
 .live-paint .code { background: var(--surface-2); border-radius: 3px; }
 .live-paint s { color: var(--muted); }
 .wiki-bar a.chip { text-decoration: none; }
+
+/* Feuille Partager : détail de ce qui part avec l'élément (0.50) */
+.share-detail { margin-top: 8px; }
+.share-detail .sub-title { margin-top: 10px; }
+.mini-row { padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.mini-row:last-child { border-bottom: 0; }
+.seg button .seg-n { font: 500 11px var(--f-mono); color: inherit; opacity: .75; }

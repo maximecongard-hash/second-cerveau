@@ -1,5 +1,8 @@
 import { esc, I, cap, pad, today, addDays, parseYmd, fmtDate, fmtDur, plural, FMT_LONG } from '../../core/util.js';
-import { S, live } from '../../core/store.js';
+import { S } from '../../core/store.js';
+import { myAgendaItems, forMe, firstName } from '../../core/share.js';
+// Agenda : mes éléments et ceux qu'on m'a partagés directement
+const live = myAgendaItems;
 import { kindLabel } from '../../core/links.js';
 import { isSchedulable } from '../../core/modules.js';
 import { eventsOn, allDayOn, span } from './apple.js';
@@ -90,7 +93,8 @@ function block(i, a, compact) {
   const dur = i.duration_min || DEFAULT_DUR;
   const h = Math.max(MIN_H, dur * PX_MIN - 2);
   const work = i.kind === 'work';
-  const label = i.kind === 'task' ? '' : `<span class="ag-kind">${work ? 'Projet' : esc(kindLabel(i.kind))}</span>`;
+  const label = (i.kind === 'task' ? '' : `<span class="ag-kind">${work ? 'Projet' : esc(kindLabel(i.kind))}</span>`) +
+    (forMe(i) ? `<span class="ag-kind">${esc(firstName(i.user_id))}</span>` : '');
   const act = work && i.meta?.task && S.items.get(i.meta.task);
   const sub = act && act.status !== 'trashed' && act.parent_id === i.parent_id ? `<span class="ag-sub">↳ ${esc(act.title)}</span>` : '';
   const check = `<span class="ag-act" role="button" data-act="toggle" data-id="${i.id}" aria-label="Terminer">${I.check}</span>`;

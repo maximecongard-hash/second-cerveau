@@ -3,6 +3,7 @@ import { S, patch } from '../../core/store.js';
 import { SH, renderEditor, sheetHead, toast } from '../../core/ui.js';
 import { uploadImage } from '../../core/images.js';
 import { linksBlock } from '../../core/links.js';
+import { shareBlock } from '../../core/share.js';
 import { metaOf, stateOf, finishedDay } from './model.js';
 import { cover } from './views.js';
 
@@ -30,7 +31,7 @@ export function editorHTML(b) {
       ${fRow('Note', rating)}
     </div>
     <textarea class="notes-input" data-f="body" rows="5" placeholder="Ton avis, une phrase à garder…">${esc(b.body)}</textarea>
-    ${linksBlock(b)}`;
+    ${linksBlock(b)}${shareBlock(b)}`;
 }
 
 export function setField(id, f, v) {
