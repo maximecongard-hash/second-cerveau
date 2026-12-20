@@ -1,6 +1,6 @@
 import { esc, I, today, fmtDate, fmtDur, plural } from '../../core/util.js';
 import { S, meId, ofKindAll, linkedIds } from '../../core/store.js';
-import { shareMeta, firstName } from '../../core/share.js';
+import { shareMeta, firstName, assignMeta } from '../../core/share.js';
 import { hasNextAction, spentSec, fmtClock, workName, workTask } from './model.js';
 
 // ---------------------------------------------------------------------------
@@ -25,8 +25,11 @@ export function taskRow(t, o = {}) {
   if (t.remind_at && !done && t.remind_at > new Date().toISOString()) meta.push(`<span class="m-bell" title="Rappel">${I.bell}</span>`);
   if (t.image_path) meta.push('<span>Photo</span>');
   if (done && t.completed_by && t.completed_by !== meId()) meta.push(`<span class="m-by">Terminé par ${esc(firstName(t.completed_by))}</span>`);
-  const sm = shareMeta(t);
+  const am = assignMeta(t);
+  if (am) meta.push(am);
+  const sm = am ? '' : shareMeta(t);
   if (sm) meta.push(sm);
+  if (o.note && t.meta?.assign_note) meta.push(`<span class="m-note">« ${esc(t.meta.assign_note)} »</span>`);
   const lm = linkMeta(t);
   if (lm) meta.push(lm);
   const heat = done ? '' : pp >= 4 ? 'rp2' : pp >= 2 ? 'rp1' : '';

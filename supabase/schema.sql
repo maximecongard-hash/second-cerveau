@@ -898,12 +898,60 @@ create trigger items_log_event after insert or update or delete on public.items
   for each row execute function public.log_item_event();
 
 -- ---------------------------------------------------------------------------
+-- 8 bis. Avis à envoyer sur l'iPhone (schéma 28) : action confiée, action confiée terminée.
+-- Remplis par le trigger ci-dessous, envoyés chaque minute par la route reminders de la fonction brain.
+-- Aucune règle d'accès : seule la fonction (clé service) les lit.
+-- ---------------------------------------------------------------------------
+create table if not exists public.notices (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  item_id    uuid,
+  title      text not null default '',
+  body       text not null default '',
+  created_at timestamptz not null default now(),
+  sent_at    timestamptz
+);
+create index if not exists notices_unsent_idx on public.notices (created_at) where sent_at is null;
+alter table public.notices enable row level security;
+
+-- meta.assignee = compte à qui l'action est confiée
+create or replace function public.queue_notice() returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_to   uuid;
+  v_old  uuid;
+  v_who  text;
+  v_proj text;
+begin
+  if new.kind <> 'task' or coalesce(new.meta->>'assignee', '') !~ '^[0-9a-f-]{36}$' then return null; end if;
+  v_to := (new.meta->>'assignee')::uuid;
+  if tg_op = 'UPDATE' and coalesce(old.meta->>'assignee', '') ~ '^[0-9a-f-]{36}$' then v_old := (old.meta->>'assignee')::uuid; end if;
+  select title into v_proj from public.items where id = new.parent_id;
+  -- confiée (ou confiée à quelqu'un d'autre)
+  if v_to is distinct from v_old and v_to <> new.user_id and new.status not in ('done', 'trashed') then
+    select name into v_who from public.profiles where id = new.user_id;
+    insert into public.notices (user_id, item_id, title, body)
+    values (v_to, new.id, coalesce(nullif(v_who, ''), 'Quelqu’un') || ' t’a confié une action',
+            concat_ws(' · ', nullif(new.title, ''), nullif(v_proj, ''), nullif(new.meta->>'assign_note', '')));
+  end if;
+  -- terminée par quelqu'un d'autre que le propriétaire
+  if tg_op = 'UPDATE' and new.status = 'done' and old.status <> 'done' and new.completed_by is not null and new.completed_by <> new.user_id then
+    select name into v_who from public.profiles where id = new.completed_by;
+    insert into public.notices (user_id, item_id, title, body)
+    values (new.user_id, new.id, coalesce(nullif(v_who, ''), 'Quelqu’un') || ' a terminé', concat_ws(' · ', nullif(new.title, ''), nullif(v_proj, '')));
+  end if;
+  return null;
+end $$;
+drop trigger if exists items_queue_notice on public.items;
+create trigger items_queue_notice after insert or update of meta, status on public.items
+  for each row execute function public.queue_notice();
+
+-- ---------------------------------------------------------------------------
 -- 9. État de l'installation, lu par Réglages > Installation
 -- ---------------------------------------------------------------------------
 create or replace function public.brain_status() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'schema', 27, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
+    'schema', 28, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
     'vapid', c.public_key is not null,
     'url', c.project_url,
     'cron', exists (select 1 from cron.job where jobname = 'brain-reminders'),
@@ -937,6 +985,7 @@ begin
   get diagnostics v_count = row_count;
   -- l'historique d'un projet disparu ne se lit plus
   delete from public.item_events e where not exists (select 1 from public.items i where i.id = e.project_id);
+  delete from public.notices where created_at < now() - interval '30 days';
   return v_count;
 end $$;
 
@@ -954,7 +1003,7 @@ begin
   -- internes : jamais appelées depuis l'API
   foreach f in array array[
     'use_token(text, text)', 'brain_purge()', 'handle_new_user()', 'log_item_event()',
-    'touch_updated_at()', 'rearm_reminder()', 'keep_item_owner()', 'set_completed_by()', 'touch_related()'
+    'touch_updated_at()', 'rearm_reminder()', 'keep_item_owner()', 'set_completed_by()', 'touch_related()', 'queue_notice()'
   ] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;

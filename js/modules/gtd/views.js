@@ -6,23 +6,34 @@ import { historyHTML } from './history.js';
 import { actionsHTML, friseHTML, sectionOptions, sectionTree } from './frise.js';
 import { taskRow, starBtn, projectRow, projectCard, planBtn, workRow } from './rows.js';
 import { linkedSection, itemRow } from '../../core/links.js';
-import { sharedWithMe, shareMeta, personName, received, forMe } from '../../core/share.js';
+import { sharedWithMe, shareMeta, personName, firstName, received, forMe, unseenAssigned, assignedToMe, assignedByMe, assigneeOf } from '../../core/share.js';
 
 // ---------------------------------------------------------------------------
 // Vues GTD (adresses inchangées : #/inbox, #/today, #/project/<id>…)
 // ---------------------------------------------------------------------------
 export const views = {};
 
+// Actions qu'on vient de me confier, sans date : en tête de l'Inbox, une section par personne, jusqu'à « Vu »
+function assignedBlock() {
+  const list = unseenAssigned().sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const by = [...new Set(list.map(t => t.user_id))];
+  const seen = t => `<button class="chip" data-act="assign-seen" data-id="${t.id}">Vu</button>`;
+  return by.map(u => {
+    const ts = list.filter(t => t.user_id === u);
+    return sec(`Confiées par ${esc(firstName(u))} · ${ts.length}`, `<div class="list">${ts.map(t => taskRow(t, { extra: seen(t), note: true })).join('')}</div>`);
+  }).join('') + (list.length ? `<div class="muted small pad">« Vu » les range dans Actions › Reçues.</div>` : '');
+}
 views.inbox = () => {
   const list = inboxItems();
-  const html = list.length
+  const mine = assignedBlock();
+  const html = mine + (list.length
     ? `<a class="btn primary block" href="#/clarify">Trier l'Inbox (${list.length})</a>
        <div class="list">${list.map(it => `<div class="row" data-act="clarify-one" data-id="${it.id}">
           <div class="row-main"><div class="row-title">${esc(it.title) || '<i>Sans titre</i>'}</div>
           <div class="row-meta">${it.url ? `<span>${esc(domain(it.url))}</span>` : ''}${it.source === 'shortcut' ? '<span>Raccourci</span>' : ''}<span>${fmtAgo(it.created_at)}</span></div></div>
           ${it.image_path ? `<img class="thumb" data-img="${esc(it.image_path)}" alt="">` : ''}
         </div>`).join('')}</div>`
-    : empty('Inbox vide', 'Capture une idée avec le raccourci iPhone ou le bouton +.');
+    : mine ? '' : empty('Inbox vide', 'Capture une idée avec le raccourci iPhone ou le bouton +.'));
   return { title: 'Inbox', html, fab: 'capture' };
 };
 
@@ -135,10 +146,12 @@ const dated = t => !!(t.scheduled_date || t.due_date);
 const firstDate = t => [t.scheduled_date, t.due_date].filter(Boolean).sort()[0];
 const byAge = (a, b) => a.created_at.localeCompare(b.created_at);
 const projOf = t => { const p = t.parent_id && S.items.get(t.parent_id); return p && p.status !== 'trashed' ? p : null; };
+// Ce que j'ai confié à quelqu'un se suit dans « Délégué », plus dans « À faire » ni « Agenda »
+const givenAway = t => !!assigneeOf(t) && assigneeOf(t) !== S.user?.id && assigneeOf(t) !== S.uid;
 const actList = tab => (tab === 'received' ? receivedTasks()
-  : tab === 'delegated' ? ofKind('task').filter(t => t.status === 'waiting')
+  : tab === 'delegated' ? [...ofKind('task').filter(t => t.status === 'waiting' && !givenAway(t)), ...assignedByMe()]
   : tab === 'someday' ? ofKind('task').filter(t => t.status === 'someday')
-  : nextActions().filter(t => dated(t) === (tab === 'agenda')));
+  : nextActions().filter(t => !givenAway(t) && dated(t) === (tab === 'agenda')));
 // Regroupe en sections, dans l'ordre des clés données ; les groupes vides sont omis
 function grouped(list, keys, keyOf, row) {
   return keys.map(k => [k, list.filter(t => keyOf(t) === k)]).filter(([, ts]) => ts.length)
@@ -168,18 +181,25 @@ views.actions = () => {
   const tabs = `<div class="seg full">${ACT_TABS.filter(([v]) => v !== 'received' || nRec || tab === v)
     .map(([v, l]) => `<button class="${tab === v ? 'on' : ''}" data-act="act-tab" data-v="${v}">${l}${v === 'received' && nRec ? ` <small class="seg-n">${nRec}</small>` : ''}</button>`).join('')}</div>`;
   const chips = `<div class="chips scroll">${chip('Toutes', ctx === 'all', 'ctx-filter', 'all', ` <small>${all.length}</small>`)}${ctxs.map(c => chip(esc(c), ctx === c, 'ctx-filter', c, ` <small>${count(c)}</small>`)).join('')}${chip('Sans contexte', ctx === 'none', 'ctx-filter', 'none')}</div>`;
-  const planToday = t => (t.status !== 'active' ? '' : t.scheduled_date === t0 ? '<span class="today-tag">Auj.</span>' : `<button class="plan-btn" data-act="plan-today" data-id="${t.id}" aria-label="Prévoir aujourd'hui">${I.sun}</button>`);
+  const planToday = t => (t.status !== 'active' || givenAway(t) ? '' : t.scheduled_date === t0 ? '<span class="today-tag">Auj.</span>' : `<button class="plan-btn" data-act="plan-today" data-id="${t.id}" aria-label="Prévoir aujourd'hui">${I.sun}</button>`);
   const row = (t, o = {}) => taskRow(t, { showSched: t.scheduled_date !== t0, extra: planToday(t), ...o });
   const rows = ts => (ts.length ? `<div class="list">${ts.map(t => row(t)).join('')}</div>` : '');
   let groupBar = '', body = '';
   if (tab === 'received') {
     // groupées par projet ; les actions partagées seules d'abord
-    const loose = list.filter(t => !projOf(t));
-    const projs = [...new Set(list.map(projOf).filter(Boolean))].sort(byTitle);
+    // confiées à moi d'abord, puis le reste groupé par projet
+    const mineA = list.filter(t => t.meta?.assignee === (S.user?.id || S.uid));
+    const rest = list.filter(t => !mineA.includes(t));
+    const loose = rest.filter(t => !projOf(t));
+    const projs = [...new Set(rest.map(projOf).filter(Boolean))].sort(byTitle);
     // pas de bouton « Aujourd'hui » : prévoir une action reçue changerait sa date pour tout le monde
     const rrow = (t, o = {}) => taskRow(t, { showSched: true, ...o });
-    body = (loose.length ? sec(`Sans projet · ${loose.length}`, `<div class="list">${loose.map(t => rrow(t)).join('')}</div>`) : '') +
-      projs.map(p => projectGroup(p, list.filter(t => t.parent_id === p.id), t => rrow(t, { noProject: true }))).join('');
+    body = (mineA.length ? sec(`Confiées à moi · ${mineA.length}`, `<div class="list">${mineA.map(t => rrow(t, { note: true })).join('')}</div>`) : '') +
+      (loose.length ? sec(`Sans projet · ${loose.length}`, `<div class="list">${loose.map(t => rrow(t)).join('')}</div>`) : '') +
+      projs.map(p => projectGroup(p, rest.filter(t => t.parent_id === p.id), t => rrow(t, { noProject: true }))).join('');
+  } else if (tab === 'delegated') {
+    const given = list.filter(givenAway), wait = list.filter(t => !givenAway(t));
+    body = (given.length ? sec(`Confiées · ${given.length}`, rows(given)) : '') + (wait.length ? sec(`En attente · ${wait.length}`, rows(wait)) : '');
   } else if (tab === 'agenda') {
     const week = addDays(t0, 7);
     const sorted = [...list].sort((a, b) => firstDate(a).localeCompare(firstDate(b)) || (a.scheduled_time || '').localeCompare(b.scheduled_time || ''));
@@ -205,7 +225,7 @@ views.actions = () => {
     todo: ['Aucune action ici', 'Trie ton Inbox ou ajoute une action avec +.'],
     received: ['Rien de reçu', 'Les actions qu’on te partage arriveront ici.'],
     agenda: ['Rien de daté', 'Les actions avec une date prévue ou une échéance arrivent ici.'],
-    delegated: ['Rien en attente', 'Ce que tu as délégué apparaîtra ici.'],
+    delegated: ['Rien en attente', 'Ce que tu as confié ou délégué apparaîtra ici.'],
     someday: ['Liste vide', 'Les actions « un jour » arriveront ici.']
   }[tab];
   return { title: 'Actions', html: tabs + (tab === 'received' ? '' : chips) + groupBar + (body || empty(...none)), fab: 'task' };
