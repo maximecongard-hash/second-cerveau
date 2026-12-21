@@ -10,6 +10,9 @@ L'app est organisée en **modules** affichés dans une barre latérale :
 
 - **Organisation** (`gtd`) : capture rapide (app, raccourcis iOS, partage), tri de l'Inbox, prochaines actions
   par contexte, projets, planification de la journée (Top 3, agenda), revues du soir et hebdo.
+  Page Projet (`frise.js`) : kind `section` (`meta.sup` = section parente ; une action garde `parent_id` = projet et `meta.sec` = sa section) et kind `plog` pour la frise (titre, recap dans `body`, `meta` = `{ types[], date, version }`, types `feature | code | fix | design`).
+  Temps de travail sur un projet : kind `work` (`parent_id` = projet, `meta.task` = action facultative, `schedulable` et `endNotify`), ne compte pas comme une action.
+  Tâches : `meta.postponed` compte les reports d'une date échue (fond ocre dès 2, rouge dès 4) ; chrono dans `timer_start` / `timer_base` ; une tâche répétée est cachée des listes tant que sa date est à plus de 7 jours (`hiddenRepeat`).
 - **Agenda** (`agenda`) : grille horaire jour / semaine. Ne possède aucun kind : il lit tous les éléments datés
   avec une heure et place les tâches via `setField()` du cœur (routé vers le module propriétaire).
   `dnd.js` : glisser-déposer et redimensionnement des créneaux (pointer events, attributs `data-drag`, `.ag-rs`).
@@ -22,8 +25,10 @@ L'app est organisée en **modules** affichés dans une barre latérale :
   Kinds `workout` (séance), `workout_tpl` (modèle), `program` (semaine type). Le contenu vit dans la colonne `meta` (jsonb) :
   `{ sport, goal, blocks | exercises, result, tpl, manualDur }` (détail en tête de `js/modules/sport/model.js`). L'Agenda place
   les séances comme des tâches via les hooks `schedulable` et `createAt`. Fichiers : `model.js` (données, estimations, export texte),
-  `editor.js`, `views.js`, `live.js`, `programs.js`, `stats.js`, `exercises.js`. Prévu ensuite : suivi COROS via Strava, envoi à la montre.
-- **Courses** (`courses`, désactivé par défaut) : banque de recettes. Kind `recipe` : étapes dans `body`, tags dans `tags` (Rapide, Batch cooking en raccourcis), favori dans `pinned`, durée dans `duration_min`, `meta` = `{ servings, seasons, ingredients: [{ id, qty, unit, name }] }` (`seasons` vide = toute l'année, saison courante calculée par `seasonOf()`). Liste de courses : kind `shop_item` (nom dans `title`, `status` active / done, `meta` = `{ qty, unit, aisle, stage, price, pqty, punit, store }` (prix de promo : `unitPrice()` le ramène au kg, au litre ou à la pièce, `promoText()` l'affiche), rayon deviné par `guessAisle()`). Fichiers : `model.js` (saisons, `parseIngredient`, rayons), `views.js`, `editor.js`, `starters.js` (recettes de départ, utilisées par `seedDemo` seulement). Foyer : kind `foyer` (`foyer.js`), racine partageable dont dépendent recettes et produits (`parent_id`) ; un seul partage couvre tout. Panier (`panier.js`) : sélection `S.ui.rcSel`, page `#/panier` (parts, fusion par `productKey()`, tri « Déjà là / Acheter »), envoi via `addShop()` de `shop.js` (fusion des quantités, `meta.from` = recettes d'origine) ; le placard (`S.prefs.rcHave`, clés de produit) est pré-coché la fois suivante.
+  `editor.js`, `views.js`, `live.js`, `programs.js`, `stats.js`, `exercises.js`.
+  Historique : kind `workout_log`, copie figée d'une séance faite (contenu + `meta.result`, sans `tpl` ni `parent_id`), créé à la fin d'une séance (`logWorkout`, identifiant déterministe `logIdOf`), à l'import ou par la migration `migrateLogs` ; la séance prévue reste en base (status done) et n'est plus dans l'Agenda.
+  Import COROS (`import.js`, `fit.js`) : fichiers FIT, TCX ou GPX lus dans le navigateur, ou déposés par le raccourci « Importer séance » (table `activity_inbox`, lue par `pullActivityInbox`). Même activité = départs à 2 minutes ou moins ; une séance notée à la main le même jour reçoit les mesures. Strava abandonné (code parqué dans `git stash`). Prévu : envoi à la montre.
+- **Courses** (`courses`, désactivé par défaut) : banque de recettes. Kind `recipe` : étapes dans `body`, tags dans `tags` (Rapide, Batch cooking en raccourcis), favori dans `pinned`, durée dans `duration_min`, `meta` = `{ servings, seasons, ingredients: [{ id, qty, unit, name }] }` (`seasons` vide = toute l'année, saison courante calculée par `seasonOf()`). Liste de courses : kind `shop_item` (nom dans `title`, `status` active / done, `meta` = `{ qty, unit, aisle, stage, price, pqty, punit, store }` (prix de promo : `unitPrice()` le ramène au kg, au litre ou à la pièce, `promoText()` l'affiche), rayon deviné par `guessAisle()`). Fichiers : `model.js` (saisons, `parseIngredient`, rayons), `views.js`, `editor.js`, `starters.js` (recettes de départ, utilisées par `seedDemo` seulement). Foyer : kind `foyer` (`foyer.js`), racine partageable dont dépendent recettes et produits (`parent_id`) ; un seul partage couvre tout. Panier (`panier.js`) : sélection dans la pref synchronisée `S.prefs.rcBasket` (`{ sel, parts, have }`), page `#/panier` (parts, fusion par `productKey()`, tri « Déjà là / Acheter »), envoi via `addShop()` de `shop.js` (fusion des quantités, `meta.from` = recettes d'origine) ; le placard (`S.prefs.rcHave`, clés de produit) est pré-coché la fois suivante ; rayons imposés par produit dans `S.prefs.rcAisles` (prioritaires sur `guessAisle`). Semaine partagée avec le foyer : un élément `week_dish` par plat, enfant du foyer (`meta` = `{ rid, parts }`, identifiant déterministe par foyer et recette, `semaine.js`). `productKey` met chaque mot au singulier ; `addQty` additionne en convertissant g/kg et ml/cl/l.
   Écriture par l'agent : `scripts/brain-write.sh [--dry] fichier.json` ajoute des recettes dans le foyer avec le compte agent (même `.env.local` que `brain-read.sh`) ; la base n'autorise que ce qui est partagé en « Peut modifier ».
 - **Bibliothèque** (`library`, désactivé par défaut) : les livres. Kind `book` (détail en tête de `js/modules/library/model.js`).
 
@@ -71,7 +76,9 @@ mobile (~390 px) et en mode sombre, puis regarder la console (une erreur d'impor
 | `config.js` | URL et clé **publique** Supabase (`window.SC_CONFIG`) |
 | `js/main.js` | point d'entrée : importe le cœur, puis les modules (ordre = ordre par défaut de la barre), puis `init()` |
 | `js/core/` | cœur commun, voir ci-dessous |
-| `js/modules/<id>/` | un dossier par module (`gtd`, `agenda`, `notes`, `sport`, `courses`) |
+| `js/modules/<id>/` | un dossier par module (`gtd`, `agenda`, `notes`, `sport`, `courses`, `library`) |
+| `widget/Brain.js` | widget Scriptable (fonction `widget_today`), copiable depuis Réglages > iPhone et Calendrier |
+| `raccourcis/` | raccourcis iOS signés, refaits par `python3 raccourcis/build.py` sur Mac |
 | `sw.js` | cache de la version : tous les fichiers de l'app viennent de là (jamais de mélange de versions), mise à jour d'un bloc à l'installation d'un nouveau `sw.js`. Liste `SHELL` de tous les fichiers |
 | `manifest.webmanifest`, `manifest-papier.webmanifest`, `icons/` | installation sur l'écran d'accueil ; deux icônes au choix (Encre par défaut, Papier), sources SVG dans `icons/src/`, choix appliqué par `applyIcon()` de `util.js` |
 | `supabase/schema.sql` | toute la base, idempotent : seul fichier SQL, à coller pour installer comme pour mettre à jour |
@@ -82,7 +89,7 @@ mobile (~390 px) et en mode sombre, puis regarder la console (une erreur d'impor
 
 | Fichier | Rôle |
 |---|---|
-| `config.js` | `VERSION`, `SCHEMA_VERSION`, `CFG`, `DEMO`, client `sb` (délai de 30 s sur `/rest/v1/`), clé localStorage |
+| `config.js` | `VERSION`, `SCHEMA_VERSION`, `CFG`, client `sb` (délai de 30 s sur `/rest/v1/`), clé localStorage |
 | `state.js` | état partagé `S`, `DEFAULT_PREFS`, `ITEM_DEFAULTS` (colonnes et valeurs par défaut, d'où découlent `FIELDS`, `newItem()`, `toRow()`), `TEXT_FIELDS` / `NULLABLE`. Module feuille : n'importe rien |
 | `store.js` | persistance locale, `newItem()`, `saveItem()`, `patch()`, sélecteurs (`ofKind`…) |
 | `sync.js` | synchronisation Supabase, pastille d'état, `checkInstall()` (`brain_status()`) |
@@ -93,7 +100,9 @@ mobile (~390 px) et en mode sombre, puis regarder la console (une erreur d'impor
 | `util.js` | dates, formats, `esc()`, `md()`, icônes `I`, petits gabarits (`sec`, `empty`) |
 | `images.js` | redimensionnement, upload et URL signées des photos |
 | `links.js` | liens entre éléments de tous les modules : bloc « Liés » des éditeurs, section de page, feuille « Lier à… », `[[wikiliens]]`, épingle |
-| `share.js` | partage : feuille « Partager », `shareBlock()` (éditeur), `shareMeta()` (lignes), `sharedWithMe()`, quitter un partage ; simulé en mode démo |
+| `share.js` | partage : feuille « Partager », `shareBlock()` (éditeur), `shareMeta()` (lignes), `sharedWithMe()`, quitter un partage, confier une action (`openAssign`) |
+| `scene.js`, `decors.js` | fond d'écran animé derrière l'app (`updateScene` à chaque rendu) : quatre décors, état selon le score de sérieux des 7 derniers jours (`seriousness()`), pref `scene` = `anim` \| `still` \| `off` |
+| `push.js` | notifications Web Push |
 | `users.js` | Réglages > Compte (prénom, mot de passe) et > Utilisateurs (ajout par l'administrateur) |
 | `boot.js` | `init()` : restauration, session Supabase, premier rendu |
 
