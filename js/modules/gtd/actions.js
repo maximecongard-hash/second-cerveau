@@ -1,4 +1,4 @@
-import { $, today, addDays, fmtDate, nowIso } from '../../core/util.js';
+import { $, hasMouse, today, addDays, fmtDate, nowIso } from '../../core/util.js';
 import { S, newItem, saveItem, patch, savePrefs, ofKind } from '../../core/store.js';
 import { SH, render, queueRender, route, openEditor, renderEditor, setField, closeSheet, toast } from '../../core/ui.js';
 import { complete, clarify, moveInDay, evening, remindPreset, nextOrder, toggleFocus, timerStart, timerPause, timerReset, refreshEndAt, recRuleOf, openTaskOf, finishWork, lateDate } from './model.js';
@@ -87,7 +87,7 @@ export const acts = {
   },
   'end-notify': () => { S.prefs.endNotify = !S.prefs.endNotify; refreshEndAt(); savePrefs(); },
   'ed-sec': el => {
-    const secs = (S.ui.edSecs ??= { quand: true });
+    const secs = (S.ui.edSecs ??= {});
     secs[el.dataset.v] = !secs[el.dataset.v];
     const it = S.items.get(SH.editingId);
     if (el.dataset.v === 'histo' && secs.histo && it?.parent_id) loadEvents(it.parent_id);
@@ -139,6 +139,22 @@ export const acts = {
     toast('Action déplacée', () => setMeta(id, 'sec', prev));
   },
   clar: el => clarify(el.dataset.id, el.dataset.v),
+  'clar-set': el => {
+    const d = S.ui.clar, { k, v } = el.dataset;
+    if (!d) return;
+    if (k === 'contexts') d.contexts = d.contexts.includes(v) ? d.contexts.filter(x => x !== v) : [...d.contexts, v];
+    else d[k] = v;
+    if (k === 'parent_id') d.sec = null;
+    render();
+    if (v === 'waiting') $('#clar-waiting_for')?.focus();
+  },
+  'ed-tab': el => {
+    SH.tab = el.dataset.v;
+    const it = S.items.get(SH.editingId);
+    if (SH.tab === 'autour' && S.ui.edSecs?.histo && it?.parent_id) loadEvents(it.parent_id);
+    renderEditor();
+  },
+  due: el => setField(SH.editingId, 'due_date', el.dataset.v === 'clear' ? '' : addDays(today(), +el.dataset.v), true),
   'clarify-one': el => { location.hash = '#/clarify/' + el.dataset.id; },
   day: el => {
     const d = +el.dataset.d;
@@ -244,11 +260,28 @@ export const forms = {
   }
 };
 
+// Saisie au fil de la frappe : brouillon de Trier ; titre d'une action, qui grandit avec son texte et reste sur un seul paragraphe
+export function onInput(t) {
+  if (t.dataset.clar && t.type === 'text' && S.ui.clar) { S.ui.clar[t.dataset.clar] = t.value; return true; }
+  if (t.classList.contains('ed-title')) {
+    if (t.value.includes('\n')) t.value = t.value.replace(/\s*\n+\s*/g, ' ');
+    t.previousElementSibling.firstElementChild.textContent = t.value || ' ';
+  }
+  return false;
+}
 // Saisies propres au module (renvoient true si traitées)
 export function onChange(t) {
   if (t.dataset.rec && S.ui.recDraft) { S.ui.recDraft[t.dataset.rec] = +t.value; return true; }
-  if (t.dataset.clar === 'proj') { patch(t.dataset.id, { parent_id: t.value || null, meta: { ...(S.items.get(t.dataset.id)?.meta || {}), sec: null } }); return true; }
-  if (t.dataset.clar === 'sec') { setMeta(t.dataset.id, 'sec', t.value || null); return true; }
+  if (t.dataset.clar && S.ui.clar) {
+    const d = S.ui.clar, k = t.dataset.clar;
+    d[k] = t.value;
+    if (k === 'parent_id') d.sec = null;
+    if (k === 'date') d.when = t.value ? 'date' : '';
+    // iOS : redessiner fermerait le calendrier encore ouvert, on attend la sortie du champ
+    if (k === 'date' && document.activeElement === t && !hasMouse()) t.addEventListener('blur', () => queueRender(), { once: true });
+    else if (k === 'date' || k === 'parent_id') render();
+    return true;
+  }
   if (t.id === 'cap-file') { $('#cap-file-name').textContent = t.files[0] ? t.files[0].name : ''; return true; }
   if (t.dataset.evdate && t.value) { patch(t.dataset.evdate, { scheduled_date: t.value, day_order: nextOrder(t.value), focus: null }); toast(`Prévu ${fmtDate(t.value).toLowerCase()}`); return true; }
   return false;

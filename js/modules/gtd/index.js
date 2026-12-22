@@ -7,7 +7,7 @@ import { refreshEndAt, fmtClock, spentSec, DEFAULT_AREAS, inboxItems, areas, mig
 import { anyRow } from './rows.js';
 import { views } from './views.js';
 import { editorHTML, setField } from './sheets.js';
-import { acts, forms, fab, onChange, newWork } from './actions.js';
+import { acts, forms, fab, onChange, onInput, newWork } from './actions.js';
 
 // ---------------------------------------------------------------------------
 // Module « Organisation » : le GTD d'origine (inbox, aujourd'hui, actions, projets)
@@ -91,6 +91,7 @@ registerModule({
     ['#/logbook', 'Terminé']
   ],
   editor: editorHTML,
+  ownTrash: ['task'],
   setField,
   row: anyRow,
   searchable: it => !['area', 'section', 'plog', 'work'].includes(it.kind),
@@ -99,5 +100,6 @@ registerModule({
   notifSettings,
   afterSync,
   onChange,
+  onInput,
   onResume: () => { if (S.ui.day < today() && route().name === 'today') { S.ui.day = today(); queueRender(); } }
 });

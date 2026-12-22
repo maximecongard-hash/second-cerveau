@@ -219,6 +219,9 @@ Capture, tri, actions, projets, journée et revues.
 
 - **Vues** : `inbox`, `clarify`, `today`, `actions`, `projects`, `project`, `waiting`, `someday`, `evening`, `review`, `recap`, `logbook`.
 - **Fichiers** : `model.js` (sélecteurs, répétitions, chrono, travail sur projet), `views.js`, `rows.js` (lignes), `sheets.js` (fiches), `actions.js` (clics), `frise.js` (sections et frise), `history.js` (historique d'un projet).
+- **Trier** (`clarify`) : les choix restent dans un brouillon (`S.ui.clar`, `clarDraft`) ; « Ranger » les applique d'un coup (`clarify`), avec annulation.
+- **Fiche d'une action** (`taskEditor`) : titre, résumé, quatre onglets (`SH.tab` : `quand`, `ranger`, `faire`, `autour`) et deux boutons fixes en bas. Le module place lui-même « Supprimer » (`ownTrash`).
+- **Pastilles** : `ef()` pour un réglage, `pickChip()` (`util.js`) pour poser une pastille sur un vrai champ date, heure ou liste. À la sortie d'un sélecteur seulement, on redessine sur iOS.
 - **Répétition** : terminer une tâche répétée crée la suivante (`spawnNext`), jamais dans le passé. Elle reste cachée des listes si sa date est à plus de 7 jours (`hiddenRepeat`).
 - **Reports** : repousser une date échue augmente `meta.postponed` (dans `patch`) ; fond ocre dès 2, rouge dès 4.
 - **Chrono** : `spent_sec` cumule, `timer_started_at` marque le départ. Un seul chrono à la fois.

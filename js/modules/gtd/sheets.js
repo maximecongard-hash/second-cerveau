@@ -1,4 +1,4 @@
-import { $, esc, I, chip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, domain, nowIso, empty } from '../../core/util.js';
+import { $, esc, I, chip, pickChip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, domain, nowIso, empty } from '../../core/util.js';
 import { S, meId, isMine, NULLABLE, newItem, saveItem, patch, ofKind, ofKindAll, byTitle } from '../../core/store.js';
 import { uploadImage } from '../../core/images.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast, sheetHead } from '../../core/ui.js';
@@ -25,10 +25,11 @@ function media(it) {
   return `${it.image_path ? `<img class="cap-img" data-img="${esc(it.image_path)}" alt="">` : ''}${it.url ? `<a class="link-card" href="${esc(it.url)}" target="_blank" rel="noopener">${I.link}<span>${esc(domain(it.url))}</span></a>` : ''}`;
 }
 function editorHead(it) {
-  const kinds = [['task', 'Tâche'], ['project', 'Projet'], ...(kindOwner('note') ? [['note', 'Note']] : [])];
+  const kinds = [['task', 'Action'], ['project', 'Projet'], ...(kindOwner('note') ? [['note', 'Note']] : [])];
   const mid = it.kind === 'area' ? '<span class="sheet-kind">Domaine</span>'
     : `<div class="seg small">${kinds.map(([v, l]) => `<button class="${it.kind === v ? 'on' : ''}" data-act="kind" data-v="${v}">${l}</button>`).join('')}</div>`;
-  return sheetHead('', { midHtml: mid });
+  // l'action a son bouton Supprimer à gauche, à l'opposé de « OK »
+  return sheetHead('', { midHtml: mid, leftHtml: it.kind === 'task' ? `<button class="link danger" data-act="trash" data-id="${it.id}">Supprimer</button>` : '' });
 }
 export function editorHTML(it) {
   if (it.kind === 'section' || it.kind === 'plog') {
@@ -66,35 +67,7 @@ export function editorHTML(it) {
       ${shareBlock(it)}
       <a class="btn block" href="#/project/${it.id}" data-act="close-go">Ouvrir le projet</a>`;
   }
-  // tâche : résumé en haut, puis sections repliables (état gardé dans S.ui.edSecs)
-  const ctxs = [...new Set([...S.prefs.contexts, ...(it.contexts || [])])];
-  const quand = `
-      ${fRow('Prévu le', `<div class="date-line"><input type="date" data-f="scheduled_date" value="${it.scheduled_date || ''}"><input type="time" data-f="scheduled_time" value="${it.scheduled_time || ''}"></div>
-        <div class="quick">${[['0', "Aujourd'hui"], ['1', 'Demain'], ['7', '+1 sem.'], ['clear', 'Effacer']].map(([v, l]) => `<button class="chip" data-act="sched" data-v="${v}">${l}</button>`).join('')}</div>`)}
-      ${fRow('Durée', sel('duration_min', it.duration_min, [['', '—'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [180, '3 h'], [240, '4 h']]))}
-      ${fRow('Échéance', `<input type="date" data-f="due_date" value="${it.due_date || ''}">`)}
-      ${fRow('Rappel', `<div class="date-line"><input type="datetime-local" data-f="remind_at" value="${toLocalInput(it.remind_at)}"></div>
-        <div class="quick">${[['sched', it.scheduled_date || it.due_date ? 'Heure prévue' : 'Aujourd’hui 9 h'], ['hour', 'Dans 1 h'], ['tomorrow', 'Demain 9 h'], ['clear', 'Effacer']].map(([v, l]) => `<button class="chip" data-act="remind" data-v="${v}">${l}</button>`).join('')}</div>
-        ${it.remind_at ? pushHint() : ''}`)}
-      ${fRow('Répéter', recField(it))}`;
-  const ou = `
-      ${fRow('Statut', seg('status', it.status, [['active', 'À faire'], ['waiting', 'En attente'], ['someday', 'Un jour'], ['done', 'Fait']]))}
-      ${it.status === 'waiting' ? fRow('Attendu de', `<input data-f="waiting_for" id="f-waiting_for" value="${esc(it.waiting_for || '')}" placeholder="Personne, organisme…" autocomplete="off">`) : ''}
-      ${fRow('Projet', sel('parent_id', it.parent_id, projectOptions(it.parent_id)))}
-      ${it.parent_id && sectionsOf(it.parent_id).length ? fRow('Section', sel('sec', it.meta?.sec || '', sectionOptions(it.parent_id))) : ''}
-      ${isMine(it) && Object.keys(S.people).some(u => u !== meId()) ? fRow('Confiée à', `<button class="chip ${assigneeOf(it) ? 'on' : ''}" data-act="assign-open" data-id="${it.id}">${assigneeOf(it) ? esc(firstName(assigneeOf(it))) : 'Confier…'}</button>`) : ''}
-      ${!isMine(it) && assigneeOf(it) === meId() ? fRow('Confiée par', esc(firstName(it.user_id)) + (it.meta?.assign_note ? `<div class="muted small">« ${esc(it.meta.assign_note)} »</div>` : '')) : ''}
-      ${fRow('Contextes', `<div class="chips wrap">${ctxs.map(c => chip(esc(c), (it.contexts || []).includes(c), 'ctx', c)).join('')}</div>`)}
-      ${fRow('Top 3', `<button class="chip ${it.focus ? 'on' : ''}" data-act="focus-ed">${I.star} ${it.focus ? `n° ${it.focus} · ${fmtDate(it.scheduled_date).toLowerCase()}` : `Ajouter (${fmtDate(it.scheduled_date || today()).toLowerCase()})`}</button>`)}
-      ${fRow('Énergie', seg('energy', it.energy, [['low', 'Faible'], ['medium', 'Moyenne'], ['high', 'Forte']]))}`;
-  const plus = `<div class="fields">${tagsF}${urlF}</div>${linksBlock(it)}${shareBlock(it)}`;
-  return head + title('Nouvelle tâche') +
-    `<textarea class="notes-input" data-f="body" rows="3" placeholder="Notes">${esc(it.body)}</textarea>${media(it)}` + summaryHTML(it) +
-    `${edSec('quand', 'Quand', quand, hintQuand(it))}
-    ${edSec('ou', 'Où et comment', ou, hintOu(it))}
-    ${edSec('plus', 'Plus', plus, '', true)}
-    ${edSec('histo', 'Historique', historyHTML(it.parent_id, it.id), '', true)}
-`;
+  return head + taskEditor(it, tagsF + urlF);
 }
 
 // Fiche d'un créneau de travail sur un projet
@@ -153,46 +126,111 @@ export function openAdd(pid, sid, type) {
 }
 
 // ---------------------------------------------------------------------------
-// Fiche d'une tâche : résumé et sections repliables
+// Fiche d'une action : titre, notes, résumé, puis quatre onglets (SH.tab) et deux boutons en bas
 // ---------------------------------------------------------------------------
-const secOpen = k => ((S.ui.edSecs ??= { quand: true })[k] ?? false);
-function edSec(k, label, inner, hint = '', raw = false) {
-  const open = secOpen(k);
-  return `<div class="ed-sec ${open ? 'open' : ''}"><button type="button" class="ed-sec-h" data-act="ed-sec" data-v="${k}"><span class="ed-sec-t">${label}</span><span class="ed-sec-hint">${hint}</span><span class="chev">${I.right}</span></button>${open ? (raw ? `<div class="ed-sec-b">${inner}</div>` : `<div class="fields">${inner}</div>`) : ''}</div>`;
+// Un réglage : son nom, ses pastilles, puis un complément éventuel
+export const ef = (label, chips, after = '') => `<div class="ef"><div class="ef-l">${label}</div>${chips ? `<div class="chips wrap">${chips}</div>` : ''}${after}</div>`;
+// Projets proposés en pastilles : tous s'ils tiennent, sinon les cinq derniers utilisés ; le reste dans « Autre… »
+export function projectChoices(cur) {
+  const all = projectOptions(cur).slice(1);
+  const main = all.filter(([id]) => id === cur || ['active', 'clarify'].includes(S.items.get(id)?.status));
+  let keep = main;
+  if (main.length > 6) {
+    const used = {};
+    for (const x of S.items.values()) if (x.parent_id && x.updated_at > (used[x.parent_id] || '')) used[x.parent_id] = x.updated_at;
+    const last = ([id]) => used[id] || S.items.get(id)?.updated_at || '';
+    const top = new Set([...main].sort((a, b) => (b[0] === cur) - (a[0] === cur) || last(b).localeCompare(last(a))).slice(0, 5));
+    keep = main.filter(o => top.has(o));
+  }
+  return { shown: [['', 'Aucun'], ...keep], more: all.filter(o => !keep.includes(o)) };
 }
-const hintQuand = it => esc([it.scheduled_date ? fmtDate(it.scheduled_date).toLowerCase() + (it.scheduled_time ? ' ' + it.scheduled_time : '') : '', it.recurrence ? '↻' : ''].filter(Boolean).join(' · '));
-const hintOu = it => esc([it.parent_id && S.items.get(it.parent_id)?.title, assigneeOf(it) && assigneeOf(it) !== meId() ? '→ ' + firstName(assigneeOf(it)) : '', (it.contexts || []).join(' ')].filter(Boolean).join(' · '));
+const setChip = (f, v, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="set" data-f="${f}" data-v="${esc(v)}" aria-pressed="${!!on}">${esc(label)}</button>`;
+const actChip = (act, v, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${!!on}">${esc(label)}</button>`;
+// Pastilles pour quelques valeurs, liste « Autre… » pour les suivantes (affiche la valeur choisie si elle en vient)
+function choices(f, cur, shown, more, label) {
+  const hit = more.find(([v]) => String(v) === String(cur ?? ''));
+  return shown.map(([v, l]) => setChip(f, v, l, String(cur ?? '') === String(v))).join('') +
+    (more.length ? pickChip(hit ? hit[1] : 'Autre…', !!hit, `<select data-f="${f}" aria-label="${label}">${hit ? '' : '<option value="" selected disabled>Autre…</option>'}${more.map(([v, l]) => `<option value="${esc(v)}" ${hit && hit[0] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`) : '');
+}
+const DURS = [5, 15, 30, 60], MORE_DURS = [10, 45, 90, 120, 180, 240];
+const TABS = [['quand', 'Quand'], ['ranger', 'Ranger'], ['faire', 'Faire'], ['autour', 'Autour']];
 
-function summaryHTML(it) {
-  const p = it.parent_id && S.items.get(it.parent_id);
-  const row = (k, v) => `<div class="ed-sum-row"><span>${k}</span><span>${v}</span></div>`;
-  const when = it.scheduled_date
-    ? esc(fmtDate(it.scheduled_date)) + (it.scheduled_time ? ` ${it.scheduled_time} → ${slotEnd(it.scheduled_time, it.duration_min)}` : '') + (it.duration_min ? ` · ${esc(fmtDur(it.duration_min))}` : '')
-    : '';
+function tabQuand(it) {
+  const t0 = today(), t1 = addDays(t0, 1), d = it.scheduled_date, due = it.due_date;
+  const other = (v, days) => v && !days.includes(v);
+  const dateIn = (f, v, label) => `<input type="date" data-f="${f}" value="${v || ''}" aria-label="${label}">`;
+  const durs = [...MORE_DURS, ...(it.duration_min && ![...DURS, ...MORE_DURS].includes(it.duration_min) ? [it.duration_min] : [])];
+  const recs = recOptions(it.recurrence), recMain = [['', 'Jamais'], ['daily', 'Jour'], ['weekly', 'Semaine'], ['monthly', 'Mois']], inMain = ([v]) => recMain.some(m => m[0] === v);
+  const at = it.remind_at && toLocalInput(it.remind_at);
   const run = !!it.timer_started_at, s = spentSec(it);
-  const by = it.status === 'done' && it.completed_by && it.completed_by !== meId() ? `Terminé par ${esc(firstName(it.completed_by))}` : '';
-  return `<div class="ed-sum">
-    ${p ? row('Projet', esc(p.title)) : ''}${when ? row('Prévu', when) : ''}${it.due_date ? row('Échéance', esc(fmtDate(it.due_date).toLowerCase())) : ''}
-    ${it.recurrence ? row('Répète', esc(recText(it.recurrence).toLowerCase())) : ''}${by ? row('Statut', by) : ''}
-    ${it.scheduled_time || run || s ? `<div class="ed-sum-row"><span>Chrono</span><span class="ed-timer"><span class="timer-val ${!run && s ? 'paused' : ''}" data-timer="${it.id}">${fmtClock(s)}</span>
-      <button class="chip ${run ? 'on' : ''}" data-act="${run ? 'timer-pause' : 'timer-start'}">${run ? 'Pause' : s ? 'Reprendre' : 'Démarrer'}</button>${s ? '<button class="chip" data-act="timer-reset">Remettre à zéro</button>' : ''}</span></div>
-    ${run ? row('Début', `<input type="datetime-local" data-f="timer_start" value="${toLocalInput(it.timer_started_at)}" max="${toLocalInput(nowIso())}" aria-label="Début du chrono">`) : ''}
-    ${run || s ? row('Déjà cumulé', `<input type="number" inputmode="numeric" min="0" step="1" data-f="timer_base" value="${Math.round((it.spent_sec || 0) / 60)}" aria-label="Minutes déjà cumulées" style="width:4.5rem"> min`) : ''}` : ''}
-  </div>`;
+  return ef('Prévu', actChip('sched', 'clear', 'Sans date', !d) + actChip('sched', 0, "Aujourd'hui", d === t0) + actChip('sched', 1, 'Demain', d === t1)
+      + actChip('sched', 7, '+1 sem.', d === addDays(t0, 7))
+      + pickChip(other(d, [t0, t1, addDays(t0, 7)]) ? fmtDate(d) : 'Date…', other(d, [t0, t1, addDays(t0, 7)]), dateIn('scheduled_date', d, 'Date prévue'))
+      + pickChip(it.scheduled_time || 'Heure…', it.scheduled_time, `<input type="time" data-f="scheduled_time" value="${it.scheduled_time || ''}" aria-label="Heure prévue">`)
+      + (it.scheduled_time ? setChip('scheduled_time', '', "Sans heure") : ''))
+    + ef('Durée', choices('duration_min', it.duration_min, DURS.map(m => [m, fmtDur(m)]), durs.map(m => [m, fmtDur(m)]), 'Autre durée'))
+    + ef('Rappel', actChip('remind', 'clear', 'Aucun', !at) + actChip('remind', 'sched', d || due ? 'Heure prévue' : "Aujourd'hui 9 h") + actChip('remind', 'hour', 'Dans 1 h') + actChip('remind', 'tomorrow', 'Demain 9 h')
+      + pickChip(at ? `${fmtDate(at.slice(0, 10))} ${at.slice(11)}` : 'Choisir…', at, `<input type="datetime-local" data-f="remind_at" value="${at || ''}" aria-label="Date et heure du rappel">`), at ? pushHint() : '')
+    + ef('Répétition', choices('recurrence', it.recurrence, recMain, recs.filter(o => !inMain(o)), 'Autre répétition'), recCustom(it))
+    + ef('Échéance', actChip('due', 'clear', 'Aucune', !due) + actChip('due', 1, 'Demain', due === t1) + actChip('due', 7, '+1 sem.', due === addDays(t0, 7))
+      + pickChip(other(due, [t1, addDays(t0, 7)]) ? fmtDate(due) : 'Date…', other(due, [t1, addDays(t0, 7)]), dateIn('due_date', due, 'Échéance')))
+    + (run || s ? ef('Chrono', '', `<div class="ef-timer">
+        ${run ? `<label>Début<input type="datetime-local" data-f="timer_start" value="${toLocalInput(it.timer_started_at)}" max="${toLocalInput(nowIso())}"></label>` : ''}
+        <label>Déjà cumulé (min)<input type="number" inputmode="numeric" min="0" step="1" data-f="timer_base" value="${Math.round((it.spent_sec || 0) / 60)}"></label>
+        <button class="chip" data-act="timer-reset">Remettre à zéro</button></div>`) : '');
+}
+function tabRanger(it) {
+  const { shown, more } = projectChoices(it.parent_id), who = assigneeOf(it);
+  return ef('Statut', [['active', 'À faire'], ['waiting', 'En attente'], ['someday', 'Un jour']].map(([v, l]) => setChip('status', v, l, it.status === v)).join(''),
+      it.status === 'waiting' ? `<input class="ef-input" data-f="waiting_for" id="f-waiting_for" value="${esc(it.waiting_for || '')}" placeholder="Attendu de… (personne, organisme)" aria-label="Attendu de" autocomplete="off">` : '')
+    + ef('Projet', choices('parent_id', it.parent_id, shown, more, 'Autre projet'))
+    + (it.parent_id && sectionsOf(it.parent_id).length ? ef('Section', sectionOptions(it.parent_id).map(([v, l]) => setChip('sec', v, l, (it.meta?.sec || '') === v)).join('')) : '')
+    + (isMine(it) && Object.keys(S.people).some(u => u !== meId()) ? ef('Confiée à', `<button class="chip ${who ? 'on' : ''}" data-act="assign-open" data-id="${it.id}">${who ? esc(firstName(who)) : 'Confier…'}</button>`) : '')
+    + (!isMine(it) && who === meId() ? ef('Confiée par', '', `<div>${esc(firstName(it.user_id))}${it.meta?.assign_note ? `<div class="muted small">« ${esc(it.meta.assign_note)} »</div>` : ''}</div>`) : '');
+}
+function tabFaire(it) {
+  const ctxs = [...new Set([...S.prefs.contexts, ...(it.contexts || [])])];
+  return ef('Top 3', `<button class="chip ${it.focus ? 'on' : ''}" data-act="focus-ed" aria-pressed="${!!it.focus}">${I.star} ${it.focus ? `n° ${it.focus} · ${fmtDate(it.scheduled_date).toLowerCase()}` : `Ajouter (${fmtDate(it.scheduled_date || today()).toLowerCase()})`}</button>`)
+    + ef('Énergie', [['low', 'Faible'], ['medium', 'Moyenne'], ['high', 'Forte']].map(([v, l]) => setChip('energy', v, l, it.energy === v)).join(''))
+    + (ctxs.length ? ef('Contexte', ctxs.map(c => chip(esc(c), (it.contexts || []).includes(c), 'ctx', c)).join('')) : '');
+}
+const tabAutour = (it, fields) => `<div class="fields">${fields}</div>${linksBlock(it)}${shareBlock(it)}${edSec('histo', 'Historique', historyHTML(it.parent_id, it.id))}`;
+function edSec(k, label, inner) {
+  const open = !!S.ui.edSecs?.[k];
+  return `<div class="ed-sec ${open ? 'open' : ''}"><button type="button" class="ed-sec-h" data-act="ed-sec" data-v="${k}"><span class="ed-sec-t">${label}</span><span class="ed-sec-hint"></span><span class="chev">${I.right}</span></button>${open ? `<div class="ed-sec-b">${inner}</div>` : ''}</div>`;
+}
+// Ligne sous le titre : l'essentiel, visible depuis tous les onglets
+function resume(it) {
+  const when = it.scheduled_date ? fmtDate(it.scheduled_date) + (it.scheduled_time ? ` ${it.scheduled_time} → ${slotEnd(it.scheduled_time, it.duration_min)}` : '') : '';
+  const by = it.status === 'done' ? (it.completed_by && it.completed_by !== meId() ? `terminé par ${firstName(it.completed_by)}` : 'terminé') : '';
+  return [when, !it.scheduled_time && it.duration_min && fmtDur(it.duration_min), it.recurrence && recText(it.recurrence).toLowerCase(), it.due_date && `échéance ${fmtDate(it.due_date).toLowerCase()}`,
+    { waiting: 'en attente', someday: 'un jour' }[it.status], it.parent_id && S.items.get(it.parent_id)?.title, by].filter(Boolean).join(' · ');
+}
+function taskEditor(it, fields) {
+  const tab = SH.tab || 'quand', run = !!it.timer_started_at, s = spentSec(it), sum = resume(it);
+  const body = { quand: tabQuand, ranger: tabRanger, faire: tabFaire, autour: x => tabAutour(x, fields) }[tab](it);
+  return `<div class="ed-title-wrap"><div class="ed-ghost" aria-hidden="true"><span class="${it.focus ? 'hl' : ''}">${esc(it.title) || ' '}</span></div>
+      <textarea class="title-input ed-title" data-f="title" id="f-title" rows="1" placeholder="Nouvelle action" aria-label="Titre" enterkeyhint="done" autocomplete="off">${esc(it.title)}</textarea></div>
+    ${sum ? `<div class="ed-res">${esc(sum)}</div>` : ''}
+    <textarea class="notes-input" data-f="body" rows="2" placeholder="Notes" aria-label="Notes">${esc(it.body)}</textarea>${media(it)}
+    <div class="ed-tabs">${TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="ed-tab" data-v="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>
+    <div class="ed-panel">${body}</div>
+    <div class="ed-foot"><button class="btn" data-act="${run ? 'timer-pause' : 'timer-start'}">${run ? 'Pause' : s ? 'Reprendre' : 'Lancer le chrono'}${run || s ? ` <span class="mono" data-timer="${it.id}">${fmtClock(s)}</span>` : ''}</button>
+      <button class="btn primary" data-act="toggle" data-id="${it.id}">${it.status === 'done' ? 'Rouvrir' : 'Marquer comme fait'}</button></div>`;
 }
 
 // Répétition : options simples ; « Personnalisée… » ouvre le choix du jour du mois ou du Nème jour de semaine
-function recField(it) {
+const recField = it => sel('recurrence', it.recurrence, recOptions(it.recurrence)) + recCustom(it);
+function recCustom(it) {
   const d = S.ui.recDraft?.id === it.id ? S.ui.recDraft : null;
   const opts = (list, cur) => list.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`).join('');
   const days = Array.from({ length: 31 }, (_, i) => [i + 1, i === 0 ? '1er' : String(i + 1)]);
-  const custom = d ? `<div class="rec-custom">
+  return d ? `<div class="rec-custom">
       <div class="seg small"><button type="button" class="${d.mode === 'monthday' ? 'on' : ''}" data-act="rec-mode" data-v="monthday">Jour du mois</button><button type="button" class="${d.mode === 'nth' ? 'on' : ''}" data-act="rec-mode" data-v="nth">Jour de semaine</button></div>
       <div class="date-line">${d.mode === 'monthday'
         ? `<span class="rec-lbl">Chaque mois, le</span><select data-rec="day">${opts(days, d.day)}</select>`
         : `<span class="rec-lbl">Chaque mois, le</span><select data-rec="n">${opts(NTH, d.n)}</select><select data-rec="wd">${opts(WEEK_DAYS, d.wd)}</select>`}</div>
       <div class="quick"><button class="chip on" data-act="rec-apply">Appliquer</button><button class="chip" data-act="rec-cancel">Annuler</button></div></div>` : '';
-  return sel('recurrence', it.recurrence, recOptions(it.recurrence)) + custom;
 }
 
 export function createAndEdit(fields) {
@@ -223,7 +261,7 @@ export function setField(id, f, v) {
   if (f === 'pl_version') { setMeta(id, 'version', v.trim() || null); return; }
   // en retard : la question remplace la fiche, une fois qu'elle a été redessinée
   if (f === 'status' && v === 'done' && lateDate(it)) { queueMicrotask(() => openDoneDate(it)); return; }
-  if (f === 'energy' && it.energy === v) v = ''; // retoucher l'énergie choisie la retire
+  if ((f === 'energy' || f === 'duration_min') && it[f] && String(it[f]) === String(v)) v = ''; // retoucher l'énergie ou la durée choisie la retire
   if (f === 'timer_start') {
     const ms = Date.parse(fromLocalInput(v) || '');
     if (it.timer_started_at && !isNaN(ms)) patch(id, { timer_started_at: new Date(Math.min(ms, Date.now())).toISOString() });
