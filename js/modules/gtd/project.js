@@ -1,5 +1,5 @@
 import { esc, I, sec, chip, empty, md, today, cap, plural, fmtDate, fmtShort } from '../../core/util.js';
-import { S, liveAll, ofKindAll, canEdit, isMine, linked } from '../../core/store.js';
+import { S, liveAll, ofKindAll, canEdit, isMine, linked, linkedIds, patch, unlink } from '../../core/store.js';
 import { kindOwner } from '../../core/modules.js';
 import { itemRow, linkedSection } from '../../core/links.js';
 import { shareMeta, personName } from '../../core/share.js';
@@ -103,9 +103,26 @@ function actionsTab(p, tasks, ro) {
     ${waiting.length ? sec('En attente', rows(waiting)) : ''}${folds ? `<div class="pfolds">${folds}</div>` : ''}`;
 }
 
-function notesTab(p, notes, links, inside) {
-  if (!notes.length && !links.length) return empty('Rien ici pour l’instant', 'Le bouton + ajoute une note ou un lien.');
-  return (notes.length ? sec('Notes', notes.map(itemRow).join('')) : '') + (links.length ? linkedSection(p, inside) : '');
+// Une seule liste : les notes et signets du projet, rangés dedans ou liés ; puis les autres éléments liés
+function notesTab(p, notes, links, inside, ro) {
+  const x = n => (canDetach(p, n) ? `<button class="x" data-act="proj-note-off" data-id="${p.id}" data-v="${n.id}" aria-label="Retirer du projet">×</button>` : '');
+  const add = ro ? '' : `<div class="pnote-add">${kindOwner('note') ? `<button class="chip" data-act="new-note" data-id="${p.id}">+ Note</button>` : ''}<button class="chip" data-act="link-open" data-id="${p.id}">Lier</button></div>`;
+  const list = notes.length ? sec('Notes', notes.map(n => `<div class="pnote">${itemRow(n)}${x(n)}</div>`).join('')) : '';
+  const other = links.length ? linkedSection(p, inside) : '';
+  return (list + other || empty('Rien ici pour l’instant', 'Ajoute une note ou un lien.')) + add;
+}
+// retirer demande le droit de modifier le côté qui porte le lien
+const canDetach = (p, n) => ((n.parent_id === p.id || n.links?.includes(p.id)) ? canEdit(n) : true) && (p.links?.includes(n.id) ? canEdit(p) : true);
+export function detachNote(pid, nid) {
+  const p = S.items.get(pid), n = S.items.get(nid);
+  if (!p || !n || !canDetach(p, n)) return null;
+  const parent = n.parent_id, mine = [...(n.links || [])], theirs = [...(p.links || [])];
+  if (parent === pid) patch(nid, { parent_id: null });
+  unlink(pid, nid);
+  return () => {
+    patch(nid, { parent_id: parent, ...(mine.includes(pid) ? { links: mine } : {}) });
+    if (theirs.includes(nid)) patch(pid, { links: theirs });
+  };
 }
 
 function journalTab(p) {
@@ -130,8 +147,9 @@ export function projectView(id) {
   if (!p || p.status === 'trashed') return { title: 'Projet', back, html: empty('Projet introuvable', '<a class="btn" href="#/projects">Retour aux projets</a>') };
   const ts = ofKindAll('task').filter(t => t.parent_id === id), ro = !canEdit(p);
   const open = ts.filter(t => t.status === 'active').length, done = ts.filter(t => t.status === 'done').length;
-  // notes et signets rangés dans le projet (module Notes, affichés via le registre), puis éléments liés
-  const notes = liveAll().filter(n => (n.kind === 'note' || n.kind === 'bookmark') && n.parent_id === id && kindOwner(n.kind)).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  // notes et signets du projet, rangés ou liés (module Notes, affichés via le registre), puis les autres éléments liés
+  const tied = new Set(linkedIds(id));
+  const notes = liveAll().filter(n => (n.kind === 'note' || n.kind === 'bookmark') && (n.parent_id === id || tied.has(n.id)) && kindOwner(n.kind)).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const inside = new Set([...ts, ...notes].map(x => x.id)), links = linked(id).filter(x => !inside.has(x.id));
   const area = p.parent_id && S.items.get(p.parent_id);
   const status = { someday: 'Un jour', done: 'Terminé', waiting: 'En attente', clarify: 'À clarifier' }[p.status];
@@ -147,7 +165,7 @@ export function projectView(id) {
   const tab = S.ui.projTab?.[id] || 'actions';
   html += `<div class="ptabs" role="tablist">${[['actions', 'Actions', open], ['notes', 'Notes', notes.length + links.length], ['journal', 'Journal', logsOf(id).length]]
     .map(([v, l, n]) => `<button role="tab" aria-selected="${tab === v}" class="${tab === v ? 'on' : ''}" data-act="proj-tab" data-id="${id}" data-v="${v}">${l}${n ? `<small>${n}</small>` : ''}</button>`).join('')}</div>`;
-  html += tab === 'notes' ? notesTab(p, notes, links, inside) : tab === 'journal' ? journalTab(p) : actionsTab(p, ts, ro);
+  html += tab === 'notes' ? notesTab(p, notes, links, inside, ro) : tab === 'journal' ? journalTab(p) : actionsTab(p, ts, ro);
   return { title: '', back, right: `<button class="icon-btn" data-act="proj-menu" data-id="${id}" aria-label="Options du projet">${I.menu}</button>`, html, fab: ro ? undefined : 'proj-add:' + id };
 }
 

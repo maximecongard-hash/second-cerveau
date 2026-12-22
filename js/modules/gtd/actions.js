@@ -4,7 +4,7 @@ import { SH, render, queueRender, route, openEditor, renderEditor, setField, clo
 import { complete, clarify, moveInDay, evening, remindPreset, nextOrder, toggleFocus, timerStart, timerPause, timerReset, refreshEndAt, recRuleOf, openTaskOf, finishWork, lateDate } from './model.js';
 import { loadEvents } from './history.js';
 import { setMeta } from './frise.js';
-import { openProjectMenu, openSectionMenu, openProjectAdd, moreLogs } from './project.js';
+import { openProjectMenu, openSectionMenu, openProjectAdd, moreLogs, detachNote } from './project.js';
 import { createAndEdit, openCapture, saveCapture, openPicker, renderPicker, pickSel, openWorkEnd, openDoneDate, openAdd } from './sheets.js';
 
 // ---------------------------------------------------------------------------
@@ -110,6 +110,12 @@ export const acts = {
     setField(SH.editingId, 'recurrence', recRuleOf(d), true);
   },
   'proj-tab': el => { (S.ui.projTab ??= {})[el.dataset.id] = el.dataset.v; render(); },
+  'proj-note-off': el => {
+    const undo = detachNote(el.dataset.id, el.dataset.v);
+    if (!undo) return;
+    render();
+    toast('Retiré du projet', () => { undo(); render(); });
+  },
   'proj-sec': el => { (S.ui.projSec ??= {})[el.dataset.id] = el.dataset.v; render(); },
   'proj-block': el => { const o = (S.ui.projShut ??= {}), k = el.dataset.id + el.dataset.v; o[k] = !o[k]; render(); },
   'proj-next': el => {

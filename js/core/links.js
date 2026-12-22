@@ -32,6 +32,12 @@ export function neighbours(id) {
   return [...out].map(i => S.items.get(i)).filter(i => i && i.status !== 'trashed' && i.kind !== 'area');
 }
 
+// Projets d'un élément : celui où il est rangé (parent_id) et ceux qui lui sont liés, pour l'écran c'est pareil
+export function projectsOf(it) {
+  const ids = new Set([it.parent_id, ...linkedIds(it.id)]);
+  return [...ids].map(i => i && S.items.get(i)).filter(p => p && p.kind === 'project' && p.status !== 'trashed');
+}
+
 // Bloc « Liés » + « Cité par » d'un éditeur ; extra : HTML ajouté par le module (ex. « + Action liée »)
 // parent : { item, act } pour montrer en tête l'élément où celui-ci est rangé (le projet d'une note)
 export function linksBlock(it, extra = '', parent = null) {
@@ -77,7 +83,7 @@ const rank = k => (Object.keys(TYPES).indexOf(k) + 1) || 99;
 function candidates() {
   const have = new Set(linkedIds(SH.linkFrom));
   const parent = S.items.get(SH.linkFrom)?.parent_id;
-  return live().filter(i => i.id !== SH.linkFrom && i.id !== parent && !have.has(i.id) && linkable(i) && !(i.kind === 'task' && i.status === 'done'));
+  return live().filter(i => i.id !== SH.linkFrom && i.id !== parent && !have.has(i.id) && !(['note', 'bookmark'].includes(i.kind) && i.parent_id === SH.linkFrom) && linkable(i) && !(i.kind === 'task' && i.status === 'done'));
 }
 function typeChips() {
   const kinds = [...new Set(candidates().map(i => i.kind))].sort((a, b) => rank(a) - rank(b) || kindLabel(a).localeCompare(kindLabel(b), 'fr'));
@@ -126,9 +132,7 @@ Object.assign(ACTS, {
     liveLinkSearch($('#link-q').value);
   },
   'link-add': el => {
-    // un module peut ranger au lieu de lier (une note choisit son projet)
-    const from = S.items.get(SH.linkFrom), to = S.items.get(el.dataset.id);
-    if (!kindOwner(from?.kind)?.adoptLink?.(from, to)) link(SH.linkFrom, el.dataset.id);
+    link(SH.linkFrom, el.dataset.id);
     toast('Lien ajouté');
     leavePicker();
   },

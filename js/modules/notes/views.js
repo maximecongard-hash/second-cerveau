@@ -1,7 +1,8 @@
 import { esc, I, empty, chip, plain, domain, fmtAgo, sec, itemDateHtml } from '../../core/util.js';
 import { S, live, ofKind, linkedIds, itemTags } from '../../core/store.js';
-import { folderOf, treeHTML } from './folders.js';
+import { folderOf, treeHTML, projectsHTML } from './folders.js';
 import { received, shareMeta } from '../../core/share.js';
+import { projectsOf } from '../../core/links.js';
 
 // ---------------------------------------------------------------------------
 // Lignes et vues du module Notes : notes, signets, épinglés
@@ -10,7 +11,7 @@ export const KINDS = ['note', 'bookmark'];
 const byPin = (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated_at.localeCompare(a.updated_at);
 const pinMark = it => (it.pinned ? `<span class="pin-mark" aria-label="Épinglé">${I.pin}</span>` : '');
 const linkMeta = it => { const n = linkedIds(it.id).filter(i => S.items.has(i)).length; return n ? `<span class="m-link" title="Éléments liés">${I.link}${n}</span>` : ''; };
-const projMeta = it => { const p = it.parent_id && S.items.get(it.parent_id); return p && p.status !== 'trashed' ? `<span class="m-proj">${esc(p.title)}</span>` : ''; };
+const projMeta = it => projectsOf(it).map(p => `<span class="m-proj">${esc(p.title)}</span>`).join('');
 const tagsMeta = it => itemTags(it).map(t => `<span class="m-tag">#${esc(t)}</span>`).join('');
 export const bmTitle = b => esc(b.title) || (b.url ? esc(domain(b.url)) : '<i>Sans titre</i>');
 
@@ -58,8 +59,17 @@ export function notesList() {
   if (S.ui.noteScope === 'shared' && got.length) return got.map(noteRow).join('');
   const list = pick(ofKind('note'));
   const shared = got.length ? sec(`Partagées avec moi · ${got.length}`, got.map(noteRow).join('')) : '';
-  // arbre des dossiers, sauf pendant une recherche ou un filtre
-  if (!q && !S.ui.noteTag && list.some(folderOf)) return treeHTML(list) + shared;
+  // projets d'abord, puis dossiers, sauf pendant une recherche ou un filtre
+  if (!q && !S.ui.noteTag && list.length) {
+    const filed = [...list, ...ofKind('bookmark').sort(byPin)].filter(n => projectsOf(n).length);
+    const rest = list.filter(n => !projectsOf(n).length);
+    const head = t => `<div class="tree-head">${t}</div>`;
+    if (filed.length) {
+      return `<div class="tree">${head('Projets')}${projectsHTML(filed, projectsOf)}</div>`
+        + (rest.some(folderOf) ? head('Dossiers') + treeHTML(rest, head('Sans classement')) : rest.length ? head('Sans classement') + treeHTML(rest) : '') + shared;
+    }
+    if (list.some(folderOf)) return treeHTML(list) + shared;
+  }
   return (list.length ? list.map(noteRow).join('') : got.length ? '' : empty(q || S.ui.noteTag ? 'Aucune note trouvée' : 'Aucune note', q ? '' : 'Ton second cerveau commence ici : idées, références, apprentissages.')) + shared;
 }
 export function bookmarksList() {

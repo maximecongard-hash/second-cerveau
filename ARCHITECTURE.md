@@ -72,7 +72,7 @@ Quatre idées suffisent pour s'y retrouver :
 | `ui.js` | route, rendu, barre latérale, feuille modale (`openEditor`, `renderEditor`, `sheetHead`), `toast` et annulation |
 | `views.js` | recherche, Réglages (accueil `settingsGroups`, une page par groupe, raccourcis du haut `settingsTiles`), connexion |
 | `events.js` | écouteurs globaux, liens `#/open/<id>` et `#/settings/<groupe>`, reprise au premier plan |
-| `links.js` | bloc « Liés », feuille « Lier à… » (pastilles par type, sans les actions terminées ; le projet d’une note ou d’un signet s’y choisit et s’y retire), `[[liens]]`, épingle |
+| `links.js` | bloc « Liés », feuille « Lier à… » (pastilles par type, sans les actions terminées ; le projet d’une note ou d’un signet est un lien comme un autre ; la liste des notes les range d’abord par projet, puis par dossier), `[[liens]]`, épingle |
 | `share.js` | feuilles « Partager » et « Confier à… », sélecteurs d'éléments reçus (`received`, `forMe`, `myAgendaItems`) |
 | `users.js` | Réglages > Compte et > Utilisateurs |
 | `images.js` | photos : réduction à 1600 px, envoi, adresses signées |
