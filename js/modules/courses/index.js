@@ -100,7 +100,7 @@ function settings() {
   return sec('Foyer', `<div class="muted small pad">Recettes, semaine et liste de courses, à partager avec les personnes de ton choix.</div>
       <div class="btn-row"><a class="btn" href="#/foyer">Foyer et partage</a></div>`) +
     sec('Rayons', `<div class="muted small pad">Le rayon est deviné d’après le nom du produit. Ici, tu imposes un rayon pour un produit : il sera retenu, au pluriel comme au singulier.</div>
-      <form class="inline-add" data-form="rc-aisle-add"><input placeholder="+ Produit (courgette)" autocomplete="off"><select>${aisleOpts('Autre')}</select><button class="btn" type="submit">Ajouter</button></form>
+      <form class="inline-add" data-form="rc-aisle-add"><input placeholder="+ Produit" autocomplete="off"><select>${aisleOpts('Autre')}</select><button class="btn" type="submit">Ajouter</button></form>
       ${aisles.map(([k, v]) => `<div class="f-row"><label>${esc(v.n)}</label><div class="f-val"><select data-rc="aisle-map" data-k="${esc(k)}">${aisleOpts(v.a)}</select><button type="button" class="icon-btn" data-act="rc-aisle-del" data-v="${esc(k)}" aria-label="Oublier ${esc(v.n)}">${I.minus}</button></div></div>`).join('') || '<div class="muted pad">Aucun rayon imposé.</div>'}`) +
     sec('Placard', `<div class="muted small pad">Produits marqués « Déjà là » dans le panier : ils y seront pré-cochés la prochaine fois.</div>
       ${have.length ? `<div class="chips wrap">${have.map(x => `<button type="button" class="chip" data-act="rc-have-del" data-v="${esc(x)}">${esc(x)} ×</button>`).join('')}</div>` : '<div class="muted pad">Rien pour l’instant.</div>'}`);
@@ -136,7 +136,7 @@ registerModule({
   searchable: it => !['foyer', 'week_dish'].includes(it.kind),
   keepKinds: ['foyer'],
   settings,
-  settingsMeta: 'Foyer · rayons · placard',
+  tint: 4,
   onInput,
   onChange: t => {
     if (t.dataset.rc === 'aisle-map') {

@@ -27,7 +27,7 @@ export function activeModule(r = route()) {
 // ---------------------------------------------------------------------------
 // Rendu principal
 // ---------------------------------------------------------------------------
-let renderQueued = false, pendingSyncRender = false, lastRouteKey = '';
+let renderQueued = false, pendingSyncRender = false, lastRouteKey = '', backTo = null; // backTo : position de l'écran quitté pour une page à retour
 export function queueRender(fromSync = false) {
   if (fromSync) {
     const a = document.activeElement;
@@ -70,17 +70,20 @@ export function render() {
   if (viewOwner(r.name)) S.ui.mod = mod.id;
   const key = r.name + '/' + (r.arg || '');
   const v = VIEWS[r.name](r.arg);
-  const keep = key === lastRouteKey ? window.scrollY : 0;
+  const enter = !!v.back && !!lastRouteKey && key !== lastRouteKey;
+  if (enter && !lastRouteKey.startsWith(v.back[0].slice(2) + '/')) backTo = null;
+  else if (enter && lastRouteKey === v.back[0].slice(2) + '/') backTo = { key: lastRouteKey, y: window.scrollY };
+  const keep = key === lastRouteKey ? window.scrollY : backTo?.key === key && lastRouteKey.startsWith(key) ? backTo.y : 0;
   const focusId = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : null;
   const tabs = viewOwner(r.name) && mod.tabs.length > 1 ? mod.tabs : [];
   const active = mod.tabOf?.[r.name] || r.name;
   const logoImg = app.querySelector('.side-head img'); // gardée d'un rendu à l'autre : évite le clignotement
   app.innerHTML = `${sidebar(r, mod)}
-    <div class="page ${tabs.length ? '' : 'no-tabs'}">
-      <header class="top"><button class="icon-btn side-btn" data-act="side-open" aria-label="Modules">${I.burger}</button><h1>${esc(v.title)}</h1><div class="top-actions">
+    <div class="page ${tabs.length ? '' : 'no-tabs'} ${enter ? 'enter' : ''}">
+      ${v.back ? `<header class="top sub"><a class="top-back" href="${v.back[0]}">${I.left}${esc(v.back[1])}</a><h1>${esc(v.title)}</h1></header>` : `<header class="top"><button class="icon-btn side-btn" data-act="side-open" aria-label="Modules">${I.burger}</button><h1>${esc(v.title)}</h1><div class="top-actions">
         <span class="sync ${syncClass()}" title="${esc(syncLabel())}"></span>
         <a class="icon-btn" href="#/search" aria-label="Rechercher">${I.search}</a>
-        <button class="icon-btn" data-act="menu" aria-label="Menu">${I.menu}</button></div></header>
+        <button class="icon-btn" data-act="menu" aria-label="Menu">${I.menu}</button></div></header>`}
       <main id="main">${v.html}</main>
       ${v.fab ? `<button class="fab" data-act="fab" data-v="${esc(v.fab)}" aria-label="Ajouter">${I.plus}</button>` : ''}
       ${tabs.length ? `<nav class="tabs">${tabs.map(([k, l, ic, badge]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${ic}<span>${l}</span>${badgeHtml(badge?.(), 'badge')}</a>`).join('')}</nav>` : ''}

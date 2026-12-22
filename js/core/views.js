@@ -1,9 +1,9 @@
 import { VERSION, SCHEMA_VERSION, CFG, sb } from './config.js';
-import { $, esc, I, empty, sec, today, nowIso, plain, ICONS, iconChoice, setIcon, logo, switchBtn, newToken } from './util.js';
+import { $, esc, I, empty, sec, fRow, today, nowIso, plain, ICONS, iconChoice, setIcon, logo, switchBtn, newToken } from './util.js';
 import { S, live, savePrefs, patch, persist, isMine, resetLocal, persistNow } from './store.js';
 import { sync, syncClass, syncLine, dropStuck, checkInstall, schemaBehind, SCHEMA_MSG } from './sync.js';
 import { hydrateImages } from './images.js';
-import { pushSettings } from './push.js';
+import { pushSettings, pushState } from './push.js';
 import { accountForms, usersSettings, isAdmin } from './users.js';
 import { VIEWS, ACTS, FORMS, moduleOrder, enabledModules, getModule, kindOwner, fromModules } from './modules.js';
 import { queueRender, render, toast } from './ui.js';
@@ -32,39 +32,36 @@ VIEWS.search = () => ({
 });
 
 // ---------------------------------------------------------------------------
-// Réglages : un groupe ouvert à la fois (S.ui.fold), le contenu n'est calculé que pour celui-là.
-// #/settings/<groupe> ouvre directement un groupe.
+// Réglages, présentés comme ceux de l'iPhone : un accueil (#/settings), une page par groupe (#/settings/<groupe>).
+// Le contenu d'une page n'est calculé que lorsqu'elle est ouverte.
 // ---------------------------------------------------------------------------
-const fold = (id, icon, title, meta, body) => `<details class="fold" ${S.ui.fold === id ? 'open' : ''}>
-    <summary data-act="fold" data-v="${id}"><span class="fold-icon">${icon}</span><span class="fold-main"><span class="fold-title">${title}</span>${meta ? `<span class="fold-meta">${meta}</span>` : ''}</span><span class="fold-chev">${I.down}</span></summary>
-    <div class="fold-body">${S.ui.fold === id ? body() : ''}</div>
-  </details>`;
+const note = html => `<div class="muted small pad">${html}</div>`;
+const line = (label, right = '', detail = '') => `<div class="kv"><span class="row-main"><span class="row-title">${label}</span>${detail ? `<span class="muted small">${detail}</span>` : ''}</span>${right}</div>`;
+const actRow = (act, label, cls = '') => `<button class="set-act ${cls}" data-act="${act}">${label}</button>`;
+const box = html => `<div class="set-group">${html}</div>`;
 
 function accountBody() {
-  return `<div class="kv"><span>${esc(S.user.email)}</span><span class="sync ${syncClass()}"></span></div>
-    <div class="muted small pad sync-line">${esc(syncLine())}</div>
-    <div class="btn-row"><button class="btn" data-act="sync-now">Synchroniser</button></div>
-    ${accountForms()}
-    <div class="btn-row"><button class="btn danger" data-act="logout">Se déconnecter</button></div>`;
+  return box(accountForms()) +
+    box(line(esc(S.user.email), `<span class="sync ${syncClass()}"></span>`, `<span class="sync-line">${esc(syncLine())}</span>`) + actRow('sync-now', 'Synchroniser maintenant')) +
+    box(actRow('logout', 'Se déconnecter', 'danger'));
 }
 
 // Activation et ordre des modules
 function modulesBody() {
   const list = moduleOrder();
-  return `<div class="muted small pad">Modules affichés dans la barre latérale et leur ordre. Le premier s’ouvre au lancement. Désactiver un module masque ses écrans, sans effacer ses données.</div>` +
-    list.map((x, i) => {
+  return box(list.map((x, i) => {
       const m = getModule(x.id);
       return `<div class="row mod-row ${x.on ? '' : 'off'}">
       <div class="row-icon mod-icon">${m.icon}</div>
       <div class="row-main"><div class="row-title">${esc(m.label)}</div>
-        <div class="row-snippet">${esc(m.description || '')}</div></div>
+        ${x.on ? '' : `<div class="muted small">${esc(m.description || '')}</div>`}</div>
       <div class="reorder">
         <button class="icon-btn" data-act="mod-move" data-v="${m.id}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Monter">${I.up}</button>
         <button class="icon-btn" data-act="mod-move" data-v="${m.id}" data-dir="1" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Descendre">${I.down}</button>
       </div>
       ${switchBtn(x.on, 'mod-toggle', 'Activer ' + m.label, m.id)}
     </div>`;
-    }).join('');
+    }).join('')) + note('Les flèches changent l’ordre dans la barre latérale ; le premier module s’ouvre au lancement. Désactiver un module masque ses écrans, sans effacer ses données.');
 }
 
 const notifBody = () => pushSettings() + fromModules('notifSettings').join('');
@@ -117,15 +114,15 @@ function dataBody() {
   const trash = trashed(), shown = trash.slice(0, 30);
   const kindOf = i => kindOwner(i.kind)?.kindLabel?.[i.kind] || '';
   const stuck = [...S.stuck].map(([id, why]) => `<div class="kv"><span class="row-main"><span class="row-title">${esc(S.items.get(id)?.title || 'Sans titre')}</span><span class="err small">${esc(why)}</span></span><button class="btn" data-act="stuck-drop" data-v="${id}">Reprendre la version du serveur</button></div>`).join('');
-  return (stuck ? sec('Non envoyés', `<div class="muted small pad">La base refuse ces éléments. Le reste se synchronise normalement.</div>${stuck}<div class="btn-row"><button class="btn" data-act="sync-now">Réessayer</button></div>`) : '') +
+  return (stuck ? sec('Non envoyés', `<div class="muted small pad">La base refuse ces éléments. Le reste se synchronise normalement.</div>${stuck}${actRow('sync-now', 'Réessayer')}`) : '') +
     sec('Corbeille', `<div class="muted small pad">Les éléments supprimés sont gardés 30 jours, puis effacés.</div>
       ${shown.map(i => `<div class="kv trash-row"><span class="row-main"><span class="row-title">${esc(i.title || plain(i.body).slice(0, 60)) || '<i>Sans titre</i>'}</span><span class="muted small">${esc(kindOf(i))}</span></span><button class="btn" data-act="trash-restore" data-v="${i.id}">Restaurer</button></div>`).join('') || '<div class="muted pad">Corbeille vide.</div>'}
-      ${trash.length > shown.length ? `<div class="muted small pad">Et ${trash.length - shown.length} de plus.</div>` : ''}
-      ${trash.length ? '<div class="btn-row"><button class="btn danger" data-act="trash-empty">Vider la corbeille</button></div>' : ''}`) +
+      ${trash.length > shown.length ? line(`<span class="muted">Et ${trash.length - shown.length} de plus.</span>`) : ''}
+      ${trash.length ? actRow('trash-empty', 'Vider la corbeille', 'danger') : ''}`) +
     sec('Sur cet appareil', `${S.ui.storageFull ? '<div class="err pad">Stockage plein : tes derniers changements ne sont pas gardés hors ligne. Reste en ligne le temps de synchroniser, puis vide la corbeille.</div>' : ''}
       <div class="kv"><span>Espace utilisé</span><span class="muted">${storageLine()}</span></div>
       <div class="kv"><span>Version</span><span class="muted">${VERSION}</span></div>
-      <div class="btn-row"><button class="btn" data-act="export">Exporter (JSON)</button></div>`);
+      ${actRow('export', 'Exporter (JSON)')}`);
 }
 
 // Installation (administrateur) : l'état de chaque pièce et quoi faire si elle manque
@@ -156,38 +153,65 @@ function installBody() {
   const purge = row(st?.purge, 'Corbeille vidée chaque nuit après 30 jours.', 'Active pg_cron, puis recolle supabase/schema.sql.');
   return check(base[0], 'Base de données', base[1]) + check(fn[0], 'Fonction brain', fn[1]) + check(cron[0], 'Rappels', cron[1]) +
     check(vapid[0], 'Notifications', vapid[1]) + check(purge[0], 'Nettoyage', purge[1]) +
-    '<div class="btn-row"><button class="btn" data-act="install-check">Vérifier à nouveau</button></div>';
+    actRow('install-check', 'Vérifier à nouveau');
 }
 
-VIEWS.settings = () => {
-  const banner = schemaBehind() ? `<a class="banner soft" href="#/settings/install">${esc(SCHEMA_MSG)}</a>` : '';
-  const trash = trashed().length;
-  const html =
-    fold('account', I.user, 'Compte', esc(S.people[S.user.id]?.name || S.user.email), accountBody) +
-    (isAdmin() ? fold('users', I.users, 'Utilisateurs', Object.keys(S.people).length + ' compte(s)', usersSettings) : '') +
-    fold('modules', I.grid, 'Modules', enabledModules().map(m => esc(m.label)).join(' · '), modulesBody) +
-    enabledModules().filter(m => m.settings).map(m => fold('mod-' + m.id, m.icon, esc(m.label), esc(m.settingsMeta || ''), m.settings)).join('') +
-    fold('notif', I.bell, 'Notifications', 'Rappels · fin de créneau', notifBody) +
-    fold('iphone', I.phone, 'iPhone et Calendrier', 'Clés d’accès · raccourcis · widget', iphoneBody) +
-    fold('scene', I.flame, 'Fond d’écran', sceneLabel(), sceneBody) +
-    fold('icon', I.image, 'Icône', iconChoice().label, iconSettings) +
-    fold('data', I.save, 'Données', (S.stuck.size ? 'Éléments non envoyés · ' : '') + (trash ? `Corbeille (${trash}) · ` : 'Corbeille · ') + 'export', dataBody) +
-    (isAdmin() ? fold('install', I.checkCircle, 'Installation', schemaBehind() ? 'À mettre à jour' : 'Base · fonction · rappels', installBody) : '');
-  return { title: 'Réglages', html: `${banner}<div class="folds">${html}</div>` };
+function installLabel() {
+  const st = S.ui.install;
+  if (schemaBehind()) return 'À mettre à jour';
+  if (!st) return '';
+  return st.cron && st.url && st.vapid && st.purge && (S.ui.fnState || 'ok') === 'ok' ? '<span class="set-ok"></span>En ordre' : 'À regarder';
+}
+// Groupes de l'accueil. Une page : [icône, couleur (--cover-N), titre, valeur affichée à droite, contenu]
+function settingsGroups() {
+  const admin = isAdmin(), trash = trashed().length;
+  const mods = enabledModules().filter(m => m.settings).map(m => ['mod-' + m.id, [m.icon, m.tint || 6, m.label, () => esc(m.settingsMeta?.() || ''), m.settings]]);
+  return [
+    [['account', [I.user, 1, 'Compte', () => `<span class="sync ${syncClass()}"></span>${{ ok: 'À jour', busy: 'En cours', off: 'Hors ligne', err: 'À regarder' }[syncClass()]}`, accountBody]],
+      admin && ['users', [I.users, 5, 'Utilisateurs', () => Object.keys(S.people).length, usersSettings]]],
+    [['modules', [I.grid, 1, 'Modules', () => { const n = enabledModules().length; return `${n} actif${n > 1 ? 's' : ''}`; }, modulesBody]], ...mods],
+    [['notif', [I.bell, 2, 'Notifications', () => PUSH_LABEL[pushState()], notifBody]],
+      ['iphone', [I.phone, 6, 'iPhone et Calendrier', () => '', iphoneBody]],
+      ['icon', [I.image, 5, 'Icône', () => iconChoice().label, iconSettings]]],
+    [['data', [I.save, 6, 'Données', () => (S.stuck.size ? `Non envoyés : ${S.stuck.size}` : trash ? `Corbeille : ${trash}` : ''), dataBody]],
+      admin && ['install', [I.checkCircle, 3, 'Installation', installLabel, installBody]]]
+  ].map(g => g.filter(Boolean));
+}
+const PUSH_LABEL = { on: 'Activées', off: 'Désactivées', denied: 'Refusées', none: 'Indisponibles' };
+// Raccourcis du haut : fond d'écran, notifications, puis ceux des modules (settingsTile)
+function settingsTiles() {
+  const off = S.prefs.scene === 'off', push = pushState();
+  const tile = ({ icon, label, value, on, act }) => {
+    const inner = `${icon}<span><b>${label}</b><small>${value}</small></span>`;
+    return act ? `<button class="set-tile ${on ? 'on' : ''}" data-act="${act}" role="switch" aria-checked="${!!on}">${inner}</button>` : `<a class="set-tile" href="#/settings/notif">${inner}</a>`;
+  };
+  return `<div class="set-tiles">
+    <a class="set-tile hero ${off ? 'off' : ''}" href="#/settings/scene">${off ? I.image : '<canvas data-decor aria-hidden="true"></canvas>'}<span><b>${off ? 'Sans fond' : DECORS[decorId()].nom}</b><small>Fond d’écran · ta semaine ${seriousness().score} / 100</small></span></a>
+    ${[{ icon: I.bell, label: 'Notifications', value: PUSH_LABEL[push], on: push === 'on', act: { on: 'push-off', off: 'push-on' }[push] }, ...fromModules('settingsTile')].map(tile).join('')}
+  </div>`;
+}
+VIEWS.settings = arg => {
+  const groups = settingsGroups();
+  const page = arg === 'scene' ? [null, 0, 'Fond d’écran', null, sceneBody] : new Map(groups.flat()).get(arg);
+  if (page) return { title: page[2], back: ['#/settings', 'Réglages'], html: `<div class="set-page">${page[4]()}</div>` };
+  const row = ([id, [icon, tint, title, value]]) => `<a class="set-row" href="#/settings/${id}"><span class="set-icon" style="background:var(--cover-${tint})">${icon}</span><span class="set-label">${esc(title)}</span><span class="set-value">${value()}</span><span class="chev">${I.right}</span></a>`;
+  return {
+    title: 'Réglages',
+    html: `${schemaBehind() ? `<a class="banner soft" href="#/settings/install">${esc(SCHEMA_MSG)}</a>` : ''}${settingsTiles()}${groups.map(g => `<nav class="set-list">${g.map(row).join('')}</nav>`).join('')}`
+  };
 };
 // Fond d'écran : le décor suit le score de sérieux des 7 derniers jours (js/core/scene.js)
 const SCENE_SHORT = { anim: 'Animé', still: 'Fixe', off: 'Sans fond' };
-const sceneLabel = () => S.prefs.scene === 'off' ? 'Sans fond' : `${DECORS[decorId()].nom} ${S.prefs.scene === 'still' ? 'fixe' : 'animé'}`;
 function sceneBody() {
   const cur = S.prefs.scene || 'anim', id = decorId(), { score, parts } = seriousness();
   const word = DECORS[id].mots[score >= 75 ? 0 : score >= 50 ? 1 : score >= 25 ? 2 : 3];
-  const seg = (act, on, list, label) => `<div class="seg scene-seg">${list.map(k => `<button class="${k === on ? 'on' : ''}" data-act="${act}" data-v="${k}" aria-pressed="${k === on}">${label(k)}</button>`).join('')}</div>`;
-  const decors = (titre, trois) => sec(titre, seg('decor-set', id, Object.keys(DECORS).filter(k => !!DECORS[k].trois === trois), k => DECORS[k].court));
-  return `${cur === 'off' ? '' : decors('Fonds dessinés', false) + decors('Fonds 3D', true)}
-    ${seg('scene-set', cur, Object.keys(SCENE_SHORT), k => SCENE_SHORT[k])}
-    <div class="kv"><span>Ta semaine</span><span class="mono">${score} / 100</span></div>
-    ${parts.map(p => `<div class="kv"><span>${p.label}</span><span class="muted small">${esc(p.detail)} · ${p.v}</span></div>`).join('')}
-    <div class="muted small pad">${word} Le décor s’embellit quand tu termines tes tâches, tiens tes échéances et fais tes séances de sport (objectif : 3 par semaine si rien n’est prévu). Calculé sur les 7 derniers jours.</div>`;
+  const opts = (list, on, label) => list.map(k => `<option value="${k}" ${k === on ? 'selected' : ''}>${label(k)}</option>`).join('');
+  const decors = trois => opts(Object.keys(DECORS).filter(k => !!DECORS[k].trois === trois), id, k => DECORS[k].nom);
+  return box(`${cur === 'off' ? '' : `<div class="set-scene"><canvas data-decor aria-hidden="true"></canvas></div>
+      ${fRow('Décor', `<select data-change="decor-set" aria-label="Décor"><optgroup label="Fonds dessinés">${decors(false)}</optgroup><optgroup label="Fonds 3D">${decors(true)}</optgroup></select>`)}`}
+      ${fRow('Affichage', `<select data-change="scene-set" aria-label="Affichage">${opts(Object.keys(SCENE_SHORT), cur, k => SCENE_SHORT[k])}</select>`)}`) +
+    box(line('Ta semaine', `<span class="muted">${score} / 100</span>`) + parts.map(p => line(p.label, `<span class="muted">${p.v}</span>`, esc(p.detail))).join('')) +
+    note(`${word} Le décor s’embellit quand tu termines tes tâches, tiens tes échéances et fais tes séances de sport (objectif : 3 par semaine si rien n’est prévu). Calculé sur les 7 derniers jours.`);
 }
 // iOS lit l'icône au moment de « Sur l'écran d'accueil » puis la fige
 function iconSettings() {
@@ -256,11 +280,6 @@ Object.assign(ACTS, {
     [list[i], list[j]] = [list[j], list[i]];
     saveModules(list);
   },
-  fold: el => {
-    S.ui.fold = S.ui.fold === el.dataset.v ? null : el.dataset.v;
-    render();
-    document.querySelector('.fold[open]')?.scrollIntoView({ block: 'start' });
-  },
   // demande explicite : tout relire, sans attendre la prochaine relecture complète
   'sync-now': async () => { S.lastError = null; S.stuck.clear(); S.lastFullRead = null; render(); await sync(); render(); },
   'stuck-drop': el => dropStuck(el.dataset.v),
@@ -311,8 +330,8 @@ Object.assign(ACTS, {
     if (error) { toast('Erreur : ' + error.message); return; }
     S.ui.tokens = undefined; render();
   },
-  'scene-set': el => { S.prefs.scene = el.dataset.v; sceneDirty(); savePrefs(); },
-  'decor-set': el => { S.prefs.decor = el.dataset.v; savePrefs(); },
+  'scene-set': el => { S.prefs.scene = el.value; sceneDirty(); savePrefs(); },
+  'decor-set': el => { S.prefs.decor = el.value; savePrefs(); },
   'icon-set': el => { setIcon(el.dataset.v); render(); toast('Icône choisie'); },
   export: () => exportJSON()
 });

@@ -96,7 +96,7 @@ registerModule({
   row: anyRow,
   searchable: it => !['area', 'section', 'plog', 'work'].includes(it.kind),
   settings,
-  settingsMeta: 'Contextes · domaines',
+  tint: 1,
   notifSettings,
   afterSync,
   onChange,

@@ -20,8 +20,8 @@ function tempPassword() {
 
 // Contenu du groupe « Compte » (sous l'email et la synchro)
 export function accountForms() {
-  return `<form class="inline-add with-btn" data-form="profile-name"><input id="profile-name" value="${esc(me()?.name || '')}" placeholder="Ton pseudo, vu par ceux avec qui tu partages" autocomplete="name"><button class="btn" type="submit">Enregistrer</button></form>
-    <form class="inline-add with-btn" data-form="password-change"><input id="new-pass" type="password" minlength="8" placeholder="Nouveau mot de passe (8 caractères)" autocomplete="new-password"><button class="btn" type="submit">Changer</button></form>`;
+  return `<form class="inline-add with-btn" data-form="profile-name"><label for="profile-name">Pseudo</label><input id="profile-name" value="${esc(me()?.name || '')}" placeholder="Vu par ceux avec qui tu partages" autocomplete="name"><button class="btn" type="submit">Enregistrer</button></form>
+    <form class="inline-add with-btn" data-form="password-change"><label for="new-pass">Mot de passe</label><input id="new-pass" type="password" minlength="8" placeholder="8 caractères min." autocomplete="new-password"><button class="btn" type="submit">Changer</button></form>`;
 }
 
 // Contenu du groupe « Utilisateurs » (administrateur seulement)
@@ -35,10 +35,10 @@ export function usersSettings() {
       <div class="kv"><span>${esc(nu.email)}</span><button class="btn" data-act="copy" data-v="${esc(nu.email)}">Copier</button></div>
       <div class="kv"><code class="token">${esc(nu.password)}</code><button class="btn" data-act="copy" data-v="${esc(nu.password)}">Copier</button></div>
       <button class="link" data-act="user-new-close">J’ai transmis les identifiants</button></div>` : ''}
-    <form class="inline-add" data-form="user-add">
+    <form class="inline-add stack" data-form="user-add">
       <input id="user-name" placeholder="Pseudo (facultatif)" autocomplete="off">
       <input id="user-email" type="email" placeholder="+ Email du nouvel utilisateur" autocomplete="off" autocapitalize="off" required>
-      <button class="btn block" type="submit">Créer le compte</button>
+      <button class="btn" type="submit">Créer le compte</button>
     </form>
     ${S.ui.userErr ? `<div class="err pad">${esc(S.ui.userErr)}</div>` : ''}`;
 }

@@ -114,7 +114,7 @@ export function calendarAccess() {
       : ts.length ? ts.map(t => `<div class="btn-row"><a class="btn" href="${esc(feedUrl(t.token).replace(/^https:/, 'webcal:'))}">S’abonner</a>
           <button class="btn" data-act="copy" data-v="${esc(feedUrl(t.token))}">Copier le lien</button>
           <button class="btn danger" data-act="cal-token-del" data-v="${esc(t.token)}">Révoquer</button></div>`).join('')
-      : '<button class="btn block" data-act="cal-token-new">Créer le lien d’abonnement</button>';
+      : '<button class="set-act" data-act="cal-token-new">Créer le lien d’abonnement</button>';
     if (S.ui.calErr) feed += `<div class="err pad">${esc(S.ui.calErr)}</div>`;
   }
   return sec('Calendrier Apple', `<div class="muted small pad">Brain dans Calendrier : tes créneaux avec une heure apparaissent dans un calendrier « Brain », mis à jour toutes les heures. Touche « S’abonner » sur l’iPhone, ou colle le lien dans Calendrier > Fichier > Nouvel abonnement sur Mac.</div>

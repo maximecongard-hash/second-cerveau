@@ -168,7 +168,8 @@ registerModule({
   row: it => workoutRow(it),
   searchable: () => true,
   settings,
-  settingsMeta: 'Objectif · repos · exercices',
+  settingsMeta: () => `${S.prefs.sportGoal || 3} par semaine`,
+  tint: 3,
   afterSync: () => { pullActivityInbox(); return migrateLogs(); },
   todayRows, reviewStep, eveningHtml,
   onChange

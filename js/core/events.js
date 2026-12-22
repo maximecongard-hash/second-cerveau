@@ -86,6 +86,7 @@ const isPicker = t => /^(date|time|datetime-local)$/.test(t.type);
 let pickerDirty = false;
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.change) { ACTS[t.dataset.change]?.(t); return; } // liste des Réglages
   if (MODULES.some(m => m.onChange?.(t))) return;
   if (SH.mode !== 'editor' || !t.dataset.f || TEXT_FIELDS.has(t.dataset.f)) return;
   const wait = isPicker(t) && document.activeElement === t && !(t.closest('.pick-chip') && hasMouse());
@@ -103,14 +104,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && SH.onSubmit) SH.onSubmit();
 });
 app.addEventListener('focusout', flushPendingRender);
-window.addEventListener('hashchange', () => { if (openFromHash()) return; openSettingsGroup(); closeSide(); if (SH.mode) closeSheet(); else render(); });
-// #/settings/<groupe> ouvre directement ce groupe de Réglages
-export function openSettingsGroup() {
-  const m = location.hash.match(/^#\/settings\/([\w-]+)/);
-  if (!m) return;
-  S.ui.fold = m[1];
-  setTimeout(() => document.querySelector('.fold[open]')?.scrollIntoView({ block: 'start' }), 100); // une fois redessiné
-}
+window.addEventListener('hashchange', () => { if (openFromHash()) return; closeSide(); if (SH.mode) closeSheet(); else render(); });
 // Lien d'une notification : #/open/<id> ouvre l'élément par-dessus l'écran d'accueil
 export function openFromHash() {
   const m = location.hash.match(/^#\/open\/([\w-]+)/);
