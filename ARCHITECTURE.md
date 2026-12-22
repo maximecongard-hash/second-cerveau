@@ -223,6 +223,7 @@ Capture, tri, actions, projets, journée et revues.
 
 - **Vues** : `inbox`, `clarify`, `today`, `actions`, `projects`, `project`, `waiting`, `someday`, `evening`, `review`, `recap`, `logbook`.
 - **Fichiers** : `model.js` (sélecteurs, répétitions, chrono, travail sur projet), `views.js`, `rows.js` (lignes), `sheets.js` (fiches), `actions.js` (clics), `project.js` (page d'un projet et ses menus), `frise.js` (sections et entrées du journal), `history.js` (historique d'un projet).
+- **Liste des projets** (`projectList`, dans `project.js`) : une ligne par projet, un bloc par domaine. La prochaine action est la première de « À suivre », sinon la plus ancienne.
 - **Page d'un projet** (`project.js`) : onglets Actions, Notes et Journal. « Tout » range les actions en blocs : « À suivre » (datées, ou marquées par `meta.next`), sans section, puis un bloc par section. Filtrer une section donne une liste simple, sous-sections comprises. Onglet, filtre et blocs dépliés sont dans `S.ui` (`projTab`, `projSec`, `projFold`, `projShut`), par projet.
 - **Trier** (`clarify`) : les choix restent dans un brouillon (`S.ui.clar`, `clarDraft`) ; « Ranger » les applique d'un coup (`clarify`), avec annulation.
 - **Fiche d'une action** (`taskEditor`) : titre, résumé, quatre onglets (`SH.tab` : `quand`, `ranger`, `faire`, `autour`) et deux boutons fixes en bas. Le module place lui-même « Supprimer » (`ownTrash`).

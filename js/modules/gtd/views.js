@@ -4,8 +4,8 @@ import { kindOwner, viewOwner, isEnabled, fromModules } from '../../core/modules
 import { inboxItems, areas, projectsBy, nextActions, hasNextAction, topOf, sortTasks, timeStats, worksOn, clarDraft, clarSummary } from './model.js';
 import { ef, projectChoices } from './sheets.js';
 import { sectionOptions, sectionTree } from './frise.js';
-import { projectView } from './project.js';
-import { taskRow, starBtn, projectRow, projectCard, planBtn, workRow } from './rows.js';
+import { projectView, projectList } from './project.js';
+import { taskRow, starBtn, projectRow, planBtn, workRow } from './rows.js';
 import { itemRow } from '../../core/links.js';
 import { sharedWithMe, shareMeta, personName, firstName, received, forMe, unseenAssigned, assignedToMe, assignedByMe, assigneeOf } from '../../core/share.js';
 
@@ -233,17 +233,19 @@ views.projects = () => {
   const groups = areas().map(a => [a, act.filter(p => p.parent_id === a.id)]).filter(([, ps]) => ps.length);
   const orphan = act.filter(p => !p.parent_id || !S.items.get(p.parent_id) || S.items.get(p.parent_id).kind !== 'area' || S.items.get(p.parent_id).status === 'trashed');
   const clar = projectsBy('clarify');
-  const cards = ps => `<div class="pgrid">${ps.map(projectCard).join('')}</div>`;
-  let html = clar.length ? sec('À clarifier', cards(clar)) : '';
-  html += groups.map(([a, ps]) => sec(esc(a.title), cards(ps))).join('');
-  if (orphan.length) html += sec(groups.length ? 'Sans domaine' : 'Projets actifs', cards(orphan));
+  const group = (title, ps) => `<section class="pgroup"><h2>${title}</h2>${projectList(ps)}</section>`;
+  let html = clar.length ? group('À clarifier', clar) : '';
+  html += groups.map(([a, ps]) => group(esc(a.title), ps)).join('');
+  if (orphan.length) html += group(groups.length ? 'Sans domaine' : 'Projets actifs', orphan);
   // projets reçus (partagés directement, ou par un domaine) et autres éléments partagés directement avec moi
   const shared = [...new Set([...received('project').filter(p => p.status !== 'done'), ...sharedWithMe().filter(i => !['task', 'note', 'bookmark', 'book'].includes(i.kind))])];
-  if (shared.length) html += sec('Partagés avec moi', shared.map(itemRow).join(''));
+  const sharedP = shared.filter(i => i.kind === 'project'), others = shared.filter(i => i.kind !== 'project');
+  if (sharedP.length) html += group('Partagés avec moi', sharedP);
+  if (others.length) html += sec(sharedP.length ? 'Autres éléments partagés' : 'Partagés avec moi', others.map(itemRow).join(''));
   if (!act.length && !clar.length && !shared.length) html += empty('Aucun projet actif', 'Un projet = tout résultat qui demande plus d’une action.');
   const some = projectsBy('someday'), done = projectsBy('done');
-  if (some.length) html += `<details class="done-sec"><summary>Un jour / peut-être (${some.length})</summary>${some.map(projectRow).join('')}</details>`;
-  if (done.length) html += `<details class="done-sec"><summary>Terminés (${done.length})</summary>${done.map(projectRow).join('')}</details>`;
+  if (some.length) html += `<details class="done-sec"><summary>Un jour / peut-être (${some.length})</summary>${projectList(some)}</details>`;
+  if (done.length) html += `<details class="done-sec"><summary>Terminés (${done.length})</summary>${projectList(done)}</details>`;
   return { title: 'Projets', html, fab: 'project' };
 };
 
