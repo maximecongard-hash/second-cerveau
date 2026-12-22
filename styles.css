@@ -1198,3 +1198,9 @@ button.row .row-main { text-align: left; }
 .note-bar button.on { background: var(--text); color: var(--bg); }
 .note-bar button.danger { color: var(--danger); }
 .note-bar button:disabled { opacity: .35; }
+/* Liste des notes : projets d'abord ; onglet Notes d'un projet */
+.tree-head { margin: 16px 0 2px; font: 500 11px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pnote { display: flex; align-items: center; gap: 4px; }
+.pnote > .row { flex: 1; min-width: 0; }
+.pnote > .x { min-width: 36px; min-height: 44px; font-size: 18px; color: var(--muted); }
+.pnote-add { display: flex; gap: 8px; margin: 12px 0; }

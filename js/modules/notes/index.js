@@ -8,7 +8,7 @@ import { editorHTML, setField, createAndEdit } from './editor.js';
 import { folderActs, folderForms } from './folders.js';
 import { mapActs } from './map.js';
 import { wikiActs, wikiInput } from './wiki.js';
-import { renameCitations } from '../../core/links.js';
+import { renameCitations, projectsOf } from '../../core/links.js';
 
 // ---------------------------------------------------------------------------
 // Module « Notes » : notes Markdown, signets à lire, éléments épinglés
@@ -52,8 +52,7 @@ const forms = {
     const input = f.querySelector('input'), v = input.value.trim();
     const it = S.items.get(f.dataset.id);
     if (!v || !it) return;
-    const p = it.parent_id && S.items.get(it.parent_id);
-    saveItem(newItem({ kind: 'task', title: v, links: [it.id], parent_id: p?.kind === 'project' ? p.id : null }));
+    saveItem(newItem({ kind: 'task', title: v, links: [it.id], parent_id: projectsOf(it)[0]?.id || null }));
     input.value = '';
     toast('Action ajoutée');
     if (SH.mode === 'editor') { renderEditor(); $('#ed-note-task')?.focus(); }
@@ -98,12 +97,6 @@ registerModule({
   ],
   kinds: KINDS,
   ownTrash: KINDS,
-  // « Lier à… » un projet y range la note, si elle n'en a pas encore
-  adoptLink: (it, to) => {
-    if (!KINDS.includes(it.kind) || to?.kind !== 'project' || (it.parent_id && S.items.get(it.parent_id)?.status !== 'trashed' && S.items.has(it.parent_id)) || !canEdit(it)) return false;
-    patch(it.id, { parent_id: to.id });
-    return true;
-  },
   kindLabel: { note: 'Note', bookmark: 'Signet' },
   views, acts, forms, fab,
   ui: { noteScope: 'mine', noteTag: null, noteQuery: '', bmFilter: 'todo', bmTag: null, bmQuery: '', openFolders: [], mapId: null, noteTaskFor: null },

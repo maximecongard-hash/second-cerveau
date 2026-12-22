@@ -28,8 +28,19 @@ function folders(list = ofKind('note')) {
 
 const leaf = (n, depth) => `<div class="tree-note" style="--d:${depth}" data-act="edit" data-id="${n.id}">${n.pinned ? `<span class="pin-mark" aria-label="Épinglé">${I.pin}</span>` : ''}${esc(n.title) || '<i>Sans titre</i>'}</div>`;
 
-// list : notes déjà triées
-export function treeHTML(list) {
+// Notes et signets rangés par projet, en tête de la liste ; un élément lié à deux projets figure sous les deux
+export function projectsHTML(list, projectsOf) {
+  const groups = new Map();
+  for (const n of list) for (const p of projectsOf(n)) groups.set(p, [...(groups.get(p) || []), n]);
+  const open = new Set(S.ui.openFolders);
+  return [...groups].sort(([a], [b]) => a.title.localeCompare(b.title, 'fr')).map(([p, notes]) => {
+    const key = 'projet:' + p.id, on = open.has(key);
+    return `<div class="tree-folder ${on ? 'open' : ''}" style="--d:0"><button class="tree-toggle" data-act="folder-toggle" data-v="${key}" aria-expanded="${on}"><span class="chev">${I.right}</span><span>${esc(p.title) || 'Sans titre'}</span><em>${notes.length}</em></button></div>${on ? notes.map(n => leaf(n, 1)).join('') : ''}`;
+  }).join('');
+}
+
+// list : notes déjà triées ; loose : titre posé avant les notes sans dossier
+export function treeHTML(list, loose = '') {
   const open = new Set(S.ui.openFolders);
   const level = (parent, depth) => folders(list).filter(f => parentOf(f) === parent).map(f => {
     const on = open.has(f);
@@ -38,7 +49,8 @@ export function treeHTML(list) {
         <button class="tree-more" data-act="folder-edit" data-v="${esc(f)}" aria-label="Renommer ou retirer le dossier">⋯</button>
       </div>${on ? level(f, depth + 1) + list.filter(n => folderOf(n) === f).map(n => leaf(n, depth + 1)).join('') : ''}`;
   }).join('');
-  return `<div class="tree">${level('', 0)}${list.filter(n => !folderOf(n)).map(n => leaf(n, 0)).join('')}</div>`;
+  const rest = list.filter(n => !folderOf(n));
+  return `<div class="tree">${level('', 0)}${rest.length ? loose : ''}${rest.map(n => leaf(n, 0)).join('')}</div>`;
 }
 
 function setFolder(n, path) {
