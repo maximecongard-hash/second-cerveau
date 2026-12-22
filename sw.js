@@ -2,7 +2,7 @@
 // Les fichiers viennent du cache : sans nouvelle version, personne ne reçoit les changements.
 // À chaque version, changer CACHE ici (c'est ce qui déclenche la mise à jour) et VERSION dans js/core/config.js.
 // Tout nouveau fichier de js/ s'ajoute à SHELL. scripts/check.py vérifie les deux.
-const CACHE = 'sc-0.60.0';
+const CACHE = 'sc-0.61.0';
 // Images du fond d'écran : lourdes et stables, gardées d'une version à l'autre. Les changer : changer aussi ce nom.
 const DECOR = 'decor-2';
 const SHELL = [
@@ -69,6 +69,10 @@ const SHELL = [
   'js/modules/library/editor.js',
   'js/modules/library/index.js',
   'js/modules/library/model.js',
+  'js/modules/library/notes.js',
+  'js/modules/library/graph.js',
+  'js/modules/library/free.js',
+  'js/modules/library/drag.js',
   'js/modules/library/views.js',
   'config.js',
   'manifest.webmanifest',

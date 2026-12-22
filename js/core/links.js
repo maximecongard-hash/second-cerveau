@@ -40,8 +40,9 @@ export function projectsOf(it) {
 
 // Bloc « Liés » + « Cité par » d'un éditeur ; extra : HTML ajouté par le module (ex. « + Action liée »)
 // parent : { item, act } pour montrer en tête l'élément où celui-ci est rangé (le projet d'une note)
-export function linksBlock(it, extra = '', parent = null) {
-  const ls = linked(it.id).filter(x => x.id !== parent?.item.id);
+// skip : éléments que la fiche montre ailleurs (les notes d'un livre)
+export function linksBlock(it, extra = '', parent = null, skip = () => false) {
+  const ls = linked(it.id).filter(x => x.id !== parent?.item.id && !skip(x));
   const all = parent ? [parent.item, ...ls] : ls;
   const ms = mentionsOf(it).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const row = x => `<div class="link-item"><button class="sub-item link" data-act="edit" data-id="${x.id}"><span class="link-ic" aria-hidden="true">${kindIcon(x.kind)}</span><span class="link-kind">${esc(kindLabel(x.kind))}</span>${titleOf(x)}</button><button class="x" data-act="${x === parent?.item ? parent.act : 'link-del'}" data-id="${x.id}" aria-label="Retirer le lien">×</button></div>`;

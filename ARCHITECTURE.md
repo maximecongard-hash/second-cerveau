@@ -167,7 +167,7 @@ Chaînes locales `YYYY-MM-DD` avec `today()`, `ymd()`, `addDays()`, `parseYmd()`
 | `section` | gtd | section d'un projet | `sup` (section parente) |
 | `plog` | gtd | entrée de frise, récit dans `body` | `types[]` (`feature`, `code`, `fix`, `design`), `date`, `version` |
 | `work` | gtd | temps de travail sur un projet | `task` (action, facultative) |
-| `note` | notes | note Markdown | `folder` (« Jardin/Arbres ») |
+| `note` | notes | note Markdown | `folder` (« Jardin/Arbres »), `rels` (liens logiques, voir 6.6) |
 | `bookmark` | notes | signet : `active` à lire, `done` lu | |
 | `workout` | sport | séance prévue | `sport`, `goal`, `blocks` ou `exercises`, `result`, `tpl`, `manualDur` |
 | `workout_log` | sport | séance faite, copie figée | comme `workout`, sans `tpl` ; `result.ext_id` si importée |
@@ -176,7 +176,7 @@ Chaînes locales `YYYY-MM-DD` avec `today()`, `ymd()`, `addDays()`, `parseYmd()`
 | `shop_item` | courses | produit de la liste | `qty`, `unit`, `aisle`, `store`, `price`, `from` (recettes d'origine)… |
 | `week_dish` | courses | plat de la semaine | `rid` (recette), `parts` |
 | `foyer` | courses | racine partagée des Courses | |
-| `book` | library | livre, avis dans `body` | `author`, `rating`, `reading`, `started` |
+| `book` | library | livre, avis dans `body` | `author`, `rating`, `reading`, `started`, `map` (carte des notes, voir 6.6) |
 
 La base accepte tout `kind` en minuscules : un nouveau type ne demande pas de changer le schéma.
 
@@ -271,7 +271,11 @@ Recettes → panier → semaine et liste de courses.
 
 ### 6.6 Bibliothèque (`library`, éteint par défaut)
 
-Livres à lire, en cours, lus. Vue `library` ; fichiers `model.js`, `views.js`, `editor.js`. « En cours » est `meta.reading` et non un statut, pour ne pas remplir les listes d'Organisation.
+Livres à lire, en cours, lus. Vue `library` ; fichiers `model.js`, `views.js`, `editor.js` (fiche en deux onglets), `notes.js` (carte des idées), `graph.js` (son placement : les traits passent entre les étages, jamais sur une note), `free.js` (carte rangée à la main : positions et tracé qui contourne les notes), `drag.js` (déplacer une note). « En cours » est `meta.reading` et non un statut, pour ne pas remplir les listes d'Organisation.
+
+Les notes d'un livre sont les notes et signets liés à lui. Leurs liens logiques sont dans `meta.rels` de la note qui dépend de l'autre : `{ id: type }`, type `example`, `develops`, `opposes` ou `follows`.
+
+Positions choisies à la main : `meta.map` du livre, `{ id de la note: [centre x, haut y] }`. Absent ou `null` : rangement automatique. Une note sans position est placée à un endroit libre.
 
 ## 7. Comptes, partage et droits
 
