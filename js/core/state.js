@@ -3,7 +3,7 @@
 export const DEFAULT_PREFS = {
   modules: null, // [{ id, on }] dans l'ordre de la barre latérale ; null = ordre par défaut
   scene: 'anim', // fond d'écran : 'anim' | 'still' | 'off' (js/core/scene.js)
-  decor: 'bivouac' // 'bivouac' | 'mer' | 'jardin' | 'cabane' | 'bivouac3d' (js/core/decors.js)
+  decor: 'bivouac' // 'bivouac' | 'mer' | 'jardin' | 'cabane' | 'bivouac3d' | 'nuit3d' (js/core/decors.js)
 };
 // Colonnes d'un élément et leur valeur par défaut : la seule liste à compléter quand une colonne s'ajoute à items.
 // newItem() et l'envoi au serveur en découlent (updated_at est fixé par le serveur).

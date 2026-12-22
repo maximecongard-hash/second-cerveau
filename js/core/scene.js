@@ -116,6 +116,7 @@ const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
 export function updateScene() {
   const on = !!S.user && mode() !== 'off';
   document.body.classList.toggle('scene', on);
+  document.body.classList.toggle('scene-nuit', on && !!DECORS[decorId()].nuit);
   if (!on) { if (cv) { cancelAnimationFrame(raf); raf = 0; cv.remove(); cv = null; layers = []; } return; }
   if (!cv) {
     cv = document.createElement('canvas'); cv.id = 'scene'; cv.setAttribute('aria-hidden', 'true');

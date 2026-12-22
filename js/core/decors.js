@@ -421,7 +421,7 @@ const cabane = [
 ];
 
 // ---------------------------------------------------------------------------
-// Bivouac en 3D : images calculées en 3D (decor/), avec flammes, braises et pluie animées par-dessus.
+// Bivouacs en 3D (au lac, nuit étoilée) : images calculées en 3D (decor/), avec flammes, braises et pluie animées par-dessus.
 // Trois états de la semaine (0, 50, 100), fondus entre eux. « haut » pour un écran vertical, « large » sinon.
 // ---------------------------------------------------------------------------
 const images = {};
@@ -435,27 +435,32 @@ function image(name) {
   }
   return images[name].naturalWidth ? images[name] : null;
 }
-const FEU = { haut: [.6944, .7899], large: [.92, .7736] }; // place du feu dans chaque image
+// Place du feu dans chaque image
+const LAC = { haut: [.6944, .7899], large: [.92, .7736] }, NUIT = { haut: [.3231, .7864], large: LAC.large };
 // Couvre l'écran en gardant le bas de l'image. k = largeur d'un téléphone (390) à l'échelle de la scène
-function cadre(V) {
+function cadre(V, feu) {
   const h = V.y1 - V.y0, format = V.w < h ? 'haut' : 'large', ratio = format === 'haut' ? 720 / 1558 : 1680 / 1050;
-  const iw = Math.max(V.w, h * ratio), ih = iw / ratio, x = (V.w - iw) / 2, y = V.y1 - ih, [fx, fy] = FEU[format];
+  const iw = Math.max(V.w, h * ratio), ih = iw / ratio, x = (V.w - iw) / 2, y = V.y1 - ih, [fx, fy] = feu[format];
   return { format, x, y, iw, ih, fx: x + fx * iw, fy: y + fy * ih, k: iw / (format === 'haut' ? 390 : 1222) };
 }
 const force = t => { const u = clamp((t - .12) / .78); return u * u * (3 - 2 * u); }; // force du feu, comme dans les images
+let flamme; // image de flamme du moment, 200 x 400
 function flammes(c, F, t, T) {
   const f = force(t), im = f > .02 && image('feu');
   if (!f) return;
   c.globalCompositeOperation = 'screen';
-  const vif = .6 + .2 * Math.sin(T * 7.3) + .12 * Math.sin(T * 13.1) + .08 * Math.sin(T * 23.7);
+  const vif = .6 + .035 * Math.sin(T * 1.7) + .025 * Math.sin(T * 2.9 + 1); // lueur : variation lente et faible, sinon le sol clignote
   glow(c, F.fx, F.fy - 22 * F.k, 170 * F.k, '255,130,45', .34 * f * vif);
   if (im) {
-    // Planche de 8 x 4 images de 200 x 400, en boucle, chacune fondue dans la suivante
-    const n = mod(T * 12.3, 32), i = Math.floor(n), w = 200 / 3 * F.k * (.7 + .3 * f), h = 400 / 3 * F.k * (.4 + .8 * f) / 1.2;
-    [[i, 1 - (n - i)], [(i + 1) % 32, n - i]].forEach(([j, a]) => {
-      c.globalAlpha = a * Math.min(1, f * 3);
-      c.drawImage(im, j % 8 * 200, (j >> 3) * 400, 200, 400, F.fx - w / 2, F.fy + .19 * h - h, w, h);
-    });
+    // Planche de 8 x 4 images de 200 x 400, en boucle, chacune fondue dans la suivante.
+    // Le fondu se fait à part, en additionnant : directement en « screen », la lumière baisserait au milieu de chaque fondu
+    const n = mod(T * 10, 32), i = Math.floor(n), w = 200 / 3 * F.k * (.7 + .3 * f), h = 400 / 3 * F.k * (.4 + .8 * f) / 1.2;
+    if (!flamme) { flamme = document.createElement('canvas'); flamme.width = 200; flamme.height = 400; }
+    const m = flamme.getContext('2d');
+    m.clearRect(0, 0, 200, 400); m.globalCompositeOperation = 'lighter';
+    [[i, 1 - (n - i)], [(i + 1) % 32, n - i]].forEach(([j, a]) => { m.globalAlpha = a; m.drawImage(im, j % 8 * 200, (j >> 3) * 400, 200, 400, 0, 0, 200, 400); });
+    c.globalAlpha = Math.min(1, f * 3);
+    c.drawImage(flamme, F.fx - w / 2, F.fy + .19 * h - h, w, h);
     c.globalAlpha = 1;
   }
   for (let i = 0; i < Math.round(26 * f); i++) {
@@ -470,25 +475,29 @@ function eclair(c, V, t, T) {
   const p = mod(T, 9); if (t > .22 || p > .4 || (p > .12 && p < .2)) return;
   c.fillStyle = `rgba(200,215,245,${.16 * (1 - p / .4)})`; c.fillRect(0, V.y0, V.w, V.y1 - V.y0);
 }
-const bivouac3d = [
+// prefixe : début du nom des images. feu : place du feu. haut, bas : couleurs du temps de chargement
+const camp3d = (prefixe, feu, haut, bas) => [
   { fix: (c, t, T, V) => {
-    const F = cadre(V);
-    sky(c, V, [[0, col('#2b2f3a', '#3a3a5e', '#3a3a7a', t)], [1, col('#1c1d20', '#3b2a26', '#4a2c22', t)]]); // le temps du chargement
-    const pose = (n, a) => { const im = a > 0 && image(`${F.format}-${n}`); if (!im) return; c.globalAlpha = a; c.drawImage(im, F.x, F.y, F.iw, F.ih); c.globalAlpha = 1; };
+    const F = cadre(V, feu);
+    sky(c, V, [[0, col(...haut, t)], [1, col(...bas, t)]]); // le temps du chargement
+    const pose = (n, a) => { const im = a > 0 && image(`${prefixe}${F.format}-${n}`); if (!im) return; c.globalAlpha = a; c.drawImage(im, F.x, F.y, F.iw, F.ih); c.globalAlpha = 1; };
     if (t < .5) { pose(0, 1); pose(50, t * 2); } else { pose(50, t < 1 ? 1 : 0); pose(100, t * 2 - 1); }
   } },
   { anim: (c, t, T, V) => {
-    flammes(c, cadre(V), t, T);
+    flammes(c, cadre(V, feu), t, T);
     c.globalAlpha = .55; rain(c, V, t, T, 300, .16); c.globalAlpha = 1;
     eclair(c, V, t, T);
   } }
 ];
+const bivouac3d = camp3d('', LAC, ['#2b2f3a', '#3a3a5e', '#3a3a7a'], ['#1c1d20', '#3b2a26', '#4a2c22']);
+const nuit3d = camp3d('nuit-', NUIT, ['#2b2f3a', '#1b2238', '#0f1838'], ['#1c1d20', '#231f20', '#2a1f1a']);
 
-// phone : repères [gauche, droite] sur un écran de 390 de large. trois : rangé dans « Fond 3D » des Réglages
+// phone : repères [gauche, droite] sur un écran de 390 de large. trois : rangé dans « Fonds 3D » des Réglages. nuit : feuille plus opaque sur téléphone
 export const DECORS = {
   bivouac: { nom: 'Bivouac', court: 'Bivouac', phone: [92, 260], plans: bivouac, mots: ['Le feu brûle bien.', 'Le feu tient.', 'Le feu faiblit.', 'L’orage a éteint le feu.'] },
   mer: { nom: 'Bord de mer', court: 'Mer', phone: [112, 292], plans: mer, mots: ['La mer est calme.', 'Un peu de houle.', 'La mer se lève.', 'C’est la tempête.'] },
   jardin: { nom: 'Jardin', court: 'Jardin', phone: [90, 310], plans: jardin, mots: ['Le jardin est en fleurs.', 'Le jardin tient.', 'Les fleurs se fanent.', 'Le jardin attend le printemps.'] },
   cabane: { nom: 'Cabane en forêt', court: 'Cabane', phone: [70, 196], plans: cabane, mots: ['Les fenêtres sont allumées.', 'La cabane tient.', 'Le temps se couvre.', 'La neige est tombée.'] },
-  bivouac3d: { nom: 'Bivouac au lac', court: 'Bivouac au lac', trois: true, phone: [92, 260], plans: bivouac3d, mots: ['Le feu brûle bien.', 'Le feu tient.', 'Le feu faiblit.', 'L’orage a éteint le feu.'] }
+  bivouac3d: { nom: 'Bivouac au lac', court: 'Bivouac au lac', trois: true, phone: [92, 260], plans: bivouac3d, mots: ['Le feu brûle bien.', 'Le feu tient.', 'Le feu faiblit.', 'L’orage a éteint le feu.'] },
+  nuit3d: { nom: 'Nuit étoilée', court: 'Nuit étoilée', trois: true, nuit: true, phone: [92, 260], plans: nuit3d, mots: ['Le feu brûle bien.', 'Le feu tient.', 'Le feu faiblit.', 'L’orage a éteint le feu.'] }
 };
