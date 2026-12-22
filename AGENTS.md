@@ -59,7 +59,7 @@ Identifiants dans `.env.local` (`BRAIN_AGENT_EMAIL`, `BRAIN_AGENT_PASSWORD`), ig
 - **Lire** : `scripts/brain-read.sh [since ISO8601]` donne en JSON tous les éléments accessibles, hors corbeille. Filtrer ensuite sur `kind`, `status`, `parent_id`.
 - **Écrire** : `scripts/brain-write.sh [--dry] fichier.json`. **Toujours `--dry` d'abord**, montrer le résultat, écrire après accord. Le format complet est en tête du script :
   - recettes et produits dans le foyer (par défaut) ;
-  - dans un projet existant (`"project": "titre"`) : actions, sections, frise, cocher (`done`), ranger (`move`) ;
+  - dans un projet existant (`"project": "titre"`) : actions, sections, frise, cocher (`done`), ranger (`move`), confier au propriétaire (`assign`) ;
   - n'importe quel élément : `"op": "create" | "update" | "trash"`.
 - Projet absent : ne pas le créer, demander à l'utilisateur.
 - Refus de la base : l'élément n'est pas accessible en écriture. Le dire, ne pas contourner.
