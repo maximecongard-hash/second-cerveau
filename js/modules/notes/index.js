@@ -24,6 +24,12 @@ const acts = {
     patch(it.id, { kind, status: 'active', completed_at: null });
     renderEditor();
   },
+  // le champ « + Action liée » ne s'ouvre qu'à la demande, depuis la barre du bas
+  'note-task-open': el => {
+    S.ui.noteTaskFor = S.ui.noteTaskFor === el.dataset.id ? null : el.dataset.id;
+    renderEditor();
+    $('#ed-note-task')?.focus();
+  },
   'note-scope': el => { S.ui.noteScope = el.dataset.v; S.ui.noteTag = null; render(); },
   'note-tag': el => { S.ui.noteTag = S.ui.noteTag === el.dataset.v ? null : el.dataset.v; render(); },
   'bm-tag': el => { S.ui.bmTag = S.ui.bmTag === el.dataset.v ? null : el.dataset.v; render(); },
@@ -82,9 +88,10 @@ registerModule({
     ['pinned', 'Épinglés', I.pin]
   ],
   kinds: KINDS,
+  ownTrash: ['note'],
   kindLabel: { note: 'Note', bookmark: 'Signet' },
   views, acts, forms, fab,
-  ui: { noteScope: 'mine', noteTag: null, noteQuery: '', bmFilter: 'todo', bmTag: null, bmQuery: '', openFolders: [], mapId: null },
+  ui: { noteScope: 'mine', noteTag: null, noteQuery: '', bmFilter: 'todo', bmTag: null, bmQuery: '', openFolders: [], mapId: null, noteTaskFor: null },
   editor: editorHTML,
   setField,
   row: anyRow,

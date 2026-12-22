@@ -1,4 +1,4 @@
-import { $, esc, empty, sec } from './util.js';
+import { $, I, esc, empty, sec, chip } from './util.js';
 import { S, newItem, saveItem, patch, live, linked, linkedIds, link, unlink, mentionsOf, findByTitle, canEdit } from './store.js';
 import { ACTS, kindOwner } from './modules.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast } from './ui.js';
@@ -36,7 +36,7 @@ export function neighbours(id) {
 export function linksBlock(it, extra = '') {
   const ls = linked(it.id);
   const ms = mentionsOf(it).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-  const row = x => `<div class="link-item"><button class="sub-item link" data-act="edit" data-id="${x.id}"><span class="link-kind">${esc(kindLabel(x.kind))}</span>${titleOf(x)}</button><button class="x" data-act="link-del" data-id="${x.id}" aria-label="Retirer le lien">×</button></div>`;
+  const row = x => `<div class="link-item"><button class="sub-item link" data-act="edit" data-id="${x.id}"><span class="link-ic" aria-hidden="true">${kindIcon(x.kind)}</span><span class="link-kind">${esc(kindLabel(x.kind))}</span>${titleOf(x)}</button><button class="x" data-act="link-del" data-id="${x.id}" aria-label="Retirer le lien">×</button></div>`;
   return `<div class="sub-list"><div class="sub-title">Liés${ls.length ? ` (${ls.length})` : ''}</div>${ls.map(row).join('')}
       <button class="link small-link" data-act="link-open" data-id="${it.id}">+ Lier à…</button>${extra}</div>
     ${ms.length ? `<div class="sub-list"><div class="sub-title">Cité par (${ms.length})</div>${ms.map(x => `<button class="cite" data-act="edit" data-id="${x.id}"><span class="link-kind">${esc(kindLabel(x.kind))}</span><b>${titleOf(x)}</b><span class="cite-text">${excerpt(x.body, it.title)}</span></button>`).join('')}</div>` : ''}`;
@@ -67,10 +67,25 @@ export function linkedSection(it, skip = new Set()) {
 // ---------------------------------------------------------------------------
 // Feuille « Lier à… »
 // ---------------------------------------------------------------------------
-function linkResults(q) {
+// Pastilles de type : les plus courants d'abord, avec leur icône ; les autres prennent celle de leur module
+const TYPES = { project: I.folder, task: I.checkCircle, note: I.note, book: I.book, bookmark: I.external };
+export const kindIcon = k => TYPES[k] || kindOwner(k)?.icon || '';
+const rank = k => (Object.keys(TYPES).indexOf(k) + 1) || 99;
+// une action terminée ne se propose plus ; un livre ou un signet lu reste proposé
+function candidates() {
   const have = new Set(linkedIds(SH.linkFrom));
+  return live().filter(i => i.id !== SH.linkFrom && !have.has(i.id) && linkable(i) && !(i.kind === 'task' && i.status === 'done'));
+}
+function typeChips() {
+  const kinds = [...new Set(candidates().map(i => i.kind))].sort((a, b) => rank(a) - rank(b) || kindLabel(a).localeCompare(kindLabel(b), 'fr'));
+  if (kinds.length < 2) return '';
+  return chip('Tout', !SH.linkKind, 'link-type', '') +
+    kinds.map(k => chip(kindIcon(k) + esc(kindLabel(k)), SH.linkKind === k, 'link-type', k)).join('');
+}
+function linkResults(q) {
   q = q.trim().toLowerCase();
-  let res = live().filter(i => i.id !== SH.linkFrom && !have.has(i.id) && linkable(i));
+  let res = candidates();
+  if (SH.linkKind) res = res.filter(i => i.kind === SH.linkKind);
   if (q) res = res.filter(i => (i.title + ' ' + i.body + ' ' + (i.url || '')).toLowerCase().includes(q));
   res = res.sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 40);
   return res.length ? res.map(i => `<button class="row link-pick" data-act="link-add" data-id="${i.id}"><div class="row-main"><div class="row-title">${titleOf(i)}</div>
@@ -81,8 +96,10 @@ export function openLinkPicker(from) {
   SH.linkBack = SH.mode === 'editor';
   SH.mode = 'link';
   SH.linkFrom = from;
+  SH.linkKind = '';
   sheet.innerHTML = `<div class="sheet-head"><button class="link" data-act="link-back">${SH.linkBack ? 'Retour' : 'Annuler'}</button><span class="sheet-kind">Lier à…</span><span></span></div>
-    <input id="link-q" class="search" type="search" placeholder="Tâche, projet, note…" data-live="link" autocomplete="off">
+    <input id="link-q" class="search" type="search" placeholder="Rechercher" data-live="link" autocomplete="off">
+    <div id="link-types" class="chips wrap link-types">${typeChips()}</div>
     <div id="link-results" class="list">${linkResults('')}</div>`;
   showSheet();
   sheet.scrollTop = 0;
@@ -100,6 +117,11 @@ function leavePicker() {
 Object.assign(ACTS, {
   'link-open': el => openLinkPicker(el.dataset.id),
   'link-back': () => leavePicker(),
+  'link-type': el => {
+    SH.linkKind = el.dataset.v;
+    $('#link-types').innerHTML = typeChips();
+    liveLinkSearch($('#link-q').value);
+  },
   'link-add': el => {
     link(SH.linkFrom, el.dataset.id);
     toast('Lien ajouté');
