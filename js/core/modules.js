@@ -22,6 +22,7 @@ import { S, DEFAULT_PREFS } from './state.js';
 //   notifSettings()                HTML ajouté à Réglages > Notifications
 //   accessSettings()               HTML ajouté à Réglages > iPhone et Calendrier
 //   keepKinds                      kinds dont l'éditeur n'a pas de bouton Supprimer (['foyer'])
+//   adoptLink(it, cible)           « Lier à… » : vrai si le module a rangé l'élément au lieu de le lier
 //   ownTrash                       kinds dont l'éditeur place lui-même son bouton Supprimer (['task'])
 //   afterSync()                    initialisations (renvoie true si quelque chose a changé)
 //   onInput(el), onChange(el)      saisies propres au module (renvoie true si traité)

@@ -33,11 +33,13 @@ export function neighbours(id) {
 }
 
 // Bloc « Liés » + « Cité par » d'un éditeur ; extra : HTML ajouté par le module (ex. « + Action liée »)
-export function linksBlock(it, extra = '') {
-  const ls = linked(it.id);
+// parent : { item, act } pour montrer en tête l'élément où celui-ci est rangé (le projet d'une note)
+export function linksBlock(it, extra = '', parent = null) {
+  const ls = linked(it.id).filter(x => x.id !== parent?.item.id);
+  const all = parent ? [parent.item, ...ls] : ls;
   const ms = mentionsOf(it).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-  const row = x => `<div class="link-item"><button class="sub-item link" data-act="edit" data-id="${x.id}"><span class="link-ic" aria-hidden="true">${kindIcon(x.kind)}</span><span class="link-kind">${esc(kindLabel(x.kind))}</span>${titleOf(x)}</button><button class="x" data-act="link-del" data-id="${x.id}" aria-label="Retirer le lien">×</button></div>`;
-  return `<div class="sub-list"><div class="sub-title">Liés${ls.length ? ` (${ls.length})` : ''}</div>${ls.map(row).join('')}
+  const row = x => `<div class="link-item"><button class="sub-item link" data-act="edit" data-id="${x.id}"><span class="link-ic" aria-hidden="true">${kindIcon(x.kind)}</span><span class="link-kind">${esc(kindLabel(x.kind))}</span>${titleOf(x)}</button><button class="x" data-act="${x === parent?.item ? parent.act : 'link-del'}" data-id="${x.id}" aria-label="Retirer le lien">×</button></div>`;
+  return `<div class="sub-list"><div class="sub-title">Liés${all.length ? ` (${all.length})` : ''}</div>${all.map(row).join('')}
       <button class="link small-link" data-act="link-open" data-id="${it.id}">+ Lier à…</button>${extra}</div>
     ${ms.length ? `<div class="sub-list"><div class="sub-title">Cité par (${ms.length})</div>${ms.map(x => `<button class="cite" data-act="edit" data-id="${x.id}"><span class="link-kind">${esc(kindLabel(x.kind))}</span><b>${titleOf(x)}</b><span class="cite-text">${excerpt(x.body, it.title)}</span></button>`).join('')}</div>` : ''}`;
 }
@@ -74,7 +76,8 @@ const rank = k => (Object.keys(TYPES).indexOf(k) + 1) || 99;
 // une action terminée ne se propose plus ; un livre ou un signet lu reste proposé
 function candidates() {
   const have = new Set(linkedIds(SH.linkFrom));
-  return live().filter(i => i.id !== SH.linkFrom && !have.has(i.id) && linkable(i) && !(i.kind === 'task' && i.status === 'done'));
+  const parent = S.items.get(SH.linkFrom)?.parent_id;
+  return live().filter(i => i.id !== SH.linkFrom && i.id !== parent && !have.has(i.id) && linkable(i) && !(i.kind === 'task' && i.status === 'done'));
 }
 function typeChips() {
   const kinds = [...new Set(candidates().map(i => i.kind))].sort((a, b) => rank(a) - rank(b) || kindLabel(a).localeCompare(kindLabel(b), 'fr'));
@@ -123,7 +126,9 @@ Object.assign(ACTS, {
     liveLinkSearch($('#link-q').value);
   },
   'link-add': el => {
-    link(SH.linkFrom, el.dataset.id);
+    // un module peut ranger au lieu de lier (une note choisit son projet)
+    const from = S.items.get(SH.linkFrom), to = S.items.get(el.dataset.id);
+    if (!kindOwner(from?.kind)?.adoptLink?.(from, to)) link(SH.linkFrom, el.dataset.id);
     toast('Lien ajouté');
     leavePicker();
   },
