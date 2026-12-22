@@ -29,6 +29,23 @@ export function fmtDate(s) {
   if (s === addDays(t, -1)) return 'Hier';
   return FMT_DAY.format(parseYmd(s));
 }
+const FMT_SHORT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
+// Date courte « 3 nov. » (accepte une date AAAA-MM-JJ ou une date ISO)
+export function fmtShort(s) {
+  if (!s) return '';
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? parseYmd(s) : new Date(s);
+  return isNaN(d) ? '' : FMT_SHORT.format(d);
+}
+// Date discrète sous le titre : prévu ou échéance d'abord, puis « Modifiée » pour une note, sinon « Créé »
+export function itemDate(it) {
+  if (it.scheduled_date) return { label: 'Prévu', text: fmtShort(it.scheduled_date), late: it.scheduled_date < today() && it.status !== 'done' };
+  if (it.due_date) return { label: 'Échéance', text: fmtShort(it.due_date), late: it.due_date < today() && it.status !== 'done' };
+  if (it.kind === 'note') return { label: 'Modifiée', text: fmtShort(it.updated_at) };
+  return { label: 'Créé', text: fmtShort(it.created_at) };
+}
+export const itemDateHtml = it => { const d = itemDate(it); return d.text ? `<div class="row-date ${d.late ? 'late' : ''}">${d.label} ${d.text}</div>` : ''; };
+// Date de création à droite du titre, dans la fiche
+export const createdTag = it => { const t = fmtShort(it.created_at); return t ? `<span class="ed-date">Créé ${t}</span>` : ''; };
 export function fmtDur(m) {
   if (!m) return '';
   const h = Math.floor(m / 60), r = m % 60;

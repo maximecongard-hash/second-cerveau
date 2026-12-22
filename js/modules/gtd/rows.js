@@ -1,4 +1,4 @@
-import { esc, I, today, fmtDate, fmtDur, plural } from '../../core/util.js';
+import { esc, I, today, fmtDate, fmtDur, plural, itemDateHtml } from '../../core/util.js';
 import { S, meId, ofKindAll, linkedIds } from '../../core/store.js';
 import { shareMeta, firstName, assignMeta } from '../../core/share.js';
 import { hasNextAction, spentSec, fmtClock, workName, workTask } from './model.js';
@@ -14,13 +14,11 @@ export function taskRow(t, o = {}) {
   if (t.status === 'waiting') meta.push(`<span class="m-wait">Attend : ${esc(t.waiting_for || '?')}</span>`);
   for (const c of t.contexts || []) meta.push(`<span class="m-ctx">${esc(c)}</span>`);
   if (o.showTime && t.scheduled_time) meta.push(`<span>${t.scheduled_time}</span>`);
-  if (o.showSched && t.scheduled_date) meta.push(`<span class="${t.scheduled_date < today() && !done ? 'late' : ''}">Prévu ${fmtDate(t.scheduled_date).toLowerCase()}</span>`);
   if (t.duration_min) meta.push(`<span>${fmtDur(t.duration_min)}</span>`);
   if (t.timer_started_at) meta.push(`<span class="m-timer" data-timer="${t.id}">${fmtClock(spentSec(t))}</span>`);
   else if (t.spent_sec > 0) meta.push(`<span class="m-timer paused">${fmtClock(t.spent_sec)}</span>`);
   const pp = postponed(t);
   if (!done && pp >= 2) meta.push(`<span class="m-post">${pp} reports</span>`);
-  if (t.due_date) meta.push(`<span class="m-due ${t.due_date <= today() && !done ? 'late' : ''}">Échéance ${fmtDate(t.due_date).toLowerCase()}</span>`);
   if (t.recurrence) meta.push('<span>↻</span>');
   if (t.remind_at && !done && t.remind_at > new Date().toISOString()) meta.push(`<span class="m-bell" title="Rappel">${I.bell}</span>`);
   if (t.image_path) meta.push('<span>Photo</span>');
@@ -35,7 +33,7 @@ export function taskRow(t, o = {}) {
   const heat = done ? '' : pp >= 4 ? 'rp2' : pp >= 2 ? 'rp1' : '';
   return `<div class="row task ${done ? 'done' : ''} ${heat}" data-act="edit" data-id="${t.id}">
     <button class="check" data-act="toggle" data-id="${t.id}" aria-label="${done ? 'Rouvrir' : 'Terminer'}"></button>
-    <div class="row-main"><div class="row-title"><span class="rt">${esc(t.title) || '<i>Sans titre</i>'}</span></div>${meta.length ? `<div class="row-meta">${meta.join('')}</div>` : ''}</div>
+    <div class="row-main"><div class="row-title"><span class="rt">${esc(t.title) || '<i>Sans titre</i>'}</span></div>${itemDateHtml(t)}${meta.length ? `<div class="row-meta">${meta.join('')}</div>` : ''}</div>
     ${o.extra || ''}${done || !hasTimer(t) ? '' : timerBtn(t)}
   </div>`;
 }
@@ -51,8 +49,8 @@ export function projectRow(p) {
   const toReview = p.review_date && p.review_date <= today() && p.status !== 'done';
   return `<a class="row" href="#/project/${p.id}">
     <div class="row-icon proj ${p.status}">${I.folder}</div>
-    <div class="row-main"><div class="row-title">${esc(p.title) || '<i>Sans titre</i>'}</div>
-    <div class="row-meta"><span>${plural(n, 'action', 'actions')}</span>${shareMeta(p)}${p.due_date ? `<span class="m-due ${p.due_date <= today() ? 'late' : ''}">Échéance ${fmtDate(p.due_date).toLowerCase()}</span>` : ''}${warn ? '<span class="warn">Pas de prochaine action</span>' : ''}${toReview ? '<span class="warn">À revoir</span>' : ''}</div>
+    <div class="row-main"><div class="row-title">${esc(p.title) || '<i>Sans titre</i>'}</div>${itemDateHtml(p)}
+    <div class="row-meta"><span>${plural(n, 'action', 'actions')}</span>${shareMeta(p)}${warn ? '<span class="warn">Pas de prochaine action</span>' : ''}${toReview ? '<span class="warn">À revoir</span>' : ''}</div>
     ${p.outcome ? `<div class="row-snippet">${esc(p.outcome)}</div>` : ''}</div>
     <span class="chev">${I.right}</span>
   </a>`;
@@ -68,10 +66,10 @@ export function projectCard(p) {
   const pct = open + done ? Math.round(done / (open + done) * 100) : 0;
   return `<a class="pcard ${p.status}" href="#/project/${p.id}">
     <div class="pcard-head"><span class="row-icon proj ${p.status}">${I.folder}</span><div class="pcard-title">${esc(p.title) || '<i>Sans titre</i>'}</div></div>
-    ${p.outcome ? `<div class="row-snippet">${esc(p.outcome)}</div>` : ''}
+    ${itemDateHtml(p)}${p.outcome ? `<div class="row-snippet">${esc(p.outcome)}</div>` : ''}
     ${next ? `<div class="pcard-next"><small>Prochaine action</small>${esc(next.title) || '<i>Sans titre</i>'}</div>` : ''}
     <div class="pcard-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
-    <div class="row-meta"><span>${plural(open, 'action', 'actions')}${done ? ` · ${done} faite${done > 1 ? 's' : ''}` : ''}</span>${shareMeta(p)}${p.due_date ? `<span class="m-due ${p.due_date <= today() ? 'late' : ''}">Échéance ${fmtDate(p.due_date).toLowerCase()}</span>` : ''}${warn ? '<span class="warn">Pas de prochaine action</span>' : ''}${toReview ? '<span class="warn">À revoir</span>' : ''}</div>
+    <div class="row-meta"><span>${plural(open, 'action', 'actions')}${done ? ` · ${done} faite${done > 1 ? 's' : ''}` : ''}</span>${shareMeta(p)}${warn ? '<span class="warn">Pas de prochaine action</span>' : ''}${toReview ? '<span class="warn">À revoir</span>' : ''}</div>
   </a>`;
 }
 // Ligne d'un créneau de travail sur un projet (Aujourd'hui)
@@ -89,7 +87,7 @@ export function anyRow(it) {
   if (it.kind === 'task') return taskRow(it, { showSched: true });
   if (it.kind === 'project') return projectRow(it);
   const label = { inbox: 'Inbox', area: 'Domaine' }[it.kind];
-  return `<div class="row" data-act="edit" data-id="${it.id}"><div class="row-main"><div class="row-title">${esc(it.title) || '<i>Sans titre</i>'}</div><div class="row-meta"><span>${label}</span></div></div></div>`;
+  return `<div class="row" data-act="edit" data-id="${it.id}"><div class="row-main"><div class="row-title">${esc(it.title) || '<i>Sans titre</i>'}</div>${itemDateHtml(it)}<div class="row-meta"><span>${label}</span></div></div></div>`;
 }
 export const planBtn = t => (t.scheduled_date === S.ui.day ? '' : `<button class="plan-btn" data-act="plan" data-id="${t.id}" aria-label="Prévoir aujourd'hui">${I.sun}</button>`);
 

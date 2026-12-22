@@ -1,4 +1,4 @@
-import { esc, I, fRow, seg, sel, md, domain, nowIso } from '../../core/util.js';
+import { esc, I, fRow, seg, sel, md, domain, nowIso, createdTag } from '../../core/util.js';
 import { S, NULLABLE, newItem, saveItem, patch, ofKind, byTitle, canEdit } from '../../core/store.js';
 import { kindOwner } from '../../core/modules.js';
 import { SH, openEditor, sheetHead } from '../../core/ui.js';
@@ -19,7 +19,7 @@ const linkCard = url => `<a class="link-card" href="${esc(url)}" target="_blank"
 export function editorHTML(it) {
   const isBm = it.kind === 'bookmark';
   const head = sheetHead('', { midHtml: `<div class="seg small">${[['note', 'Note'], ['bookmark', 'Signet']].map(([v, l]) => `<button class="${it.kind === v ? 'on' : ''}" data-act="note-kind" data-v="${v}">${l}</button>`).join('')}</div>` });
-  const title = `<input class="title-input" data-f="title" id="f-title" data-old="${esc(it.title)}" value="${esc(it.title)}" placeholder="${isBm ? 'Titre (facultatif)' : 'Titre de la note'}" autocomplete="off">`;
+  const title = `<div class="ed-title-row"><input class="title-input" data-f="title" id="f-title" data-old="${esc(it.title)}" value="${esc(it.title)}" placeholder="${isBm ? 'Titre (facultatif)' : 'Titre de la note'}" autocomplete="off">${createdTag(it)}</div>`;
   const urlF = fRow('Lien', `<input type="url" data-f="url" id="f-url" value="${esc(it.url || '')}" placeholder="https://" autocomplete="off">`);
   const common = `${fRow('Projet', sel('parent_id', it.parent_id, projectOptions(it.parent_id)))}
     ${fRow('Tags', `<input data-f="tags" value="${esc((it.tags || []).join(', '))}" placeholder="séparés par des virgules" autocomplete="off">`)}
