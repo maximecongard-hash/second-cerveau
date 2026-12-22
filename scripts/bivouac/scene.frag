@@ -57,8 +57,14 @@ float logs(vec3 p){vec3 f=p-FP();float d=cap(f,vec3(-.36,.02,-.1),vec3(.25,.2,.0
  d=min(d,cap(f,vec3(.36,.02,-.12),vec3(-.2,.22,.06),.047));d=min(d,cap(f,vec3(.05,.02,.36),vec3(-.02,.25,-.1),.05));
  d=min(d,cap(f,vec3(-.1,.03,-.36),vec3(.06,.2,.15),.043));
  return d+.007*n3(p*vec3(40.,40.,40.));}
-float seat(vec3 p){vec3 f=p-FP();vec3 a=SC==0?vec3(.1,.08,1.35):vec3(-1.1,.08,1.0),b=SC==0?vec3(1.5,.1,.75):vec3(.45,.08,1.45);
- return cap(f,a,b,.15)+.02*n3(p*vec3(9.))+.008*n3(p*30.);}
+// Bûche pour s'asseoir : cylindre scié, écorce rainurée. bark : x relief de l'écorce, y rayon, z distance au bout scié
+vec3 bark(vec3 p){vec3 f=p-FP();vec3 a=SC==0?vec3(.1,.08,1.35):vec3(-1.1,.08,1.0),b=SC==0?vec3(1.5,.1,.75):vec3(.45,.08,1.45);
+ vec3 q=f-a,u=normalize(b-a);float l=length(b-a),s=dot(q,u);vec3 v=q-u*s;float r=length(v),g=atan(v.y,dot(v,cross(u,vec3(0,1,0))));
+ float w=g*7.+1.6*n2(vec2(s*3.,g*2.+9.));
+ float k=.62*n2(vec2(w,s*2.6))+.38*n2(vec2(w*2.7+5.,s*8.));
+ return vec3(smoothstep(.2,.75,k),r,abs(s-l*.5)-l*.5);}
+float seat(vec3 p){vec3 f=p-FP();if(length(f-vec3(SC==0?.8:-.3,.1,1.1))>1.5)return length(f-vec3(SC==0?.8:-.3,.1,1.1))-1.1;
+ vec3 k=bark(p);return max(k.y-.135-.03*k.x,k.z)*.7;}
 // Sapins : cônes à branches dentelées
 float pineD(vec3 p,float h,float s){float y=p.y/h;if(y>1.05)return (p.y-h)*.9;
  float r=length(p.xz),a=atan(p.z,p.x);
@@ -73,7 +79,7 @@ float pines(vec3 p){float d=1e3;
  for(int i=0;i<9;i++){float k=float(i);vec3 c;float h;
   if(SC==0){ if(i==0){c=vec3(-3.4,0,9.6);h=6.6;}else if(i==1){c=vec3(-4.7,0,8.7);h=7.9;}else if(i==2){c=vec3(-2.55,0,11.);h=4.3;}else if(i==3){c=vec3(4.,0,9.4);h=5.6;}else if(i==4){c=vec3(5.2,0,10.6);h=8.2;}else if(i==5){c=vec3(-6.3,0,11.);h=9.;}else if(i==6){c=vec3(3.2,0,11.3);h=3.;}else if(i==7){c=vec3(7.,0,12.);h=9.;}else {c=vec3(-8.,0,12.);h=8.5;}}
   else { if(i==0){c=vec3(3.6,0,9.8);h=6.3;}else if(i==1){c=vec3(4.9,0,9.);h=8.;}else if(i==2){c=vec3(-3.9,0,10.4);h=5.2;}else if(i==3){c=vec3(2.7,0,11.6);h=3.6;}else if(i==4){c=vec3(-5.,0,9.6);h=7.6;}else if(i==5){c=vec3(-2.9,0,12.);h=2.8;}else if(i==6){c=vec3(6.6,0,11.);h=9.;}else if(i==7){c=vec3(-6.8,0,11.4);h=8.6;}else {c=vec3(8.4,0,12.6);h=9.;}}
-  c.x*=1.+.9*WIDE;c.y=gnd(c.xz)-.1;vec3 q=p-c;if(SC==0)q.x-=(1.-W)*.012*q.y*q.y*(.7+.3*sin(k));
+  c.x*=1.+.9*WIDE;c.y=gnd(c.xz)-.1;vec3 q=p-c;
   float bd=length(q.xz)-h*.24;if(bd>.6){d=min(d,bd*.8);continue;}
   d=min(d,pineD(q,h,k*1.7));}
  return d;}
@@ -106,7 +112,7 @@ vec3 sky(vec3 rd){float y=max(rd.y,0.);vec3 c;vec3 sd=SD();float s=max(dot(rd,sd
  vec2 u=vec2(atan(rd.x,rd.z),asin(clamp(rd.y,-1.,1.)));
  for(int L=0;L<4;L++){float sc=60.+float(L)*62.;vec2 g=u*sc,i=floor(g),f=fract(g)-.5;float r=h1(i+float(L)*17.);
   float th=L==0?.982:.93;if(r>th){vec2 o=(vec2(h1(i+3.),h1(i+7.))-.5)*.7;float m=pow((r-th)/(1.-th),5.)*1.5+.05;
-  float d=length(f-o)/sc;float px=mix(1.,.66,WIDE)/R.y;vec3 tc=mix(vec3(1.,.82,.65),vec3(.7,.83,1.),h1(i+11.));
+  float d=length(f-o)/sc;float px=mix(1.25,.83,WIDE)/R.y;vec3 tc=mix(vec3(1.,.82,.65),vec3(.7,.83,1.),h1(i+11.));
   c+=tc*m*exp(-d*d/(px*px*(L==0?.75:.4)))*st*clr*(L==0?1.6:.85)*smoothstep(.02,.2,y);}}
  if(SC==1){ // Voie lactée
   vec3 ax=normalize(vec3(.86,-.34,.02));float b=dot(rd,ax);float al=dot(rd,normalize(cross(ax,vec3(0,0,1))));
@@ -178,7 +184,8 @@ vec3 shade(vec3 ro,vec3 rd,float t,float m){
    em*=smoothstep(-.02,.15,q.y);}
  else if(m<3.5){a=vec3(.2,.185,.175)*(.5+.8*n3(p*17.));}
  else if(m<4.5){float c=n3(p*30.);a=mix(vec3(.1,.06,.035),vec3(.015),.45+.55*c);vec3 f=p-FP();em=vec3(2.4,.55,.08)*pow(n3(p*19.+3.),3.)*2.2*ff*smoothstep(.42,.05,length(f-vec3(0,.12,0)));if(W<.3)a=mix(a,vec3(.2),.4*c);}
- else if(m<5.5){a=vec3(.15,.1,.065)*(.55+.8*n3(p*vec3(22.,40.,22.)));}
+ else if(m<5.5){vec3 k=bark(p);a=mix(vec3(.018,.012,.009),vec3(.085,.056,.038),k.x)*(.7+.6*n3(p*70.));
+   if(k.z>-.006&&k.y<.142)a=vec3(.13,.085,.05)*(.72+.28*sin(k.y*230.+2.*n3(p*20.)));}
  else if(m<6.5){a=mix(vec3(.018,.036,.02),vec3(.045,.07,.034),n3(p*9.));a=mix(a,vec3(.06,.042,.03),smoothstep(.14,.03,p.y/7.)*.4);if(SC==1||W<.35)a=mix(a,vec3(.5,.55,.62),smoothstep(.35,.8,n.y)*.55*n3(p*4.));}
  else {a=vec3(.12);}
  float oc=ao(p,n);vec3 c=em;
