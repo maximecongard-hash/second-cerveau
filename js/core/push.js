@@ -19,9 +19,21 @@ const unb64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/
 async function checkSub() {
   try {
     const reg = await navigator.serviceWorker.ready;
-    S.ui.pushSub = !!(await reg.pushManager.getSubscription());
+    const sub = await reg.pushManager.getSubscription();
+    S.ui.pushSub = !!sub;
+    // L'iPhone garde son abonnement, mais le serveur peut l'avoir oublié (envoi refusé une fois) : on le renvoie
+    if (sub) await saveSub(sub);
   } catch { S.ui.pushSub = false; }
   render();
+}
+
+// Enregistre l'abonnement de cet appareil sur le serveur (un appareil apparaît une seule fois, par son adresse)
+async function saveSub(sub) {
+  const j = sub.toJSON();
+  const { error } = await sb.from('push_subscriptions').upsert(
+    { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device: navigator.platform || null },
+    { onConflict: 'endpoint' });
+  if (error) throw error;
 }
 
 async function enable() {
@@ -34,11 +46,7 @@ async function enable() {
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64url(key) });
-    const j = sub.toJSON();
-    const { error: e2 } = await sb.from('push_subscriptions').upsert(
-      { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device: navigator.platform || null },
-      { onConflict: 'endpoint' });
-    if (e2) throw e2;
+    await saveSub(sub);
     S.ui.pushSub = true;
     toast('Notifications activées');
   } catch (e) {
@@ -63,7 +71,7 @@ async function disable() {
 async function test() {
   const { data, error } = await sb.functions.invoke('brain/reminders', { body: { test: true } });
   if (error) { toast('Erreur : ' + (error.message || error)); return; }
-  toast(data?.sent ? 'Notification envoyée' : 'Aucun appareil abonné');
+  toast(data?.sent ? 'Notification envoyée' : data?.devices ? 'Envoi refusé par Apple : voir Réglages > Installation' : 'Aucun appareil abonné');
 }
 
 // Ouvrir l'app efface les notifications déjà affichées : rien ne traîne dans le centre de notifications
