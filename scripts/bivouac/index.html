@@ -1,0 +1,30 @@
+<!doctype html><meta charset=utf-8><body style="margin:0;background:#111;color:#ccc;font:14px sans-serif"><canvas id=c></canvas><pre id=l></pre><script>
+const G=c.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false});const VS=`#version 300 es
+in vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
+const PF=`#version 300 es
+precision highp float;out vec4 O;uniform sampler2D T;uniform vec2 R;uniform float N,W,BR,FL;uniform int SC;
+vec3 tm(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+vec3 g(vec2 u){return texture(T,u).rgb/N;}
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+void main(){vec2 u=gl_FragCoord.xy/R;vec3 c=g(u);vec3 b=vec3(0);float w=0.;for(int i=0;i<64;i++){float r=sqrt(float(i)+.5)/8.,a=float(i)*2.39996;vec2 o=vec2(cos(a),sin(a))*r*.075*BR*vec2(1.,R.x/R.y);float k=exp(-r*r*3.);vec3 s=g(u+o);float lu=dot(s,vec3(.35,.5,.15));b+=s*smoothstep(.6,1.6,lu)*k*.6;w+=k;}
+if(FL<.5)c+=b/w*.55;else{c*=.34;c*=vec3(1.05,.86,.62);}c*=SC==0?1.05:1.12;c=tm(c);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,mix(.8,1.08,W));
+if(FL>.5){vec2 e=smoothstep(vec2(0.),vec2(.12,.06),min(u,1.-u));O=vec4(c*e.x*e.y,1);return;}c*=1.-.28*pow(length((u-.5)*vec2(.9,1.)),2.2);c+=(h(gl_FragCoord.xy)-.5)*.018;O=vec4(c,1);}`;
+function P(f){const p=G.createProgram();for(const[t,s]of[[G.VERTEX_SHADER,VS],[G.FRAGMENT_SHADER,f]]){const o=G.createShader(t);G.shaderSource(o,s);G.compileShader(o);if(!G.getShaderParameter(o,G.COMPILE_STATUS)){l.textContent+=G.getShaderInfoLog(o);console.error(G.getShaderInfoLog(o));}G.attachShader(p,o);}G.linkProgram(p);return p;}
+let A,B;const ready=fetch('scene.frag?'+Date.now()).then(r=>r.text()).then(s=>{G.getExtension('EXT_color_buffer_float');G.bindBuffer(G.ARRAY_BUFFER,G.createBuffer());G.bufferData(G.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),G.STATIC_DRAW);A=P(s);B=P(PF);});
+const slp=()=>new Promise(r=>setTimeout(r,0));
+async function render(sc,W,w,h,N,save,o={}){const full=o.full||[w,h],off=o.off||[0,0];await ready;c.width=w;c.height=h;const t=G.createTexture();G.bindTexture(G.TEXTURE_2D,t);G.texStorage2D(G.TEXTURE_2D,1,G.RGBA32F,w,h);G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MIN_FILTER,G.NEAREST);G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MAG_FILTER,G.NEAREST);G.texParameteri(G.TEXTURE_2D,G.TEXTURE_WRAP_S,G.CLAMP_TO_EDGE);G.texParameteri(G.TEXTURE_2D,G.TEXTURE_WRAP_T,G.CLAMP_TO_EDGE);
+const f=G.createFramebuffer();const U=(p,n)=>G.getUniformLocation(p,n);let acc=new Float32Array(w*h*4);
+G.enable(G.SCISSOR_TEST);const TS=128;
+G.bindFramebuffer(G.FRAMEBUFFER,f);G.framebufferTexture2D(G.FRAMEBUFFER,G.COLOR_ATTACHMENT0,G.TEXTURE_2D,t,0);
+const buf=new Float32Array(w*h*4);
+for(let k=0;k<N;k++){G.useProgram(A);G.bindFramebuffer(G.FRAMEBUFFER,f);G.viewport(0,0,w,h);G.enableVertexAttribArray(0);G.vertexAttribPointer(0,2,G.FLOAT,false,0,0);
+G.uniform2f(U(A,'R'),...full);G.uniform2f(U(A,'OFF'),...off);G.uniform1f(U(A,'WIDE'),o.wide||0);G.uniform1f(U(A,'TT'),o.tt??1.4);G.uniform1i(U(A,'FL'),o.fl||0);G.uniform2f(U(A,'J'),((k+.5)*.7549)%1-.5,((k+.5)*.5698)%1-.5);G.uniform1f(U(A,'W'),W);G.uniform1i(U(A,'SC'),sc);G.uniform1f(U(A,'SEED'),k*3.7);
+for(let y=0;y<h;y+=TS){for(let x=0;x<w;x+=TS){G.scissor(x,y,TS,TS);G.drawArrays(G.TRIANGLES,0,3);}G.flush();await slp();}
+G.scissor(0,0,w,h);G.readPixels(0,0,w,h,G.RGBA,G.FLOAT,buf);for(let i=0;i<buf.length;i++)acc[i]+=Math.min(buf[i],6);l.textContent=`${sc} ${W} ${k+1}/${N}`;}
+G.bindTexture(G.TEXTURE_2D,t);G.texSubImage2D(G.TEXTURE_2D,0,0,0,w,h,G.RGBA,G.FLOAT,acc);G.bindFramebuffer(G.FRAMEBUFFER,null);G.useProgram(B);G.viewport(0,0,w,h);G.scissor(0,0,w,h);G.uniform2f(U(B,'R'),w,h);G.uniform1f(U(B,'N'),N);G.uniform1f(U(B,'BR'),full[0]/w/(o.wide?2.1:1));G.uniform1f(U(B,'FL'),o.fl||0);G.uniform1f(U(B,'W'),W);G.uniform1i(U(B,'SC'),sc);G.drawArrays(G.TRIANGLES,0,3);G.deleteTexture(t);
+if(save){const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));await fetch('/save/'+save,{method:'POST',body:b});}return G.getError();}
+
+async function sprite(save,F=32,L=2.6){const fw=1170,fh=2532,w=200,h=400,cx=Math.round(0.6944*fw),by=Math.round(0.1801*fh);const s=document.createElement('canvas');s.width=w*8;s.height=h*4;const k=s.getContext('2d');k.fillStyle='#000';k.fillRect(0,0,s.width,s.height);k.globalCompositeOperation='lighter';
+for(let i=0;i<F;i++){const a=i/F,o={full:[fw,fh],off:[cx-w/2,by],fl:1};for(const [tt,al] of [[10+a*L,1-a],[10+a*L+L,a]]){if(!al)continue;await render(0,1,w,h,3,'',{...o,tt});k.globalAlpha=al;k.drawImage(c,(i%8)*w,(i>>3)*h);}}
+const b=await new Promise(r=>s.toBlob(r,'image/jpeg',.82));await fetch('/save/'+save,{method:'POST',body:b});}
+</script>

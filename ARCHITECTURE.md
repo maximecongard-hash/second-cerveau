@@ -52,12 +52,13 @@ Quatre idées suffisent pour s'y retrouver :
 | `config.js` | adresse et clé **publique** Supabase (`window.SC_CONFIG`) |
 | `sw.js` | service worker : cache de la version (`CACHE`, `SHELL`), réception des notifications |
 | `manifest*.webmanifest`, `icons/` | installation sur l'écran d'accueil, deux icônes (Encre, Papier) |
+| `decor/` | images du fond 3D « Bivouac au lac » : trois états de la semaine en vertical et en large, planche des flammes |
 | `js/main.js` | point d'entrée : cœur, puis modules (cet ordre est celui de la barre par défaut), puis `init()` |
 | `supabase/schema.sql` | toute la base, seul fichier SQL, relançable sans risque |
 | `supabase/functions/brain/index.ts` | la seule fonction serveur |
 | `raccourcis/` | raccourcis iOS signés, fabriqués par `build.py` (sur Mac) |
 | `widget/Brain.js` | widget Scriptable |
-| `scripts/` | `check.py` (avant commit), `brain-read.sh` et `brain-write.sh` (compte agent), `test-partage.py` |
+| `scripts/` | `check.py` (avant commit), `brain-read.sh` et `brain-write.sh` (compte agent), `test-partage.py`, `bivouac/` (scène 3D qui a produit `decor/` : `serve.py`, puis `render()` et `sprite()` dans la console de la page) |
 
 ### Cœur (`js/core/`)
 
@@ -76,7 +77,7 @@ Quatre idées suffisent pour s'y retrouver :
 | `users.js` | Réglages > Compte et > Utilisateurs |
 | `images.js` | photos : réduction à 1600 px, envoi, adresses signées |
 | `push.js` | abonnement de l'appareil aux notifications |
-| `scene.js`, `decors.js` | fond d'écran : score de sérieux des 7 derniers jours, et dessin des quatre décors |
+| `scene.js`, `decors.js` | fond d'écran : score de sérieux des 7 derniers jours, et décors : quatre dessinés, un en 3D |
 | `util.js` | dates, formats, `esc()`, `md()`, icônes `I`, petits gabarits |
 | `boot.js` | `init()` : cache affiché, session vérifiée, service worker |
 
@@ -208,6 +209,8 @@ Une ligne effacée pour de bon ailleurs ne se voit pas par le curseur : une rele
 ### Service worker (`sw.js`)
 
 Tous les fichiers de l'app viennent du cache de la version, d'un seul bloc. C'est le changement de `sw.js` qui déclenche la mise à jour ; l'app se recharge ensuite, sauf pendant une saisie ou une séance en direct. Il ne s'enregistre qu'en HTTPS : rien à vider en local.
+
+Les images de `decor/` ont leur propre cache (`DECOR`), rempli au premier affichage et gardé d'une version à l'autre : changer son nom quand une image change.
 
 ## 6. Modules
 

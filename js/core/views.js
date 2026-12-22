@@ -182,7 +182,8 @@ function sceneBody() {
   const cur = S.prefs.scene || 'anim', id = decorId(), { score, parts } = seriousness();
   const word = DECORS[id].mots[score >= 75 ? 0 : score >= 50 ? 1 : score >= 25 ? 2 : 3];
   const seg = (act, on, list, label) => `<div class="seg scene-seg">${list.map(k => `<button class="${k === on ? 'on' : ''}" data-act="${act}" data-v="${k}" aria-pressed="${k === on}">${label(k)}</button>`).join('')}</div>`;
-  return `${cur === 'off' ? '' : seg('decor-set', id, Object.keys(DECORS), k => DECORS[k].court)}
+  const decors = (titre, trois) => sec(titre, seg('decor-set', id, Object.keys(DECORS).filter(k => !!DECORS[k].trois === trois), k => DECORS[k].court));
+  return `${cur === 'off' ? '' : decors('Fonds dessinés', false) + decors('Fond 3D', true)}
     ${seg('scene-set', cur, Object.keys(SCENE_SHORT), k => SCENE_SHORT[k])}
     <div class="kv"><span>Ta semaine</span><span class="mono">${score} / 100</span></div>
     ${parts.map(p => `<div class="kv"><span>${p.label}</span><span class="muted small">${esc(p.detail)} · ${p.v}</span></div>`).join('')}

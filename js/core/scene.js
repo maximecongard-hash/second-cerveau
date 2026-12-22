@@ -129,5 +129,6 @@ export function updateScene() {
 export const sceneDirty = () => { lastScore = 0; };
 
 addEventListener('resize', () => { layerKey = ''; kick(); });
+addEventListener('decor-image', () => { layerKey = ''; kick(); }); // une image du décor vient d'arriver
 document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
 reduced.addEventListener?.('change', kick);
