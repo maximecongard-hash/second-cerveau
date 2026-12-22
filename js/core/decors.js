@@ -439,7 +439,7 @@ function image(name) {
 const LAC = { haut: [.6944, .7899], large: [.92, .7736] }, NUIT = { haut: [.3231, .7864], large: LAC.large };
 // Couvre l'écran en gardant le bas de l'image. k = largeur d'un téléphone (390) à l'échelle de la scène
 function cadre(V, feu) {
-  const h = V.y1 - V.y0, format = V.w < h ? 'haut' : 'large', ratio = format === 'haut' ? 720 / 1558 : 1680 / 1050;
+  const h = V.y1 - V.y0, format = V.w < h ? 'haut' : 'large', ratio = format === 'haut' ? 1170 / 2532 : 2560 / 1600;
   const iw = Math.max(V.w, h * ratio), ih = iw / ratio, x = (V.w - iw) / 2, y = V.y1 - ih, [fx, fy] = feu[format];
   return { format, x, y, iw, ih, fx: x + fx * iw, fy: y + fy * ih, k: iw / (format === 'haut' ? 390 : 1222) };
 }
@@ -481,7 +481,9 @@ const camp3d = (prefixe, feu, haut, bas) => [
     const F = cadre(V, feu);
     sky(c, V, [[0, col(...haut, t)], [1, col(...bas, t)]]); // le temps du chargement
     const pose = (n, a) => { const im = a > 0 && image(`${prefixe}${F.format}-${n}`); if (!im) return; c.globalAlpha = a; c.drawImage(im, F.x, F.y, F.iw, F.ih); c.globalAlpha = 1; };
-    if (t < .5) { pose(0, 1); pose(50, t * 2); } else { pose(50, t < 1 ? 1 : 0); pose(100, t * 2 - 1); }
+    // Fondu resserré entre deux états : le reste du temps une seule image est visible, donc nette
+    const fondu = u => { u = clamp((u - .3) / .4); return u * u * (3 - 2 * u); }, a = fondu(t * 2), b = fondu(t * 2 - 1);
+    if (t < .5) { pose(0, a < 1 ? 1 : 0); pose(50, a); } else { pose(50, b < 1 ? 1 : 0); pose(100, b); }
   } },
   { anim: (c, t, T, V) => {
     flammes(c, cadre(V, feu), t, T);
