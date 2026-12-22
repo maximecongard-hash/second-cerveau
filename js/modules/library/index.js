@@ -4,12 +4,15 @@ import { registerModule } from '../../core/modules.js';
 import { SH, openEditor, renderEditor, toast } from '../../core/ui.js';
 import { newBook, metaOf, editMeta, setState, setFinished } from './model.js';
 import { views, bookRow } from './views.js';
+import { noteActs } from './notes.js';
+import './drag.js';
 import { editorHTML, setField, setPhoto } from './editor.js';
 
 // ---------------------------------------------------------------------------
 // Module « Bibliothèque » : les livres à lire, en cours et lus, avec note et avis.
 // ---------------------------------------------------------------------------
 const acts = {
+  ...noteActs,
   'bk-state': el => { setState(SH.editingId, el.dataset.v); renderEditor(); },
   // retoucher la note actuelle l'efface
   'bk-rate': el => {
@@ -61,6 +64,7 @@ registerModule({
   kinds: ['book'],
   kindLabel: { book: 'Livre' },
   views, acts, fab, onInput, onChange,
+  ui: { bkSel: null, bkTag: '', bkRel: 'example' },
   editor: editorHTML,
   setField,
   row: bookRow,
