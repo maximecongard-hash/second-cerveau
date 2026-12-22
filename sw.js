@@ -2,7 +2,9 @@
 // Les fichiers viennent du cache : sans nouvelle version, personne ne reçoit les changements.
 // À chaque version, changer CACHE ici (c'est ce qui déclenche la mise à jour) et VERSION dans js/core/config.js.
 // Tout nouveau fichier de js/ s'ajoute à SHELL. scripts/check.py vérifie les deux.
-const CACHE = 'sc-0.52.0';
+const CACHE = 'sc-0.53.0';
+// Images du fond d'écran : lourdes et stables, gardées d'une version à l'autre. Les changer : changer aussi ce nom.
+const DECOR = 'decor-1';
 const SHELL = [
   './',
   'index.html',
@@ -85,7 +87,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== DECOR).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -105,7 +107,7 @@ self.addEventListener('fetch', e => {
   if (navigate && !/\/(index\.html)?$/.test(url.pathname)) return;
   const key = navigate ? 'index.html' : req;
   e.respondWith(
-    caches.open(CACHE).then(async cache => {
+    caches.open(own && url.pathname.includes('/decor/') ? DECOR : CACHE).then(async cache => {
       const cached = await cache.match(key, { ignoreSearch: own });
       if (cached) return cached;
       const res = await fetch(req);
