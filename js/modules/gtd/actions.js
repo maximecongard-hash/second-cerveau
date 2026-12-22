@@ -4,7 +4,8 @@ import { SH, render, queueRender, route, openEditor, renderEditor, setField, clo
 import { complete, clarify, moveInDay, evening, remindPreset, nextOrder, toggleFocus, timerStart, timerPause, timerReset, refreshEndAt, recRuleOf, openTaskOf, finishWork, lateDate } from './model.js';
 import { loadEvents } from './history.js';
 import { setMeta } from './frise.js';
-import { openMove, createAndEdit, openCapture, saveCapture, openPicker, renderPicker, pickSel, openWorkEnd, openDoneDate, openAdd } from './sheets.js';
+import { openProjectMenu, openSectionMenu, openProjectAdd, moreLogs } from './project.js';
+import { createAndEdit, openCapture, saveCapture, openPicker, renderPicker, pickSel, openWorkEnd, openDoneDate, openAdd } from './sheets.js';
 
 // ---------------------------------------------------------------------------
 // Actions GTD (data-act) et formulaires (data-form)
@@ -23,7 +24,7 @@ export function fab(v) {
     openCapture({ kind: 'task', contexts: S.ui.ctx !== 'all' && S.ui.ctx !== 'none' ? [S.ui.ctx] : [], label, ...extra });
   }
   else if (v === 'project') createAndEdit({ kind: 'project' });
-  else if (v.startsWith('proj-task:')) openCapture({ kind: 'task', parent_id: v.split(':')[1], label: 'Action du projet' });
+  else if (v.startsWith('proj-add:')) openProjectAdd(v.split(':')[1]);
 }
 
 // Nouveau créneau de travail : le projet peut être choisi ensuite dans la fiche
@@ -51,6 +52,14 @@ function toggle(id) {
 function doneOn(id, day) {
   closeSheet();
   complete(id, day === today() ? null : new Date(`${day}T12:00`).toISOString());
+}
+
+// Bloc replié de la page Projet : renvoie true s'il vient de s'ouvrir
+function foldToggle(el) {
+  const o = (S.ui.projFold ??= {}), k = el.dataset.id + el.dataset.v;
+  o[k] = !o[k];
+  render();
+  return o[k];
 }
 
 export const acts = {
@@ -100,20 +109,23 @@ export const acts = {
     S.ui.recDraft = null;
     setField(SH.editingId, 'recurrence', recRuleOf(d), true);
   },
-  'hist-toggle': el => {
-    const open = (S.ui.histOpen ??= {});
-    open[el.dataset.id] = !open[el.dataset.id];
-    if (open[el.dataset.id]) loadEvents(el.dataset.id);
-    queueRender();
+  'proj-tab': el => { (S.ui.projTab ??= {})[el.dataset.id] = el.dataset.v; render(); },
+  'proj-sec': el => { (S.ui.projSec ??= {})[el.dataset.id] = el.dataset.v; render(); },
+  'proj-block': el => { const o = (S.ui.projShut ??= {}), k = el.dataset.id + el.dataset.v; o[k] = !o[k]; render(); },
+  'proj-next': el => {
+    const id = el.dataset.id, on = !S.items.get(id)?.meta?.next;
+    setMeta(id, 'next', on);
+    toast(on ? 'Ajoutée à « À suivre »' : 'Retirée de « À suivre »', () => setMeta(id, 'next', !on));
   },
-  'sec-toggle': el => { const o = (S.ui.secOpen ??= {}); o[el.dataset.id] = el.dataset.open !== 'true'; queueRender(); },
-  'sec-all': el => {
-    const ss = ofKind('section').filter(s => s.parent_id === el.dataset.id), o = (S.ui.secOpen ??= {});
-    const anyOpen = el.dataset.any === 'true';
-    ss.forEach(s => { o[s.id] = !anyOpen; });
-    queueRender();
+  'proj-fold': el => foldToggle(el),
+  'hist-toggle': el => { if (foldToggle(el)) loadEvents(el.dataset.id); },
+  'log-more': el => { moreLogs(el.dataset.id); render(); },
+  'proj-menu': el => openProjectMenu(el.dataset.id),
+  'sec-menu': el => openSectionMenu(el.dataset.id),
+  'proj-task': el => {
+    const sid = el.dataset.sec;
+    openCapture({ kind: 'task', parent_id: el.dataset.id, label: sid ? `Action · ${S.items.get(sid)?.title || 'Section'}` : 'Action du projet', ...(sid ? { meta: { sec: sid } } : {}) });
   },
-  'done-show': el => { const o = (S.ui.showDone ??= {}); o[el.dataset.v] = !o[el.dataset.v]; queueRender(); },
   'frise-f': el => { (S.ui.friseF ??= {})[el.dataset.id] = el.dataset.v; queueRender(); },
   'plog-new': el => createAndEdit({ kind: 'plog', parent_id: el.dataset.id, meta: { types: ['feature'], date: today() } }),
   'plog-type': el => {
@@ -130,14 +142,6 @@ export const acts = {
   'timer-pause': () => { timerPause(SH.editingId); renderEditor(); },
   'timer-reset': () => { timerReset(SH.editingId); renderEditor(); },
   'new-note': el => createAndEdit({ kind: 'note', parent_id: el.dataset.id }),
-  'move-open': el => openMove(el.dataset.id),
-  'move-to': el => {
-    const id = el.dataset.id, t = S.items.get(id), prev = t?.meta?.sec || null, v = el.dataset.v || null;
-    if (!t || v === prev) { closeSheet(); return; }
-    setMeta(id, 'sec', v);
-    closeSheet();
-    toast('Action déplacée', () => setMeta(id, 'sec', prev));
-  },
   clar: el => clarify(el.dataset.id, el.dataset.v),
   'clar-set': el => {
     const d = S.ui.clar, { k, v } = el.dataset;
@@ -208,7 +212,7 @@ export const acts = {
   'ctx-filter': el => { S.ui.ctx = el.dataset.v; render(); },
   'group-set': el => { S.ui.group = el.dataset.v; render(); },
   activate: el => { patch(el.dataset.id, { status: 'active' }); toast('Activé'); },
-  'proj-done': el => { patch(el.dataset.id, { status: 'done', completed_at: nowIso() }); toast('Projet terminé', () => patch(el.dataset.id, { status: 'active', completed_at: null })); },
+  'proj-done': el => { closeSheet(); patch(el.dataset.id, { status: 'done', completed_at: nowIso() }); toast('Projet terminé', () => patch(el.dataset.id, { status: 'active', completed_at: null })); },
   'review-check': el => { const k = el.dataset.v; S.ui.review.has(k) ? S.ui.review.delete(k) : S.ui.review.add(k); render(); },
   'review-done': () => { S.prefs.lastReview = today(); S.ui.review.clear(); savePrefs(); toast('Revue enregistrée'); location.hash = '#/today'; },
   'ctx-del': el => {
@@ -238,8 +242,8 @@ export const forms = {
     const v = f.querySelector('input').value.trim(), sid = f.dataset.sec;
     if (!v) return;
     const task = f.dataset.v === 'task';
-    saveItem(newItem({ kind: task ? 'task' : 'section', title: v, parent_id: f.dataset.id, ...(sid ? { meta: { [task ? 'sec' : 'sup']: sid } } : {}) }));
-    if (sid) (S.ui.secOpen ??= {})[sid] = true; // montrer ce qui vient d'être ajouté
+    const it = saveItem(newItem({ kind: task ? 'task' : 'section', title: v, parent_id: f.dataset.id, ...(sid ? { meta: { [task ? 'sec' : 'sup']: sid } } : {}) }));
+    if (!task) (S.ui.projSec ??= {})[f.dataset.id] = it.id; // montrer la section qui vient d'être ajoutée
     closeSheet();
   },
   'done-other': f => { const d = f.querySelector('input').value; if (d && d <= today()) doneOn(f.dataset.id, d); },

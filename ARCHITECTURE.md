@@ -162,7 +162,7 @@ Chaînes locales `YYYY-MM-DD` avec `today()`, `ymd()`, `addDays()`, `parseYmd()`
 | `kind` | Module | C'est | Contenu de `meta` |
 |---|---|---|---|
 | `inbox` | gtd | capture à trier | |
-| `task` | gtd | action | `sec` (section), `postponed` (reports), `assignee`, `assign_note`, `assign_share` |
+| `task` | gtd | action | `sec` (section), `next` (à suivre), `postponed` (reports), `assignee`, `assign_note`, `assign_share` |
 | `project`, `area` | gtd | projet, domaine | |
 | `section` | gtd | section d'un projet | `sup` (section parente) |
 | `plog` | gtd | entrée de frise, récit dans `body` | `types[]` (`feature`, `code`, `fix`, `design`), `date`, `version` |
@@ -222,7 +222,8 @@ Chaque module est un dossier `js/modules/<id>/`, déclaré par `registerModule({
 Capture, tri, actions, projets, journée et revues.
 
 - **Vues** : `inbox`, `clarify`, `today`, `actions`, `projects`, `project`, `waiting`, `someday`, `evening`, `review`, `recap`, `logbook`.
-- **Fichiers** : `model.js` (sélecteurs, répétitions, chrono, travail sur projet), `views.js`, `rows.js` (lignes), `sheets.js` (fiches), `actions.js` (clics), `frise.js` (sections et frise), `history.js` (historique d'un projet).
+- **Fichiers** : `model.js` (sélecteurs, répétitions, chrono, travail sur projet), `views.js`, `rows.js` (lignes), `sheets.js` (fiches), `actions.js` (clics), `project.js` (page d'un projet et ses menus), `frise.js` (sections et entrées du journal), `history.js` (historique d'un projet).
+- **Page d'un projet** (`project.js`) : onglets Actions, Notes et Journal. « Tout » range les actions en blocs : « À suivre » (datées, ou marquées par `meta.next`), sans section, puis un bloc par section. Filtrer une section donne une liste simple, sous-sections comprises. Onglet, filtre et blocs dépliés sont dans `S.ui` (`projTab`, `projSec`, `projFold`, `projShut`), par projet.
 - **Trier** (`clarify`) : les choix restent dans un brouillon (`S.ui.clar`, `clarDraft`) ; « Ranger » les applique d'un coup (`clarify`), avec annulation.
 - **Fiche d'une action** (`taskEditor`) : titre, résumé, quatre onglets (`SH.tab` : `quand`, `ranger`, `faire`, `autour`) et deux boutons fixes en bas. Le module place lui-même « Supprimer » (`ownTrash`).
 - **Pastilles** : `ef()` pour un réglage, `pickChip()` (`util.js`) pour poser une pastille sur un vrai champ date, heure ou liste. À la sortie d'un sélecteur seulement, on redessine sur iOS.

@@ -78,9 +78,11 @@ export function render() {
   const tabs = viewOwner(r.name) && mod.tabs.length > 1 ? mod.tabs : [];
   const active = mod.tabOf?.[r.name] || r.name;
   const logoImg = app.querySelector('.side-head img'); // gardée d'un rendu à l'autre : évite le clignotement
+  // rangées qui défilent de côté (data-keepx) : position gardée d'un rendu à l'autre
+  const rowsX = key === lastRouteKey ? [...app.querySelectorAll('[data-keepx]')].map(e => [e.dataset.keepx, e.scrollLeft]) : [];
   app.innerHTML = `${sidebar(r, mod)}
     <div class="page ${tabs.length ? '' : 'no-tabs'} ${enter ? 'enter' : ''}">
-      ${v.back ? `<header class="top sub"><a class="top-back" href="${v.back[0]}">${I.left}${esc(v.back[1])}</a><h1>${esc(v.title)}</h1></header>` : `<header class="top"><button class="icon-btn side-btn" data-act="side-open" aria-label="Modules">${I.burger}</button><h1>${esc(v.title)}</h1><div class="top-actions">
+      ${v.back ? `<header class="top sub"><a class="top-back" href="${v.back[0]}">${I.left}${esc(v.back[1])}</a>${v.title ? `<h1>${esc(v.title)}</h1>` : '<span></span>'}${v.right || ''}</header>` : `<header class="top"><button class="icon-btn side-btn" data-act="side-open" aria-label="Modules">${I.burger}</button><h1>${esc(v.title)}</h1><div class="top-actions">
         <span class="sync ${syncClass()}" title="${esc(syncLabel())}"></span>
         <a class="icon-btn" href="#/search" aria-label="Rechercher">${I.search}</a>
         <button class="icon-btn" data-act="menu" aria-label="Menu">${I.menu}</button></div></header>`}
@@ -91,6 +93,7 @@ export function render() {
   const fresh = app.querySelector('.side-head img');
   if (logoImg && fresh && logoImg.getAttribute('src') === fresh.getAttribute('src')) fresh.replaceWith(logoImg);
   hydrateImages(app);
+  for (const [k, x] of rowsX) { const e = app.querySelector(`[data-keepx="${k}"]`); if (e) e.scrollLeft = x; }
   window.scrollTo(0, keep);
   lastRouteKey = key;
   if (focusId) { const el = document.getElementById(focusId); if (el) el.focus({ preventScroll: true }); }
