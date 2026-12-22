@@ -28,9 +28,9 @@ function line(s) {
 // le dernier caractère invisible garde la hauteur d'une ligne vide en fin de texte
 export const paint = src => esc(src || '').split('\n').map(line).join('\n') + '​';
 
-export const liveField = (body, placeholder) => `<div class="live">
+export const liveField = (body, placeholder, rows = 12) => `<div class="live">
     <div class="live-paint" aria-hidden="true">${paint(body)}</div>
-    <textarea class="notes-input" data-f="body" rows="12" placeholder="${placeholder}">${esc(body)}</textarea>
+    <textarea class="notes-input" data-f="body" rows="${rows}" placeholder="${placeholder}">${esc(body)}</textarea>
   </div>`;
 
 export function repaint(t) {
