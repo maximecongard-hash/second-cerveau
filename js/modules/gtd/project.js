@@ -1,4 +1,4 @@
-import { esc, I, sec, chip, empty, md, today, cap, fmtDate, fmtShort } from '../../core/util.js';
+import { esc, I, sec, chip, empty, md, today, cap, plural, fmtDate, fmtShort } from '../../core/util.js';
 import { S, liveAll, ofKindAll, canEdit, isMine, linked } from '../../core/store.js';
 import { kindOwner } from '../../core/modules.js';
 import { itemRow, linkedSection } from '../../core/links.js';
@@ -22,6 +22,27 @@ const dated = t => !!(t.scheduled_date || t.due_date);
 const toFollow = t => dated(t) || !!t.meta?.next;
 const MARK = '<svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg>';
 const byDone = (a, b) => (b.completed_at || '').localeCompare(a.completed_at || '');
+
+// Prochaine action d'un projet : la première de « À suivre », sinon la plus ancienne
+const nextOf = ts => [...ts].sort((a, b) => firstDate(a).localeCompare(firstDate(b)) || !!b.meta?.next - !!a.meta?.next || a.created_at.localeCompare(b.created_at))[0];
+
+// ---------------------------------------------------------------------------
+// Page Projets : une ligne par projet (avancement, prochaine action, nombre d'actions à faire)
+// ---------------------------------------------------------------------------
+function ring(open, done) {
+  const c = 2 * Math.PI * 13;
+  return `<svg class="pring ${open ? '' : 'full'}" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/>${done ? `<circle class="on" cx="16" cy="16" r="13" stroke-dasharray="${(c * done / (open + done)).toFixed(1)} ${c.toFixed(1)}"/>` : ''}</svg>`;
+}
+function projectLine(p) {
+  const ts = ofKindAll('task').filter(t => t.parent_id === p.id), by = st => ts.filter(t => t.status === st);
+  const open = by('active'), waiting = by('waiting'), done = by('done').length, next = nextOf(open);
+  const notes = liveAll().filter(n => (n.kind === 'note' || n.kind === 'bookmark') && n.parent_id === p.id && kindOwner(n.kind)).length;
+  const sub = next ? esc(next.title) || '<i>Sans titre</i>' : waiting.length ? `En attente : ${esc(waiting[0].title)}`
+    : ['Rien à faire', notes ? plural(notes, 'note ou signet', 'notes et signets') : done ? plural(done, 'action faite', 'actions faites') : ''].filter(Boolean).join(' · ');
+  const meta = shareMeta(p) + (p.review_date && p.review_date <= today() && p.status !== 'done' ? '<span class="warn">À revoir</span>' : '');
+  return `<a class="pline" href="#/project/${p.id}">${ring(open.length + waiting.length, done)}<span class="pline-main"><span class="pline-t">${esc(p.title) || '<i>Sans titre</i>'}</span><span class="pline-s">${sub}</span>${meta ? `<span class="row-meta">${meta}</span>` : ''}</span>${open.length ? `<span class="pline-n" aria-label="${open.length} à faire">${open.length}</span>` : ''}<span class="chev">${I.right}</span></a>`;
+}
+export const projectList = ps => `<div class="pblk">${ps.map(projectLine).join('')}</div>`;
 
 // Bloc replié en bas de page
 function fold(pid, key, label, inner, act = 'proj-fold') {
@@ -119,7 +140,7 @@ export function projectView(id) {
     p.review_date ? `<span class="${p.review_date <= today() ? 'warn' : ''}">Revue ${fmtShort(p.review_date)}</span>` : '', shareMeta(p), ro ? '<span>Lecture seule</span>' : ''].join('');
   let html = `<div class="proj-head"><h1 class="proj-title">${esc(p.title) || '<i>Sans titre</i>'}</h1><div class="row-meta">${meta}</div>
       ${p.outcome ? `<div class="outcome"><span>Résultat attendu</span>${esc(p.outcome)}</div>` : ''}${p.body ? `<div class="md">${md(p.body)}</div>` : ''}
-      <div class="pcard-bar" aria-hidden="true"><i style="width:${open + done ? Math.round(done / (open + done) * 100) : 0}%"></i></div></div>`;
+      <div class="proj-bar" aria-hidden="true"><i style="width:${open + done ? Math.round(done / (open + done) * 100) : 0}%"></i></div></div>`;
   if (!isMine(p)) html += `<div class="banner soft">Projet de ${esc(personName(p.user_id))}</div>`;
   if (p.status === 'clarify') html += `<div class="banner warn">À clarifier : précise le résultat attendu et la prochaine action, puis passe le projet en Actif. <button class="link" data-act="proj-activate" data-id="${id}">Activer</button></div>`;
   else if (p.status === 'active' && !open) html += '<div class="banner warn">Aucune prochaine action : quelle est la prochaine étape concrète ?</div>';
