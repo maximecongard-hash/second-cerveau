@@ -3,10 +3,10 @@ import { S, live, liveAll, ofKind, ofKindAll, byTitle, canEdit, isMine } from '.
 import { kindOwner, viewOwner, isEnabled, fromModules } from '../../core/modules.js';
 import { inboxItems, areas, projectsBy, nextActions, hasNextAction, topOf, sortTasks, timeStats, worksOn, clarDraft, clarSummary } from './model.js';
 import { ef, projectChoices } from './sheets.js';
-import { historyHTML } from './history.js';
-import { actionsHTML, friseHTML, sectionOptions, sectionTree } from './frise.js';
+import { sectionOptions, sectionTree } from './frise.js';
+import { projectView } from './project.js';
 import { taskRow, starBtn, projectRow, projectCard, planBtn, workRow } from './rows.js';
-import { linkedSection, itemRow } from '../../core/links.js';
+import { itemRow } from '../../core/links.js';
 import { sharedWithMe, shareMeta, personName, firstName, received, forMe, unseenAssigned, assignedToMe, assignedByMe, assigneeOf } from '../../core/share.js';
 
 // ---------------------------------------------------------------------------
@@ -247,41 +247,7 @@ views.projects = () => {
   return { title: 'Projets', html, fab: 'project' };
 };
 
-views.project = id => {
-  const p = S.items.get(id);
-  if (!p || p.status === 'trashed') return { title: 'Projet', html: empty('Projet introuvable', '<a class="btn" href="#/projects">Retour aux projets</a>') };
-  const ts = ofKindAll('task').filter(t => t.parent_id === id);
-  const ro = !canEdit(p);
-  const active = ts.filter(t => t.status === 'active').sort(sortTasks);
-  const waiting = ts.filter(t => t.status === 'waiting');
-  const some = ts.filter(t => t.status === 'someday');
-  const done = ts.filter(t => t.status === 'done').sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''));
-  // notes et signets rattachés au projet (module Notes, affichés via le registre)
-  const notes = liveAll().filter(n => (n.kind === 'note' || n.kind === 'bookmark') && n.parent_id === id).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-  const area = p.parent_id && S.items.get(p.parent_id);
-  const statusLabel = { active: 'Actif', someday: 'Un jour', done: 'Terminé', waiting: 'En attente', clarify: 'À clarifier' }[p.status];
-  let html = `<a class="back" href="#/projects">${I.left} Projets</a>
-    <div class="proj-head">
-      <h2 class="proj-title">${esc(p.title) || '<i>Sans titre</i>'}</h2>
-      <div class="row-meta"><span>${statusLabel}</span>${area ? `<span class="m-proj">${esc(area.title)}</span>` : ''}${p.due_date ? `<span class="m-due">Échéance ${fmtDate(p.due_date).toLowerCase()}</span>` : ''}${p.review_date ? `<span class="${p.review_date <= today() ? 'warn' : ''}">Revue ${fmtDate(p.review_date).toLowerCase()}</span>` : ''}${shareMeta(p)}${ro ? '<span>Lecture seule</span>' : ''}</div>
-      ${p.outcome ? `<div class="outcome"><span>Résultat attendu</span>${esc(p.outcome)}</div>` : ''}
-      ${p.body ? `<div class="md">${md(p.body)}</div>` : ''}
-      <div class="btn-row"><button class="btn" data-act="edit" data-id="${p.id}">${ro ? 'Détails' : 'Modifier'}</button>${p.status !== 'done' && !ro ? `<button class="btn" data-act="work-new" data-id="${p.id}">Programmer</button>` : ''}${isMine(p) ? `<button class="btn" data-act="share-open" data-id="${p.id}">Partager</button>` : ''}${p.status !== 'done' && !ro ? `<button class="btn" data-act="proj-done" data-id="${p.id}">Projet terminé</button>` : ''}</div>
-    </div>`;
-  if (!isMine(p)) html += `<div class="banner soft">Projet de ${esc(personName(p.user_id))}</div>`;
-  if (p.status === 'clarify') html += `<div class="banner warn">À clarifier : précise le résultat attendu et la prochaine action, puis passe le projet en Actif. <button class="link" data-act="proj-activate" data-id="${p.id}">Activer</button></div>`;
-  else if (p.status === 'active' && !active.length) html += `<div class="banner warn">Aucune prochaine action : quelle est la prochaine étape concrète ?</div>`;
-  html += actionsHTML(p, ts, ro);
-  if (waiting.length) html += sec('En attente', waiting.map(t => taskRow(t, { noProject: true })).join(''));
-  if (some.length) html += sec('Un jour / peut-être', some.map(t => taskRow(t, { noProject: true })).join(''));
-  if (kindOwner('note')) html += sec('Notes', notes.map(itemRow).join('') || '<div class="muted pad">Aucune note.</div>', `<button class="link" data-act="new-note" data-id="${p.id}">+ Note</button>`);
-  html += linkedSection(p, new Set([...ts, ...notes].map(x => x.id)));
-  html += friseHTML(p, ro);
-  const hOpen = S.ui.histOpen?.[id];
-  html += `<section class="sec"><div class="sec-head"><h2>Historique</h2><button class="link" data-act="hist-toggle" data-id="${id}">${hOpen ? 'Masquer' : 'Afficher'}</button></div>${hOpen ? historyHTML(id) : ''}</section>`;
-  return { title: 'Projet', html, fab: ro ? undefined : 'proj-task:' + p.id };
-};
-
+views.project = projectView;
 
 views.waiting = () => {
   const list = ofKind('task').filter(t => t.status === 'waiting').sort((a, b) => a.created_at.localeCompare(b.created_at));

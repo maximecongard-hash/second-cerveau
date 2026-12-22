@@ -43,7 +43,8 @@ export function itemDate(it) {
   if (it.kind === 'note') return { label: 'Modifiée', text: fmtShort(it.updated_at) };
   return { label: 'Créé', text: fmtShort(it.created_at) };
 }
-export const itemDateHtml = it => { const d = itemDate(it); return d.text ? `<div class="row-date ${d.late ? 'late' : ''}">${d.label} ${d.text}</div>` : ''; };
+// before : précision affichée avant la date (section d'un projet)
+export const itemDateHtml = (it, before = '') => { const d = itemDate(it); return d.text ? `<div class="row-date">${before ? `<b>${esc(before)}</b> · ` : ''}<span class="${d.late ? 'late' : ''}">${d.label} ${d.text}</span></div>` : ''; };
 // Date de création à droite du titre, dans la fiche
 export const createdTag = it => { const t = fmtShort(it.created_at); return t ? `<span class="ed-date">Créé ${t}</span>` : ''; };
 export function fmtDur(m) {
