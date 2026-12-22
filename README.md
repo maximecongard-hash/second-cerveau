@@ -280,6 +280,7 @@ Choix assumés, faibles pour un usage entre comptes de confiance :
 | `supabase/functions/brain/` | la fonction unique |
 | `raccourcis/`, `widget/` | raccourcis iOS signés et leur script ; widget Scriptable |
 | `scripts/check.py` | vérifications avant un commit |
+| `ARCHITECTURE.md` | comment l'app est construite |
 | `AGENTS.md`, `CLAUDE.md` | consignes pour les agents de code |
 
 ### Tester en local

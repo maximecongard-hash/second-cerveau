@@ -1,38 +1,7 @@
-# AGENTS.md — Second Cerveau
+# AGENTS.md — règles de travail
 
-Instructions pour les agents de code (Claude Code, Codex, Cursor…) qui travaillent sur ce dépôt.
-Le README s'adresse à l'utilisateur final ; ce fichier s'adresse à l'agent.
-
-## Le projet en bref
-
-PWA personnelle de type « second cerveau », pensée d'abord pour l'iPhone installé en plein écran.
-L'app est organisée en **modules** affichés dans une barre latérale :
-
-- **Organisation** (`gtd`) : capture rapide (app, raccourcis iOS, partage), tri de l'Inbox, prochaines actions
-  par contexte, projets, planification de la journée (Top 3, agenda), revues du soir et hebdo.
-- **Agenda** (`agenda`) : grille horaire jour / semaine. Ne possède aucun kind : il lit tous les éléments datés
-  avec une heure et place les tâches via `setField()` du cœur (routé vers le module propriétaire).
-  `dnd.js` : glisser-déposer et redimensionnement des créneaux (pointer events, attributs `data-drag`, `.ag-rs`).
-  `apple.js` : événements de Calendrier (table `events`, lecture seule, cache localStorage à part des éléments)
-  et lien d'abonnement ICS (groupe Réglages > iPhone et Calendrier, hook `accessSettings`).
-- **Notes** (`notes`) : notes Markdown, signets (`bookmark`, statut `active` = à lire, `done` = lu), épinglés.
-  Reliés aux tâches et projets par les liens du cœur.
-- **Sport** (`sport`, désactivé par défaut) : séances en blocs (course, vélo, natation, rando : presets et cibles propres à chaque sport) et en exercices
-  (renfo, mobilité : séances types, bibliothèque par groupe, exercices chronométrés `time` en secondes), modèles, semaines types, mode direct (chrono, minuteur de repos), historique et progression.
-  Kinds `workout` (séance), `workout_tpl` (modèle), `program` (semaine type). Le contenu vit dans la colonne `meta` (jsonb) :
-  `{ sport, goal, blocks | exercises, result, tpl, manualDur }` (détail en tête de `js/modules/sport/model.js`). L'Agenda place
-  les séances comme des tâches via les hooks `schedulable` et `createAt`. Fichiers : `model.js` (données, estimations, export texte),
-  `editor.js`, `views.js`, `live.js`, `programs.js`, `stats.js`, `exercises.js`. Prévu ensuite : suivi COROS via Strava, envoi à la montre.
-- **Courses** (`courses`, désactivé par défaut) : banque de recettes. Kind `recipe` : étapes dans `body`, tags dans `tags` (Rapide, Batch cooking en raccourcis), favori dans `pinned`, durée dans `duration_min`, `meta` = `{ servings, seasons, ingredients: [{ id, qty, unit, name }] }` (`seasons` vide = toute l'année, saison courante calculée par `seasonOf()`). Liste de courses : kind `shop_item` (nom dans `title`, `status` active / done, `meta` = `{ qty, unit, aisle, stage, price, pqty, punit, store }` (prix de promo : `unitPrice()` le ramène au kg, au litre ou à la pièce, `promoText()` l'affiche), rayon deviné par `guessAisle()`). Fichiers : `model.js` (saisons, `parseIngredient`, rayons), `views.js`, `editor.js`, `starters.js` (recettes de départ, utilisées par `seedDemo` seulement). Foyer : kind `foyer` (`foyer.js`), racine partageable dont dépendent recettes et produits (`parent_id`) ; un seul partage couvre tout. Panier (`panier.js`) : sélection `S.ui.rcSel`, page `#/panier` (parts, fusion par `productKey()`, tri « Déjà là / Acheter »), envoi via `addShop()` de `shop.js` (fusion des quantités, `meta.from` = recettes d'origine) ; le placard (`S.prefs.rcHave`, clés de produit) est pré-coché la fois suivante.
-  Écriture par l'agent : `scripts/brain-write.sh [--dry] fichier.json` ajoute des recettes dans le foyer avec le compte agent (même `.env.local` que `brain-read.sh`) ; la base n'autorise que ce qui est partagé en « Peut modifier ».
-- **Bibliothèque** (`library`, désactivé par défaut) : les livres. Kind `book` (détail en tête de `js/modules/library/model.js`).
-
-Autres repères :
-
-- Plusieurs comptes (0.11), inscriptions désactivées côté Supabase : l'administrateur (`profiles.is_admin`, le premier compte créé) ajoute les comptes via la fonction `brain`, route `add-user`. Chaque compte a ses données ; on se rejoint par le partage de projets / tâches / notes.
-- Données synchronisées avec Supabase, l'app fonctionne hors ligne (localStorage + service worker).
-- Interface et textes **en français**, tutoiement dans le README, ton calme et sans culpabilisation dans l'app.
-- Version courante : `VERSION` dans `js/core/config.js`.
+Comment travailler sur ce dépôt, pour tout agent de code. À lire avant de modifier quoi que ce soit.
+Comment l'app est construite : [ARCHITECTURE.md](ARCHITECTURE.md). Installation et usage : [README.md](README.md).
 
 ## Stack et contraintes
 
@@ -43,170 +12,64 @@ Autres repères :
 - Cible principale : Safari iOS (PWA standalone). Tester aussi Chrome desktop (barre latérale fixe sur grand écran).
   Prévoir `env(safe-area-inset-*)`.
 
-## Lancer l'app
+## Règles à ne pas casser
 
-Les modules ES imposent un serveur HTTP (pas de `file://`). Depuis la racine du dépôt :
+Le pourquoi et le détail sont dans ARCHITECTURE.md, chapitre 3.
+
+- Le cœur n'importe jamais un module ; un module n'importe jamais un autre module. `state.js` n'importe rien.
+- Écrire une donnée par `newItem()` + `saveItem()`, ou `patch()`. Jamais directement dans `S.items`.
+- Tout texte de l'utilisateur passe par `esc()` ou `md()`.
+- Clics et formulaires par `data-act` et `data-form`, pas d'écouteur par élément.
+- Dates du jour par `today()` et `ymd()`, jamais `toISOString()`.
+- Action destructive : `toast(message, annuler)`.
+
+## Lancer et tester
 
 ```bash
 python3 -m http.server 5173
 ```
 
-Puis ouvrir :
-
-- Le mode démo (`?demo=1`) a été supprimé (0.36.0) : il n'était plus à jour. Tester avec le compte agent (voir « Accès de l'agent aux données ») : lectures libres, écritures de test seulement sur des éléments marqués « TEST agent », mis à la corbeille ensuite. Ne jamais saisir le mot de passe de l'agent dans le navigateur : l'utilisateur se connecte lui-même dans le volet.
-- `http://localhost:5173/` : mode normal, demande une connexion Supabase.
-
-Le service worker ne s'enregistre qu'en HTTPS : en local, pas de cache à vider.
-
-Avant un commit : `python3 scripts/check.py` (`SHELL`, imports et noms exportés, syntaxe, version, numéro de schéma).
-Il n'y a pas de tests automatisés de l'interface : vérifier à la main dans le navigateur (compte agent), en largeur
-mobile (~390 px) et en mode sombre, puis regarder la console (une erreur d'import casse toute l'app).
-
-## Fichiers
-
-| Chemin | Rôle |
-|---|---|
-| `index.html` | coquille : `#app`, feuille modale `#sheet`, `#toast`, scripts |
-| `styles.css` | styles et tokens de couleur (`:root` + `prefers-color-scheme: dark`) |
-| `config.js` | URL et clé **publique** Supabase (`window.SC_CONFIG`) |
-| `js/main.js` | point d'entrée : importe le cœur, puis les modules (ordre = ordre par défaut de la barre), puis `init()` |
-| `js/core/` | cœur commun, voir ci-dessous |
-| `js/modules/<id>/` | un dossier par module (`gtd`, `agenda`, `notes`, `sport`, `courses`) |
-| `sw.js` | cache de la version : tous les fichiers de l'app viennent de là (jamais de mélange de versions), mise à jour d'un bloc à l'installation d'un nouveau `sw.js`. Liste `SHELL` de tous les fichiers |
-| `manifest.webmanifest`, `manifest-papier.webmanifest`, `icons/` | installation sur l'écran d'accueil ; deux icônes au choix (Encre par défaut, Papier), sources SVG dans `icons/src/`, choix appliqué par `applyIcon()` de `util.js` |
-| `supabase/schema.sql` | toute la base, idempotent : seul fichier SQL, à coller pour installer comme pour mettre à jour |
-| `supabase/functions/brain/index.ts` | fonction unique, déployée à la main par l'utilisateur, « Verify JWT » désactivé. Routes `ping`, `calendrier?token=`, `reminders` (secret du cron, ou essai connecté), `add-user` (vérifie lui-même l'administrateur). URL et clés lues dans l'environnement |
-| `scripts/check.py` | vérifications sans dépendance, à lancer avant un commit |
-
-### Cœur (`js/core/`)
-
-| Fichier | Rôle |
-|---|---|
-| `config.js` | `VERSION`, `SCHEMA_VERSION`, `CFG`, `DEMO`, client `sb` (délai de 30 s sur `/rest/v1/`), clé localStorage |
-| `state.js` | état partagé `S`, `DEFAULT_PREFS`, `ITEM_DEFAULTS` (colonnes et valeurs par défaut, d'où découlent `FIELDS`, `newItem()`, `toRow()`), `TEXT_FIELDS` / `NULLABLE`. Module feuille : n'importe rien |
-| `store.js` | persistance locale, `newItem()`, `saveItem()`, `patch()`, sélecteurs (`ofKind`…) |
-| `sync.js` | synchronisation Supabase, pastille d'état, `checkInstall()` (`brain_status()`) |
-| `modules.js` | registre : `registerModule()`, `VIEWS`, `ACTS`, `FORMS`, ordre et activation des modules |
-| `ui.js` | routage, rendu, barre latérale, feuille modale (`SH`, `sheetHead()`, `openEditor`…), toast + undo |
-| `views.js` | vues communes : recherche, réglages (un groupe ouvert à la fois, `S.ui.fold`, `#/settings/<groupe>`), connexion |
-| `events.js` | écouteurs globaux et actions communes |
-| `util.js` | dates, formats, `esc()`, `md()`, icônes `I`, petits gabarits (`sec`, `empty`) |
-| `images.js` | redimensionnement, upload et URL signées des photos |
-| `links.js` | liens entre éléments de tous les modules : bloc « Liés » des éditeurs, section de page, feuille « Lier à… », `[[wikiliens]]`, épingle |
-| `share.js` | partage : feuille « Partager », `shareBlock()` (éditeur), `shareMeta()` (lignes), `sharedWithMe()`, quitter un partage ; simulé en mode démo |
-| `users.js` | Réglages > Compte (prénom, mot de passe) et > Utilisateurs (ajout par l'administrateur) |
-| `boot.js` | `init()` : restauration, session Supabase, premier rendu |
-
-## Architecture
-
-- **Modules** : chaque module appelle `registerModule({...})` dans son `index.js`. La liste complète des propriétés
-  (`id`, `label`, `home`, `tabs`, `views`, `acts`, `forms`, `kinds`, `editor`, `prefs`, `ui`, `afterSync`, `seedDemo`…)
-  est documentée en tête de `js/core/modules.js`. Modèle minimal : `js/modules/courses/index.js`. Hooks qui laissent un module alimenter
-  les vues du cœur sans import croisé : `schedulable` (placement dans l'Agenda), `endNotify` (`end_at`), `createAt`, `todayRows`, `reviewStep`, `eveningHtml`, `notifSettings`, `accessSettings`
-  (appelés par `fromModules()` / `isSchedulable()` / `notifiesEnd()` de `modules.js`).
-- **Imports** : le cœur ne doit jamais importer un module. Les modules importent le cœur, jamais un autre module.
-  `state.js` reste sans import pour éviter les cycles.
-- **État global unique `S`** : `items` (Map id → item), `prefs`, `dirty` (Map id → champs à envoyer, `null` = ligne entière), `stuck` (lignes refusées par la base), `cursor` de synchro, `ui`.
-  Un module ajoute ses préférences et son état d'affichage via `prefs` / `ui` dans `registerModule`, pas en modifiant `S` au chargement.
-- **Une seule table `items`** pour tout : `kind` (`inbox | task | project | area` pour le GTD, `note | bookmark` pour Notes ;
-  la base accepte tout type en minuscules, un nouveau module n'a pas besoin de migration pour ses kinds),
-  `status` ∈ `active | waiting | someday | done | trashed | clarify`. La hiérarchie passe par `parent_id`
-  (tâche → projet → domaine). La suppression est logique (`status: 'trashed'`). Chaque `kind` appartient à un module
-  (`kinds`, `kindOwner()`, libellé via `kindLabel`).
-- **Partage** (0.11) : table `shares` (élément, propriétaire, invité, droit `edit` | `view`), créée via la fonction `share_item(item, email, role)` qui « touche » l'élément et ses enfants pour que l'invité les reçoive (le curseur de synchro est `updated_at`). Un projet partagé couvre ses tâches (`parent_id`). RLS de `items` : `row_role()` ; `user_id` ne change jamais (trigger), un invité qui modifie renvoie le `user_id` d'origine (`toRow`). Côté client : `live()` / `ofKind()` ne renvoient que **mes** éléments (planification personnelle), `liveAll()` / `ofKindAll()` y ajoutent les éléments reçus (page projet, « Partagés avec moi »). `roleOf()` / `canEdit()` de `store.js` bloquent l'écriture en lecture seule (toast) et l'éditeur désactive ses champs. `sync.js` charge `shares` et `profiles` et retire de l'appareil ce qui n'est plus accessible. Un invité ne peut pas planifier (date, Top 3) un élément qui n'est pas à lui dans ses listes perso.
-- **Liens entre éléments** (0.5) : colonne `links uuid[]`, stockée d'un seul côté et lue dans les deux sens.
-  Toujours passer par `linkedIds()`, `linked()`, `link()`, `unlink()` de `store.js`. `mentionsOf()` donne les
-  éléments qui citent `[[titre]]`, `findByTitle()` résout un wikilien. L'interface commune (bloc « Liés »,
-  section de page, feuille « Lier à… ») est dans `core/links.js` : c'est par là qu'un module montre les éléments
-  d'un autre module, sans l'importer.
-- **Écrire une donnée** : toujours via `newItem()` + `saveItem()` pour un élément neuf, `patch(id, champs)` pour un élément existant.
-  `patch` note les champs modifiés : seuls ceux-là écrasent le serveur. `saveItem(it)` sur un élément existant sans `{ fields }` renvoie la ligne
-  entière et peut écraser un autre appareil. Ne jamais modifier `S.items` à la main.
-- **Routage** : par hash `#/vue/arg`. Une vue est une fonction de `views` qui renvoie `{ title, html }`.
-  `route()` retombe sur la vue d'accueil du premier module actif si la vue est inconnue ou son module désactivé.
-  Rendu groupé par `queueRender()`.
-- **Événements** : délégation globale. Clics via `data-act="…"` (+ `data-id`, `data-v`…) résolus dans `ACTS` ;
-  formulaires via `data-form="…"` dans `FORMS`. Pour une nouvelle action, ajouter l'entrée dans `acts` / `forms`
-  du module, pas d'écouteur par élément.
-- **Échappement** : tout texte utilisateur inséré dans du HTML passe par `esc()`. Le Markdown passe par `md()`.
-- **Undo** : les actions destructives ou de tri affichent `toast(message, undoFn)`.
-- **Feuilles** : en-tête par `sheetHead()`. Les éditeurs enregistrent au fil de la saisie, ils n'ont que « OK » à droite ; « Supprimer » est ajouté en bas par `renderEditor()` (`keepKinds` pour l'éviter).
-- **Démarrage** (`boot.js`) : le cache s'affiche d'abord (`S.uid`, `S.email`), la session se vérifie ensuite. Écran de connexion seulement si la session est réellement invalide, jamais sur une erreur réseau.
-- **Synchro** (`sync.js`) : rien ne part sans session valide (sinon la base répondrait « rien » à une requête sans compte, ce qui ressemblerait à des suppressions).
-  1) envoi des items dirty : lignes partielles relues sur le serveur et fusionnées avec mes champs, puis upsert par lots de 200 ; une ligne refusée va dans `S.stuck`, le reste passe. 2) prefs fusionnées clé par clé contre `S.prefsBase` ; modifier les prefs passe par `savePrefs()` ou `touchPrefs()`.
-  3) pull des lignes dont `updated_at` dépasse le curseur (10 s de recouvrement), sans écraser un item encore dirty. Le curseur ne voit pas une ligne supprimée ailleurs (Corbeille vidée, purge) : une relecture complète aligne le cache sur le serveur au moins une fois par heure (`S.lastFullRead`) et à chaque toucher sur « Synchroniser ». 4) `afterSync()` de chaque module.
-  Une erreur réseau arrête le cycle sans rien perdre. `updated_at` est fixé par un trigger serveur et sert de curseur : ne pas le contourner.
-- **Dates** : chaînes `YYYY-MM-DD` locales via `ymd()`, `today()`, `parseYmd()`, `addDays()` de `util.js`.
-  Pas de `toISOString()` pour une date du jour (décalage de fuseau). Formats d'affichage via les `Intl.DateTimeFormat` `fr-FR` existants.
-
-## Ajouter un module
-
-1. Créer `js/modules/<id>/index.js` avec `registerModule({...})`, découpé comme `gtd` si besoin
-   (`model.js`, `views.js`, `rows.js`, `sheets.js`, `actions.js`).
-2. L'importer dans `js/main.js` (sa position fixe l'ordre par défaut dans la barre).
-3. Ajouter **chaque** nouveau fichier à `SHELL` dans `sw.js` et changer `CACHE`.
-4. Ajouter le module à la liste des tests manuels (pas de données d'exemple).
-5. Si le module stocke de nouveaux champs, suivre la section suivante.
-
-## Objets, liens et partage (schéma 27, version 0.50)
-
-Tous les objets sont des lignes de la table unique `items`, distinguées par `kind`. Deux relations seulement :
-
-- **Rangé dans** (`parent_id`) : domaine (`area`) > projet > action, section, frise (`plog`), créneau (`work`), note… à toutes les profondeurs. Une note peut être rangée dans un projet ou une action. Un partage **emporte tout ce qui est rangé dedans**. Le propriétaire d'un élément est aussi propriétaire de ce qu'un invité y range.
-- **Lié à** (`links`, tableau d'identifiants stocké d'un seul côté, lu dans les deux sens par `linkedIds`) : un élément lié directement à un élément partagé (ou à ce qui y est rangé) est partagé aussi, avec le même droit (« modifier » au plus). **Un seul saut** : le lien d'un lien ne suit pas. Un lien posé depuis l'élément d'un autre propriétaire n'ouvre rien (sinon on s'ouvrirait un élément caché en le liant depuis sa propre note). Les `[[ ]]` du texte ne partagent rien.
-
-Règles côté serveur : `tree_role`, `row_role(id, parent, user, links)`, `parent_ok` dans `supabase/schema.sql` ; côté app : `roleOf` dans `js/core/store.js` (mêmes règles, à garder en phase). Ranger un élément dans un parent demande le droit de modifier ce parent. Le trigger `touch_related` et `share_item` « touchent » les lignes ouvertes pour que l'invité les reçoive à la synchro incrémentale.
-
-Tout se partage (fiches action, projet, domaine, note, signet, livre, séance) sauf ce qui passe par le foyer (`recipe`, `shop_item`, `week_dish`) et les morceaux d'un projet (`section`, `plog`), qui suivent leur projet. La feuille Partager affiche ce qui part avec l'élément (`goesWith` dans `share.js`).
-
-Ce que reçoit l'invité est à part dans ses écrans : Notes (filtre « Les miennes / Partagées » et section « Partagées avec moi »), Signets et Bibliothèque (section), Actions (onglet « Reçues »), Projets (« Partagés avec moi »). Dans son Agenda et son Aujourd'hui : seulement ce qui lui est partagé directement (`forMe`, `myAgendaItems` dans `share.js`), avec le prénom de la personne sur le créneau ; une action reçue par un projet ou un domaine n'y va pas, sauf si elle lui est confiée.
-
-**Confier une action (schéma 28, version 0.51).** Seul le propriétaire confie, depuis la fiche (« Confiée à », feuille `openAssign` dans `share.js`). `meta.assignee` = compte qui reçoit, `meta.assign_note` = un mot facultatif, `meta.assign_share` = le partage direct (droit « modifier ») a été créé en confiant ; il est retiré si l'action est reprise ou confiée à quelqu'un d'autre. Côté propriétaire : l'action quitte « À faire » et « Agenda » de la page Actions pour l'onglet « Délégué » (section « Confiées », pastille « → Léa ») ; elle reste dans sa grille Agenda. Côté personne : `forMe` est vrai, donc l'action va dans son Agenda si elle est datée ; sans date et pas encore vue, elle est en tête de son Inbox (« Confiées par … », compte dans la pastille de l'Inbox) jusqu'au bouton « Vu », qui l'ajoute à sa pref `assignSeen` (rien n'est écrit sur l'action d'autrui) ; ensuite dans Actions › Reçues, section « Confiées à moi ». Notifications : le trigger `queue_notice` remplit la table `notices` (sans règle d'accès, lue seulement par la fonction) quand une action est confiée et quand quelqu'un d'autre que le propriétaire termine une action confiée ; la route `reminders` de la fonction `brain` les envoie chaque minute (`sendNotices`), un avis de plus d'un jour ne part plus, la purge de nuit efface ceux de plus de 30 jours.
-
-Test : `python3 scripts/test-partage.py` (compte agent propriétaire, compte de test invité, `BRAIN_TEST_EMAIL` / `BRAIN_TEST_PASSWORD` dans `.env.local`), éléments « TEST partage » mis à la corbeille à la fin.
-
-## Changer le modèle de données
-
-Une nouvelle colonne demande **toutes** ces étapes :
-
-1. Dans `supabase/schema.sql`, le seul fichier SQL : ajouter à `create table` **et** un `add column if not exists`,
-   pour monter depuis n'importe quelle version. Tout y reste idempotent : il doit pouvoir être relancé sans risque.
-2. Augmenter le numéro dans `brain_status()` de `schema.sql` et `SCHEMA_VERSION` dans `js/core/config.js` : l'app signale alors le retard elle-même.
-3. Dans `js/core/state.js` : ajouter le champ à `ITEM_DEFAULTS`, et à `TEXT_FIELDS` / `NULLABLE` si besoin.
-
-L'agent ne peut pas exécuter le SQL sur Supabase : il le prépare et dit à l'utilisateur de recoller `schema.sql` dans le SQL Editor.
+- Ouvrir `http://localhost:5173/` et se connecter avec le compte agent : **l'utilisateur saisit lui-même le mot de passe**, jamais l'agent.
+- Écritures de test seulement sur des éléments marqués « TEST agent », mis à la corbeille ensuite. Ne jamais tester sur le compte réel.
+- Pas de tests automatisés de l'interface : vérifier à la main en largeur mobile (~390 px), en clair et en sombre, puis lire la console (une erreur d'import casse toute l'app).
+- Partage : `python3 scripts/test-partage.py` (compte agent et compte de test `BRAIN_TEST_EMAIL` / `BRAIN_TEST_PASSWORD` dans `.env.local`).
+- Avant chaque commit : `python3 scripts/check.py`.
 
 ## Publier une nouvelle version
 
 L'app se sert depuis le cache de sa version : **sans nouvelle version, personne ne reçoit les changements.**
 
-- Changer `VERSION` dans `js/core/config.js` et `CACHE` dans `sw.js` (`sc-0.20.0` → `sc-0.20.1`…). Le numéro reste écrit dans `sw.js` : c'est la modification de ce fichier qui déclenche la mise à jour sur iOS.
-- Lancer `python3 scripts/check.py` : il vérifie que les deux concordent et que `SHELL` liste tous les fichiers de `js/`.
+1. Changer `VERSION` dans `js/core/config.js` **et** `CACHE` dans `sw.js`.
+2. Ajouter chaque nouveau fichier de `js/` à `SHELL` dans `sw.js`.
+3. Lancer `python3 scripts/check.py`, qui vérifie les deux.
+4. Fusionner dans `main` : GitHub Pages met en ligne.
 
-## Accès de l'agent aux données (compte agent)
+Ce que l'agent ne peut pas faire lui-même, à préparer puis à demander à l'utilisateur :
 
-L'agent a un compte Brain dédié, distinct de celui de l'utilisateur. Il ne voit et n'écrit que ce que l'utilisateur lui partage dans Brain.
-Identifiants dans `.env.local` à la racine (`BRAIN_AGENT_EMAIL`, `BRAIN_AGENT_PASSWORD`), ignoré par git : ne jamais les afficher, les recopier ni les committer.
+- **Schéma changé** : recoller `supabase/schema.sql` dans le SQL Editor (étapes dans ARCHITECTURE.md, chapitre 11).
+- **Fonction `brain` changée** : la redéployer. L'adresse se fixe à la création et distingue les majuscules : une fonction créée « Brain » répond 404 sur `/brain`, il faut la supprimer et la recréer.
+- **Raccourcis changés** (ou `capture()`, adresse, clé publique) : `python3 raccourcis/build.py` sur Mac, puis réinstaller sur l'iPhone.
+- **Widget changé** : recopier son code dans Scriptable.
 
-- **Lire** : `scripts/brain-read.sh [since ISO8601]` écrit en JSON tous les éléments partagés avec le compte agent (hors corbeille). Ex. lister les tâches d'un projet : filtrer sur `kind`, `status`, `parent_id`.
-- **Écrire** : `scripts/brain-write.sh [--dry] fichier.json` ajoute des recettes (ou des produits `shop_item`) dans le foyer. Format du fichier en tête du script. Toujours un `--dry` d'abord, montrer le résultat à l'utilisateur, puis écrire. Une recette au titre déjà présent est ignorée.
-- **Projets** : `brain-write.sh` ajoute aussi des actions, sections (`kind: section`, `sup`) et entrées de frise (`kind: plog`, `meta.types` parmi `feature | code | fix | design`) à un projet existant (`"project": "<titre>"`, partagé en « Peut modifier »), et coche des actions (`"done": "<titre>"`). Format en tête du script. Projet absent : il n'est pas créé, demander à l'utilisateur.
-- **Statut agent (schéma 24)** : table `agent_grants` (un seul compte agent par propriétaire). Une fois désigné dans le SQL Editor (requête en commentaire dans `schema.sql`, section 7), `row_role` lui donne le droit `edit` sur tous les éléments du propriétaire : lecture et écriture partout, pas de suppression définitive (corbeille seulement), ni réglages, clés ou abonnements. Retirable à tout moment (`delete from agent_grants`). `brain-write.sh` sait aussi ranger une action existante (`"move"` + `"section"`). Les droits par partage restent valables en plus.
-- **Tout modifier** : `brain-write.sh` accepte aussi `{"op":"create"|"update"|"trash", …}` sur n'importe quel `kind` (note, signet, séance, tâche, projet…) : créer, modifier des champs (`set`, `meta` fusionné), mettre à la corbeille (jamais de suppression définitive). Format en tête du script ; toujours `--dry` d'abord.
-- Fichiers temporaires (JSON de recette, sorties) dans le dossier scratchpad, pas dans le dépôt.
-- Les droits sont ceux du partage : lecture seule ou « Peut modifier », imposés par la base (RLS). Un refus veut dire que l'élément n'est pas partagé en écriture : le dire à l'utilisateur, ne pas contourner.
-- Ne jamais tester sur le compte réel de l'utilisateur ni modifier ses données sans demande ; pour l'interface, voir « Tester » plus haut (compte agent, éléments marqués « TEST agent »).
+## Compte agent
+
+L'agent a son propre compte Brain, avec accès en lecture et en écriture aux éléments du propriétaire (droits : ARCHITECTURE.md, chapitre 7).
+Identifiants dans `.env.local` (`BRAIN_AGENT_EMAIL`, `BRAIN_AGENT_PASSWORD`), ignoré par Git : ne jamais les afficher, les recopier ni les committer.
+
+- **Lire** : `scripts/brain-read.sh [since ISO8601]` donne en JSON tous les éléments accessibles, hors corbeille. Filtrer ensuite sur `kind`, `status`, `parent_id`.
+- **Écrire** : `scripts/brain-write.sh [--dry] fichier.json`. **Toujours `--dry` d'abord**, montrer le résultat, écrire après accord. Le format complet est en tête du script :
+  - recettes et produits dans le foyer (par défaut) ;
+  - dans un projet existant (`"project": "titre"`) : actions, sections, frise, cocher (`done`), ranger (`move`) ;
+  - n'importe quel élément : `"op": "create" | "update" | "trash"`.
+- Projet absent : ne pas le créer, demander à l'utilisateur.
+- Refus de la base : l'élément n'est pas accessible en écriture. Le dire, ne pas contourner.
+- Ne rien modifier sans demande. Fichiers temporaires dans le scratchpad, pas dans le dépôt.
 
 ## Sécurité
 
-- `config.js` ne contient que la clé **publishable**. Ne jamais y mettre, ni committer, une clé `service_role` / secret.
-- Toute nouvelle table : `enable row level security` + politique `user_id = auth.uid()` (les éléments partagés passent par `row_role()`, voir Partage). `profiles` ne laisse modifier que `name` (grant par colonne) ; `is_admin` ne se change que dans le SQL Editor. La clé `service_role` n'existe que dans la fonction `brain`, jamais dans l'app.
-- Les raccourcis iOS passent par la fonction `capture()` (security definer, clé d'accès dans `capture_tokens`, comptée par `use_token()`) et ne peuvent
-  qu'ajouter dans l'Inbox. Seules autres portes `anon`, toutes derrière un secret : `sync_events()` (clé d'accès,
-  remplace la copie des événements de Calendrier dans `events`), `widget_today()` (clé d'accès, résumé du jour) et `calendar_feed()` (jeton de `calendar_tokens`,
-  lecture des créneaux pour le flux ICS). Ne pas élargir ce que l'accès `anon` peut faire au-delà.
-- Le bucket `captures` est privé ; les images s'affichent via URL signée (`js/core/images.js`).
-- Ne jamais afficher ni recopier une clé d'accès ou un lien de calendrier réel dans le code, les logs ou les commits.
+- Jamais de clé `service_role` ni de secret dans le dépôt ; `config.js` ne contient que la clé publique.
+- Jamais de clé d'accès ni de lien de calendrier réel dans le code, les sorties ou les commits.
+- Toute nouvelle table a ses règles d'accès (RLS). Ne pas élargir ce qu'on peut faire sans compte (ARCHITECTURE.md, chapitre 10).
 
 ## Style de code
 
@@ -245,9 +108,57 @@ https://claude.ai/artifact/GDJhpTebTDvzqBzd2wZQ3g
 - Le surligneur ne s'anime que sur la classe `.hl.draw` : le rendu reconstruit le DOM à chaque changement,
   une animation permanente rejouerait à chaque saisie.
 
-## Git
+## Git et branches
 
-- Branche principale : `main`, remote `origin` sur GitHub. Les grosses évolutions passent par une branche `feat/…` et une PR.
-- Messages de commit courts, en français, à l'impératif ou sous forme de titre (« Phase 1 : app en modules… »).
-- Ne pas committer `.DS_Store`.
-- Ne committer ou pousser que sur demande.
+Méthode : **GitHub Flow**. `main` est la seule branche permanente et correspond à ce qui est en ligne. Tout le reste est une branche courte, fusionnée par une PR puis supprimée.
+
+### Nom : `type/sujet-court`
+
+Minuscules, sans accent ni espace, mots séparés par des tirets, 2 à 4 mots. Exemple : `feat/courses-photo`.
+
+| Type | Pour | Nouvelle version (`VERSION` et `CACHE`) |
+|---|---|---|
+| `feat/` | nouvelle fonction ou changement visible | oui, le 2e chiffre : 0.51.0 → 0.52.0 |
+| `fix/` | correction de bug | oui, le 3e chiffre : 0.51.0 → 0.51.1 |
+| `refactor/` | réécriture sans effet visible | oui, le 3e chiffre |
+| `docs/` | documentation seule | non |
+| `chore/` | outils, scripts, ménage | non, sauf si un fichier servi par l'app change |
+| `release/x.y.z` | réunir plusieurs branches dans une même version | oui, le numéro de la branche |
+
+Une branche créée automatiquement par un outil (`claude/…`) est renommée avant d'être poussée.
+
+### Déroulé
+
+1. **Partir de `main` à jour** : `git switch main && git pull`, puis `git switch -c type/sujet`.
+2. **Un seul sujet par branche.** Un autre sujet en cours de route : une autre branche.
+3. **Committer** par petites étapes cohérentes, après `python3 scripts/check.py`.
+4. **Pousser et ouvrir une PR** vers `main` : ce qui change, ce qui a été testé, ce qui ne l'a pas été, ce que l'utilisateur doit faire (schéma, fonction `brain`, raccourcis).
+5. **Fusionner avec l'accord de l'utilisateur**, par un commit de fusion (« Create a merge commit »). Fusionner met en ligne.
+6. **Supprimer la branche** juste après, sur GitHub et en local, avec son dossier de travail (worktree) s'il y en a un.
+
+### Interdits
+
+- Committer ou pousser directement sur `main`.
+- Forcer un envoi (`push --force`) sur `main` ou sur une branche partagée.
+- Réutiliser une branche déjà fusionnée : en créer une nouvelle.
+- Supprimer une branche sans avoir vérifié que `git log main..branche` est vide.
+
+### Commits
+
+- Messages courts, en français.
+- Committer, pousser et fusionner seulement sur demande.
+- À chaque commit, mettre à jour le projet « App Brain » dans Brain (actions et frise).
+
+## Tenir la documentation à jour
+
+Chaque information a une seule place :
+
+| Quoi | Où |
+|---|---|
+| ce qu'est l'app, modules, par où commencer | CLAUDE.md |
+| comment c'est construit | ARCHITECTURE.md, dans le même commit que le code |
+| comment travailler | AGENTS.md |
+| ce qui reste à faire ou à tester, historique des versions | projet « App Brain » dans Brain (actions et frise) |
+| installation et usage | README.md |
+
+Pas d'historique ni de numéro de version dans CLAUDE.md, AGENTS.md et ARCHITECTURE.md.
