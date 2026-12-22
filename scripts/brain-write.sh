@@ -8,6 +8,8 @@
 #   « kind » vaut recipe par défaut (shop_item possible). Une recette dont le titre existe déjà dans le foyer est ignorée.
 #   Projet : ajouter "project": "<titre du projet>" (il doit exister et être partagé en « Peut modifier »). Puis :
 #     action  {"project":"P","title":"…","section":"Sport"}          (kind task par défaut ; section optionnelle)
+#     confier {"project":"P","title":"…","section":"Sport","body":"…","assign":"mot facultatif"}   (ou "assign": true)
+#             l'action appartient au compte agent, est rangée dans le projet et confiée à son propriétaire : elle arrive en tête de son Inbox
 #     section {"project":"P","kind":"section","title":"…","sup":"Section parente"}
 #     frise   {"project":"P","kind":"plog","title":"…","body":"recap","meta":{"types":["feature","fix"],"date":"2026-11-08","version":"0.28.0"}}
 #             types : feature | code | fix | design (plusieurs possibles)
@@ -115,6 +117,7 @@ for r in items:
             continue
         kind = r.get("kind", "task")
         meta = dict(r.get("meta") or {})
+        assign = r.pop("assign", None)
         sec = r.pop("section", None); sup = r.pop("sup", None)
         for key, name in (("sec", sec), ("sup", sup)):
             if name:
@@ -128,6 +131,11 @@ for r in items:
             if bad: errors.append(f"Type de frise inconnu : {bad}"); continue
         parent = proj["id"]
         user = proj["user_id"]
+        if assign:  # seul le propriétaire d'une action la confie : elle est créée au nom de l'agent
+            if kind != "task": errors.append(f"Seule une action se confie : {title}"); continue
+            if user == os.environ["UID_AGENT"]: errors.append(f"« {pname} » appartient à l'agent : personne à qui confier"); continue
+            meta.update(assignee=user, assign_note=assign if isinstance(assign, str) else None)
+            user = os.environ["UID_AGENT"]
         extra = {"meta": meta} if meta else {}
     else:  # recettes et produits : foyer
         if not foyer:
@@ -152,7 +160,7 @@ nd=$(printf '%s' "$rows" | python3 -c 'import json,sys;d=json.load(sys.stdin);pr
 skipped=$(printf '%s' "$rows" | python3 -c 'import json,sys;print(", ".join(json.load(sys.stdin)["skipped"]))')
 [ -n "$skipped" ] && echo "Ignorés (déjà là, introuvables ou sans titre) : $skipped" >&2
 if [ "$DRY" = 1 ]; then
-  printf '%s' "$rows" | python3 -c 'import json,sys;d=json.load(sys.stdin);[print("-", r["kind"], r["title"]) for r in d["rows"]];[print("- cocher", x["title"]) for x in d["done"]];[print("- ranger", x["title"], "->", x["section"]) for x in d["moved"]];[print("- modifier", x["title"], ":", json.dumps(x["set"], ensure_ascii=False)) for x in d["updates"]]'
+  printf '%s' "$rows" | python3 -c 'import json,sys;d=json.load(sys.stdin);[print("-", r["kind"], r["title"], "(confiée)" if (r.get("meta") or {}).get("assignee") else "") for r in d["rows"]];[print("- cocher", x["title"]) for x in d["done"]];[print("- ranger", x["title"], "->", x["section"]) for x in d["moved"]];[print("- modifier", x["title"], ":", json.dumps(x["set"], ensure_ascii=False)) for x in d["updates"]]'
   echo "$n à ajouter, $nd à cocher, $nm à ranger, $nu à modifier (--dry : rien écrit)"; exit 0
 fi
 [ "$n" -gt 0 ] || [ "$nd" -gt 0 ] || [ "$nm" -gt 0 ] || [ "$nu" -gt 0 ] || { echo "Rien à faire"; exit 0; }
