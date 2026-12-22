@@ -170,8 +170,7 @@ function settingsGroups() {
     [['account', [I.user, 1, 'Compte', () => `<span class="sync ${syncClass()}"></span>${{ ok: 'À jour', busy: 'En cours', off: 'Hors ligne', err: 'À regarder' }[syncClass()]}`, accountBody]],
       admin && ['users', [I.users, 5, 'Utilisateurs', () => Object.keys(S.people).length, usersSettings]]],
     [['modules', [I.grid, 1, 'Modules', () => { const n = enabledModules().length; return `${n} actif${n > 1 ? 's' : ''}`; }, modulesBody]], ...mods],
-    [['notif', [I.bell, 2, 'Notifications', () => PUSH_LABEL[pushState()], notifBody]],
-      ['iphone', [I.phone, 6, 'iPhone et Calendrier', () => '', iphoneBody]],
+    [['iphone', [I.phone, 6, 'iPhone et Calendrier', () => '', iphoneBody]],
       ['icon', [I.image, 5, 'Icône', () => iconChoice().label, iconSettings]]],
     [['data', [I.save, 6, 'Données', () => (S.stuck.size ? `Non envoyés : ${S.stuck.size}` : trash ? `Corbeille : ${trash}` : ''), dataBody]],
       admin && ['install', [I.checkCircle, 3, 'Installation', installLabel, installBody]]]
@@ -181,18 +180,20 @@ const PUSH_LABEL = { on: 'Activées', off: 'Désactivées', denied: 'Refusées',
 // Raccourcis du haut : fond d'écran, notifications, puis ceux des modules (settingsTile)
 function settingsTiles() {
   const off = S.prefs.scene === 'off', push = pushState();
-  const tile = ({ icon, label, value, on, act }) => {
+  const tile = ({ icon, label, value, on, act, href }) => {
     const inner = `${icon}<span><b>${label}</b><small>${value}</small></span>`;
-    return act ? `<button class="set-tile ${on ? 'on' : ''}" data-act="${act}" role="switch" aria-checked="${!!on}">${inner}</button>` : `<a class="set-tile" href="#/settings/notif">${inner}</a>`;
+    return act ? `<button class="set-tile ${on ? 'on' : ''}" data-act="${act}" role="switch" aria-checked="${!!on}">${inner}</button>` : `<a class="set-tile" href="${href}">${inner}</a>`;
   };
   return `<div class="set-tiles">
     <a class="set-tile hero ${off ? 'off' : ''}" href="#/settings/scene">${off ? I.image : '<canvas data-decor aria-hidden="true"></canvas>'}<span><b>${off ? 'Sans fond' : DECORS[decorId()].nom}</b><small>Fond d’écran · ta semaine ${seriousness().score} / 100</small></span></a>
-    ${[{ icon: I.bell, label: 'Notifications', value: PUSH_LABEL[push], on: push === 'on', act: { on: 'push-off', off: 'push-on' }[push] }, ...fromModules('settingsTile')].map(tile).join('')}
+    ${[{ icon: I.bell, label: 'Notifications', value: PUSH_LABEL[push], on: push === 'on', href: '#/settings/notif' }, ...fromModules('settingsTile')].map(tile).join('')}
   </div>`;
 }
 VIEWS.settings = arg => {
   const groups = settingsGroups();
-  const page = arg === 'scene' ? [null, 0, 'Fond d’écran', null, sceneBody] : new Map(groups.flat()).get(arg);
+  // Notifications n'a pas de ligne dans la liste : elle s'ouvre par le raccourci du haut
+  const pages = new Map([...groups.flat(), ['notif', [I.bell, 2, 'Notifications', () => PUSH_LABEL[pushState()], notifBody]]]);
+  const page = arg === 'scene' ? [null, 0, 'Fond d’écran', null, sceneBody] : pages.get(arg);
   if (page) return { title: page[2], back: ['#/settings', 'Réglages'], html: `<div class="set-page">${page[4]()}</div>` };
   const row = ([id, [icon, tint, title, value]]) => `<a class="set-row" href="#/settings/${id}"><span class="set-icon" style="background:var(--cover-${tint})">${icon}</span><span class="set-label">${esc(title)}</span><span class="set-value">${value()}</span><span class="chev">${I.right}</span></a>`;
   return {
