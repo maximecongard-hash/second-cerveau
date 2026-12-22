@@ -17,7 +17,8 @@ import { S, DEFAULT_PREFS } from './state.js';
 //   row(it), searchable(it)        ligne de résultat de recherche
 //   prefs, ui                      valeurs par défaut ajoutées à S.prefs et S.ui
 //   badge(), menu(), settings()    pastille, entrées du menu ⋯, contenu du groupe du module dans les réglages
-//   settingsMeta                   résumé affiché sous le titre de ce groupe replié
+//   settingsMeta(), tint           valeur affichée à droite de sa ligne dans les réglages, couleur de son icône (--cover-1 à 6)
+//   settingsTile()                 raccourci en haut des réglages : { icon, label, value, on, act }
 //   notifSettings()                HTML ajouté à Réglages > Notifications
 //   accessSettings()               HTML ajouté à Réglages > iPhone et Calendrier
 //   keepKinds                      kinds dont l'éditeur n'a pas de bouton Supprimer (['foyer'])

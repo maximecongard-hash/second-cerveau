@@ -1,5 +1,5 @@
 import { sb } from './config.js';
-import { I } from './util.js';
+import { switchBtn } from './util.js';
 import { S } from './store.js';
 import { ACTS } from './modules.js';
 import { render, toast } from './ui.js';
@@ -74,20 +74,22 @@ export async function clearShown() {
   } catch { /* pas pris en charge */ }
 }
 
+// 'on' | 'off' | 'denied' (refusées dans l'iPhone) | 'none' (app non installée ou appareil trop ancien)
+export function pushState() {
+  if (!supported()) return 'none';
+  if (S.ui.pushSub === undefined) { S.ui.pushSub = null; checkSub(); }
+  return pushOn() ? 'on' : Notification.permission === 'denied' ? 'denied' : 'off';
+}
 export function pushSettings() {
-  let body;
-  if (!supported()) body = `<div class="muted small pad">${installed() ? 'Cet appareil ne prend pas en charge les notifications (iOS 16.4 ou plus requis).' : 'Pour recevoir les notifications, installe d’abord l’app : Safari > Partager > Sur l’écran d’accueil, puis ouvre-la depuis son icône.'}</div>`;
-  else {
-    if (S.ui.pushSub === undefined) { S.ui.pushSub = null; checkSub(); }
-    const on = pushOn();
-    body = `<div class="kv"><span>${I.bell} Sur cet appareil</span><span class="muted">${on ? 'activées' : Notification.permission === 'denied' ? 'refusées' : 'désactivées'}</span></div>
-      <div class="muted small pad">${on ? 'Les tâches avec un rappel t’envoient une notification à l’heure choisie, même app fermée.'
-        : Notification.permission === 'denied' ? 'Autorise-les dans Réglages iPhone > Notifications > Brain.'
-        : 'Active-les pour recevoir les rappels de tes tâches, même app fermée.'}</div>
-      <div class="btn-row">${on ? '<button class="btn" data-act="push-test">Envoyer un essai</button><button class="btn" data-act="push-off">Désactiver</button>'
-        : Notification.permission === 'denied' ? '' : '<button class="btn" data-act="push-on">Activer les notifications</button>'}</div>`;
-  }
-  return body;
+  const st = pushState(), on = st === 'on';
+  const why = {
+    none: installed() ? 'Cet appareil ne prend pas en charge les notifications (iOS 16.4 ou plus requis).' : 'Pour recevoir les notifications, installe d’abord l’app : Safari > Partager > Sur l’écran d’accueil, puis ouvre-la depuis son icône.',
+    denied: 'Autorise-les dans Réglages iPhone > Notifications > Brain.',
+    on: 'Les tâches avec un rappel t’envoient une notification à l’heure choisie, même app fermée.',
+    off: 'Active-les pour recevoir les rappels de tes tâches, même app fermée.'
+  }[st];
+  return `<div class="set-group"><div class="kv"><span>Sur cet appareil</span>${st === 'none' || st === 'denied' ? `<span class="muted">${st === 'none' ? 'Indisponibles' : 'Refusées'}</span>` : switchBtn(on, on ? 'push-off' : 'push-on', 'Notifications sur cet appareil')}</div>
+    ${on ? '<button class="set-act" data-act="push-test">Envoyer un essai</button>' : ''}</div><div class="muted small pad">${why}</div>`;
 }
 
 Object.assign(ACTS, {

@@ -106,7 +106,7 @@ Dépôt GitHub > **Settings** > **Pages** > **Deploy from a branch** > `main` / 
 1. Ouvre l'adresse dans **Safari** (seul Safari sait ajouter à l'écran d'accueil et recevoir les notifications) et connecte-toi.
 2. Facultatif : **Réglages** > **Icône**. iOS la fige à l'ajout : pour en changer ensuite, supprime l'app de l'écran d'accueil et ajoute-la de nouveau.
 3. Bouton **Partager** > **Sur l'écran d'accueil** > **Ajouter**, puis ouvre l'app depuis son icône.
-4. **Réglages** > **Notifications** > **Activer les notifications**, **Autoriser**, puis **Envoyer un essai**.
+4. **Réglages** > bouton **Notifications** en haut, **Autoriser**, puis ligne **Notifications** > **Envoyer un essai**.
 5. Les raccourcis et le widget sont en [partie 5](#5-sur-liphone--raccourcis-et-widget).
 
 ### Vérifier

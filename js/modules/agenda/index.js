@@ -125,7 +125,9 @@ registerModule({
   prefs: { agStart: 7, agEnd: 22, agApple: true },
   ui: { agDay: today() },
   settings,
-  settingsMeta: 'Heures · événements',
+  settingsMeta: () => `${S.prefs.agStart} h – ${S.prefs.agEnd} h`,
+  settingsTile: () => { const on = S.prefs.agApple !== false; return { icon: I.calendar, label: 'Calendrier Apple', value: on ? 'Affiché dans l’agenda' : 'Masqué', on, act: 'cal-toggle' }; },
+  tint: 2,
   accessSettings: calendarAccess,
   onChange,
   // après chaque synchro : relit les événements de Calendrier (au plus toutes les 5 minutes)

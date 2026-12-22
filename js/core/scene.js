@@ -113,8 +113,29 @@ function frame(ms) {
 }
 const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
 
+// Aperçus du décor (Réglages) : une image fixe du cœur de la scène, gardée tant que rien ne change
+const previews = new Map();
+function paintPreviews() {
+  for (const el of document.querySelectorAll('canvas[data-decor]')) {
+    const w = el.clientWidth, h = el.clientHeight, d = Math.min(devicePixelRatio || 1, 2), id = decorId();
+    if (!w || !h) continue;
+    const t = contrast(seriousness().score / 100), key = `${id}:${w}x${h}@${d}:${Math.round(t * 50)}`;
+    let img = previews.get(key);
+    if (!img) {
+      const s = Math.max(1, w / 480), decor = DECORS[id], V = { w: w / s, y0: -84, y1: 760, L: decor.phone[0], R: decor.phone[1] + w / s - 390 };
+      img = document.createElement('canvas'); img.width = Math.round(w * d); img.height = Math.round(h * d);
+      const c = img.getContext('2d');
+      for (const p of decor.plans) { c.setTransform(d * s, 0, 0, d * s, 0, d * (h / 2 - 560 * s)); c.save(); (p.fix || p.anim)(c, t, 12, V); c.restore(); }
+      previews.set(key, img);
+    }
+    el.width = img.width; el.height = img.height;
+    el.getContext('2d').drawImage(img, 0, 0);
+  }
+}
+
 // Appelé après chaque rendu de l'app
 export function updateScene() {
+  paintPreviews();
   const on = !!S.user && mode() !== 'off';
   document.body.classList.toggle('scene', on);
   document.body.classList.toggle('scene-nuit', on && !!DECORS[decorId()].nuit);
@@ -130,7 +151,7 @@ export function updateScene() {
 }
 export const sceneDirty = () => { lastScore = 0; };
 
-addEventListener('resize', () => { layerKey = ''; kick(); });
-addEventListener('decor-image', () => { layerKey = ''; kick(); }); // une image du décor vient d'arriver
+addEventListener('resize', () => { layerKey = ''; kick(); previews.clear(); paintPreviews(); });
+addEventListener('decor-image', () => { layerKey = ''; kick(); previews.clear(); paintPreviews(); }); // une image du décor vient d'arriver
 document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
 reduced.addEventListener?.('change', kick);

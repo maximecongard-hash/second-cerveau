@@ -70,7 +70,7 @@ Quatre idées suffisent pour s'y retrouver :
 | `sync.js` | cycle de synchro, pastille d'état, contrôle de l'installation (`checkInstall`) |
 | `modules.js` | registre des modules ; **la liste complète des propriétés d'un module est en tête de ce fichier** |
 | `ui.js` | route, rendu, barre latérale, feuille modale (`openEditor`, `renderEditor`, `sheetHead`), `toast` et annulation |
-| `views.js` | recherche, Réglages, connexion |
+| `views.js` | recherche, Réglages (accueil `settingsGroups`, une page par groupe, raccourcis du haut `settingsTiles`), connexion |
 | `events.js` | écouteurs globaux, liens `#/open/<id>` et `#/settings/<groupe>`, reprise au premier plan |
 | `links.js` | bloc « Liés », feuille « Lier à… », `[[liens]]`, épingle |
 | `share.js` | feuilles « Partager » et « Confier à… », sélecteurs d'éléments reçus (`received`, `forMe`, `myAgendaItems`) |
@@ -133,6 +133,7 @@ Un module alimente les écrans des autres en déclarant une propriété, jamais 
 | `endNotify` | notification à la fin du créneau |
 | `todayRows`, `eveningHtml`, `reviewStep` | ajoute à Aujourd'hui, à la revue du soir, à la revue hebdo |
 | `settings`, `notifSettings`, `accessSettings` | ajoute aux Réglages |
+| `settingsMeta`, `tint`, `settingsTile` | valeur à droite de sa ligne et couleur de son icône dans les Réglages, raccourci en haut de l'accueil |
 | `afterSync`, `onResume` | après chaque synchro, au retour au premier plan |
 
 ### Dates

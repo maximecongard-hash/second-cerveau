@@ -103,7 +103,8 @@ https://claude.ai/artifact/GDJhpTebTDvzqBzd2wZQ3g
   Instrument Sans (`--f-ui`) pour l'interface ; IBM Plex Mono (`--f-mono`) pour les heures, durées, contextes,
   compteurs et en-têtes de section (petites capitales espacées). Polices chargées depuis Google Fonts dans
   `index.html` et mises en cache par `sw.js`.
-- **Formes** : filets fins plutôt que cartes, rayon 8 px maximum, ombres discrètes. Action principale en encre pleine
+- **Formes** : filets fins plutôt que cartes, rayon 8 px maximum, ombres discrètes. Exception validée : les Réglages,
+  en groupes arrondis (14 px) avec icônes en couleur, comme sur l'iPhone. Action principale en encre pleine
   (`.btn.primary`, `.fab`), filtres actifs en encre pleine (`.chip.on`).
 - Le surligneur ne s'anime que sur la classe `.hl.draw` : le rendu reconstruit le DOM à chaque changement,
   une animation permanente rejouerait à chaque saisie.
