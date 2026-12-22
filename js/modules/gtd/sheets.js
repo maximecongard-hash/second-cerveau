@@ -1,4 +1,4 @@
-import { $, esc, I, chip, pickChip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, domain, nowIso, empty } from '../../core/util.js';
+import { $, esc, I, chip, pickChip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, domain, nowIso, empty, createdTag } from '../../core/util.js';
 import { S, meId, isMine, NULLABLE, newItem, saveItem, patch, ofKind, ofKindAll, byTitle } from '../../core/store.js';
 import { uploadImage } from '../../core/images.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast, sheetHead } from '../../core/ui.js';
@@ -209,8 +209,8 @@ function resume(it) {
 function taskEditor(it, fields) {
   const tab = SH.tab || 'quand', run = !!it.timer_started_at, s = spentSec(it), sum = resume(it);
   const body = { quand: tabQuand, ranger: tabRanger, faire: tabFaire, autour: x => tabAutour(x, fields) }[tab](it);
-  return `<div class="ed-title-wrap"><div class="ed-ghost" aria-hidden="true"><span class="${it.focus ? 'hl' : ''}">${esc(it.title) || ' '}</span></div>
-      <textarea class="title-input ed-title" data-f="title" id="f-title" rows="1" placeholder="Nouvelle action" aria-label="Titre" enterkeyhint="done" autocomplete="off">${esc(it.title)}</textarea></div>
+  return `<div class="ed-title-row"><div class="ed-title-wrap"><div class="ed-ghost" aria-hidden="true"><span class="${it.focus ? 'hl' : ''}">${esc(it.title) || ' '}</span></div>
+      <textarea class="title-input ed-title" data-f="title" id="f-title" rows="1" placeholder="Nouvelle action" aria-label="Titre" enterkeyhint="done" autocomplete="off">${esc(it.title)}</textarea></div>${createdTag(it)}</div>
     ${sum ? `<div class="ed-res">${esc(sum)}</div>` : ''}
     <textarea class="notes-input" data-f="body" rows="2" placeholder="Notes" aria-label="Notes">${esc(it.body)}</textarea>${media(it)}
     <div class="ed-tabs">${TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="ed-tab" data-v="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>

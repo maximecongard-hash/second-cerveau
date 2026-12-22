@@ -1138,3 +1138,10 @@ body.scene .tabs { background: color-mix(in srgb, var(--surface) 86%, transparen
 .seg button .seg-n { font: 500 11px var(--f-mono); color: inherit; opacity: .75; }
 /* une ligne-bouton (feuilles Partager, Confier) garde son texte à gauche */
 button.row .row-main { text-align: left; }
+
+/* Date discrète sous le titre (listes) et date de création dans la fiche */
+.row-date { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.row-date.late { color: var(--danger); }
+.ed-title-row { display: flex; align-items: flex-start; gap: 8px; }
+.ed-title-row > .ed-title-wrap, .ed-title-row > .title-input { flex: 1; min-width: 0; }
+.ed-date { font-size: 12px; color: var(--muted); white-space: nowrap; padding-top: 14px; }

@@ -1,4 +1,4 @@
-import { esc, I, empty, chip, plain, domain, fmtAgo, sec } from '../../core/util.js';
+import { esc, I, empty, chip, plain, domain, fmtAgo, sec, itemDateHtml } from '../../core/util.js';
 import { S, live, ofKind, linkedIds, itemTags } from '../../core/store.js';
 import { folderOf, treeHTML } from './folders.js';
 import { received, shareMeta } from '../../core/share.js';
@@ -18,9 +18,9 @@ export function noteRow(n) {
   const snippet = plain(n.body).slice(0, 110);
   return `<div class="row" data-act="edit" data-id="${n.id}">
     <div class="row-icon">${I.note}</div>
-    <div class="row-main"><div class="row-title">${pinMark(n)}${esc(n.title) || '<i>Sans titre</i>'}</div>
+    <div class="row-main"><div class="row-title">${pinMark(n)}${esc(n.title) || '<i>Sans titre</i>'}</div>${itemDateHtml(n)}
     ${snippet ? `<div class="row-snippet">${esc(snippet)}</div>` : ''}
-    <div class="row-meta">${shareMeta(n)}${projMeta(n)}${tagsMeta(n)}${linkMeta(n)}<span>${fmtAgo(n.updated_at)}</span></div></div>
+    <div class="row-meta">${shareMeta(n)}${projMeta(n)}${tagsMeta(n)}${linkMeta(n)}</div></div>
     ${n.image_path ? `<img class="thumb" data-img="${esc(n.image_path)}" alt="">` : ''}
   </div>`;
 }
@@ -29,7 +29,7 @@ export function bookmarkRow(b) {
   const snippet = plain(b.body).slice(0, 90);
   return `<div class="row bm ${read ? 'read' : ''}" data-act="edit" data-id="${b.id}">
     <div class="row-icon">${I.link}</div>
-    <div class="row-main"><div class="row-title">${pinMark(b)}${bmTitle(b)}</div>
+    <div class="row-main"><div class="row-title">${pinMark(b)}${bmTitle(b)}</div>${itemDateHtml(b)}
     ${snippet ? `<div class="row-snippet">${esc(snippet)}</div>` : ''}
     <div class="row-meta">${shareMeta(b)}${b.url && b.title ? `<span>${esc(domain(b.url))}</span>` : ''}${read ? '<span>Lu</span>' : ''}${projMeta(b)}${tagsMeta(b)}${linkMeta(b)}</div></div>
     ${b.url ? `<a class="icon-btn open-btn" data-act="open-url" href="${esc(b.url)}" target="_blank" rel="noopener" aria-label="Ouvrir le lien">${I.external}</a>` : ''}
