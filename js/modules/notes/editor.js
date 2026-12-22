@@ -1,11 +1,11 @@
 import { esc, I, fRow, seg, sel, md, domain, nowIso, createdTag } from '../../core/util.js';
-import { S, NULLABLE, newItem, saveItem, patch, ofKind, byTitle, canEdit } from '../../core/store.js';
+import { S, NULLABLE, newItem, saveItem, patch, ofKind, byTitle, canEdit, isMine } from '../../core/store.js';
 import { kindOwner } from '../../core/modules.js';
 import { SH, openEditor, sheetHead } from '../../core/ui.js';
 import { linksBlock, neighbours } from '../../core/links.js';
 import { folderOf } from './folders.js';
 import { liveField } from './live.js';
-import { shareBlock } from '../../core/share.js';
+import { shareBlock, sharesOf } from '../../core/share.js';
 
 // ---------------------------------------------------------------------------
 // Éditeur des notes et des signets
@@ -44,15 +44,41 @@ export function editorHTML(it) {
       ${mapBtn}
       ${shareBlock(it)}`;
   }
-  return head + title +
+  return `<div class="note-ed">${head}${title}${pills(it)}` +
     // en lecture seule, le texte mis en forme avec ses liens à toucher
-    (canEdit(it) ? liveField(it.body, 'Écris librement… [[Titre]] pour citer une note, une tâche ou un projet, #tag pour classer')
+    (canEdit(it) ? liveField(it.body, 'Écris librement… [[Titre]] pour citer une note, une tâche ou un projet, #tag pour classer', 3)
       : `<div class="md note-preview">${md(it.body) || '<p class="muted">Vide</p>'}</div>`) + `
     ${img}${it.url ? linkCard(it.url) : ''}
-    <div class="fields">${folderF}${common}${urlF}</div>
-    ${linksBlock(it, linkTask)}
-    ${mapBtn}
-    ${shareBlock(it)}`;
+    ${linksBlock(it, mapBtn + (S.ui.noteTaskFor === it.id ? linkTask : ''))}
+    ${!isMine(it) || sharesOf(it.id).length ? shareBlock(it) : ''}
+  </div>${bar(it, !!linkTask)}`;
+}
+
+// Dossier, projet, tags et lien : des pastilles sous le titre, en pointillés tant qu'elles sont vides
+function pills(it) {
+  const folder = folderOf(it).split('/').join(' › ');
+  const projects = projectOptions(it.parent_id);
+  const project = projects.find(([v]) => v && v === it.parent_id)?.[1];
+  const tags = (it.tags || []).join(', ');
+  const field = (icon, f, value, label, type = 'text') =>
+    `<label class="npill">${icon}<input type="${type}" data-f="${f}" id="f-${f}" value="${esc(value)}" placeholder="${label}" aria-label="${label}" size="${Math.min(24, Math.max(label.length, value.length))}" autocomplete="off"></label>`;
+  return `<div class="pills">
+    <button class="chip npill ${folder ? '' : 'empty-pill'}" data-act="folder-pick">${I.folder}${esc(folder || 'Dossier')}</button>
+    <label class="npill npill-select ${project ? '' : 'empty-pill'}">${I.list}<span>${esc(project || 'Projet')}</span><select data-f="parent_id" aria-label="Projet">${projects.map(([v, l]) => `<option value="${esc(v)}" ${v === (it.parent_id || '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    ${field('<span aria-hidden="true">#</span>', 'tags', tags, 'Tags')}
+    ${field(I.link, 'url', it.url || '', 'Lien', 'url')}
+  </div>`;
+}
+
+// Barre du bas : épingler, action liée, partager, supprimer
+function bar(it, withTask) {
+  const btn = (act, icon, label, cls = '') => `<button type="button" class="${cls}" data-act="${act}" data-id="${it.id}" aria-label="${label}" title="${label}">${icon}</button>`;
+  return `<div class="ed-foot note-bar">
+    ${btn('pin', I.pin, it.pinned ? 'Retirer l’épingle' : 'Épingler en haut', it.pinned ? 'on' : '')}
+    ${withTask ? btn('note-task-open', I.checkCircle, 'Action liée', S.ui.noteTaskFor === it.id ? 'on' : '') : ''}
+    ${isMine(it) && shareBlock(it) ? btn('share-open', I.users, 'Partager') : ''}
+    ${btn('trash', I.trash, 'Supprimer', 'danger')}
+  </div>`;
 }
 
 // Le cœur relance l'éditeur après coup (setField de core/ui.js)
