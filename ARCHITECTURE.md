@@ -52,7 +52,7 @@ Quatre idées suffisent pour s'y retrouver :
 | `config.js` | adresse et clé **publique** Supabase (`window.SC_CONFIG`) |
 | `sw.js` | service worker : cache de la version (`CACHE`, `SHELL`), réception des notifications |
 | `manifest*.webmanifest`, `icons/` | installation sur l'écran d'accueil, deux icônes (Encre, Papier) |
-| `decor/` | images du fond 3D « Bivouac au lac » : trois états de la semaine en vertical et en large, planche des flammes |
+| `decor/` | images des fonds 3D « Bivouac au lac » et « Nuit étoilée » (`bivouac-nuit-…`) : trois états de la semaine en vertical et en large, planche des flammes commune |
 | `js/main.js` | point d'entrée : cœur, puis modules (cet ordre est celui de la barre par défaut), puis `init()` |
 | `supabase/schema.sql` | toute la base, seul fichier SQL, relançable sans risque |
 | `supabase/functions/brain/index.ts` | la seule fonction serveur |
@@ -77,7 +77,7 @@ Quatre idées suffisent pour s'y retrouver :
 | `users.js` | Réglages > Compte et > Utilisateurs |
 | `images.js` | photos : réduction à 1600 px, envoi, adresses signées |
 | `push.js` | abonnement de l'appareil aux notifications |
-| `scene.js`, `decors.js` | fond d'écran : score de sérieux des 7 derniers jours, et décors : quatre dessinés, un en 3D |
+| `scene.js`, `decors.js` | fond d'écran : score de sérieux des 7 derniers jours, et décors : quatre dessinés, deux en 3D |
 | `util.js` | dates, formats, `esc()`, `md()`, icônes `I`, petits gabarits |
 | `boot.js` | `init()` : cache affiché, session vérifiée, service worker |
 

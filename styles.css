@@ -981,6 +981,8 @@ body.scene main {
   -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%);
   border-radius: 0 0 14px 14px; padding-bottom: 16px; margin-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 160px);
 }
+/* Décor de nuit : feuille plus opaque sur téléphone, pour que le texte gris reste lisible */
+@media (max-width: 899px) { body.scene-nuit main { background: color-mix(in srgb, var(--bg) 80%, transparent); } }
 body.scene .tabs { background: color-mix(in srgb, var(--surface) 86%, transparent); }
 @media (min-width: 900px) {
   body.scene main {

@@ -27,15 +27,16 @@ float mh(vec2 p,int o){
 float gnd(vec2 p){
  float shore=SC==0? 11.5+3.*WIDE+1.6*sin(p.x*.35+1.)+1.2*n2(p*.5) : 60.;
  float g=.35*fbm(p*.45)+.07*fbm(p*2.6)+.018*n2(p*14.);
- if(SC==0){g=mix(g,.17,WIDE*max(smoothstep(2.4,1.3,length(p-vec2(-4.94,6.9))),smoothstep(2.2,1.1,length(p-vec2(7.59,5.5)))));return g-.12-smoothstep(shore-4.5,shore+2.5,p.y)*1.7;}
+ g=mix(g,.17,WIDE*max(smoothstep(2.4,1.3,length(p-vec2(-4.94,6.9))),smoothstep(2.2,1.1,length(p-vec2(7.59,5.5)))));
+ if(SC==0)return g-.12-smoothstep(shore-4.5,shore+2.5,p.y)*1.7;
  return g-.1+.5*smoothstep(7.,16.,p.y)*n2(p*.2)-pow(max(p.y-13.,0.),1.4)*.22;}
 const float WL=-.62;
-vec3 TP(){return SC==0?vec3(mix(-1.35,-4.94,WIDE),.08,6.9):vec3(1.25,.1,7.4);}
-vec3 FP(){return SC==0?vec3(mix(1.12,7.59,WIDE),.12,5.5):vec3(-1.05,.12,5.7);}
+vec3 TP(){return SC==0?vec3(mix(-1.35,-4.94,WIDE),.08,6.9):mix(vec3(1.25,.1,7.4),vec3(-4.94,.08,6.9),WIDE);}
+vec3 FP(){return SC==0?vec3(mix(1.12,7.59,WIDE),.12,5.5):mix(vec3(-1.05,.12,5.7),vec3(7.59,.12,5.5),WIDE);}
 float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
 float cap(vec3 p,vec3 a,vec3 b,float r){vec3 q=p-a,c=b-a;return length(q-c*clamp(dot(q,c)/dot(c,c),0.,1.))-r;}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
-vec3 tl(vec3 p){p-=TP();p.xz=rot(SC==0?.55:-.5)*p.xz;return p;}
+vec3 tl(vec3 p){p-=TP();p.xz=rot(SC==0||WIDE>.5?.55:-.5)*p.xz;return p;}
 // Tente dôme : ellipsoïde à arceaux, toile tendue
 float tentD(vec3 p){vec3 q=tl(p);
  float sag=(1.-smoothstep(.1,.35,W))*.38; q.y/=1.-sag*smoothstep(-.8,.9,q.x+.3*sin(q.z*3.));
@@ -72,7 +73,7 @@ float pines(vec3 p){float d=1e3;
  for(int i=0;i<9;i++){float k=float(i);vec3 c;float h;
   if(SC==0){ if(i==0){c=vec3(-3.4,0,9.6);h=6.6;}else if(i==1){c=vec3(-4.7,0,8.7);h=7.9;}else if(i==2){c=vec3(-2.55,0,11.);h=4.3;}else if(i==3){c=vec3(4.,0,9.4);h=5.6;}else if(i==4){c=vec3(5.2,0,10.6);h=8.2;}else if(i==5){c=vec3(-6.3,0,11.);h=9.;}else if(i==6){c=vec3(3.2,0,11.3);h=3.;}else if(i==7){c=vec3(7.,0,12.);h=9.;}else {c=vec3(-8.,0,12.);h=8.5;}}
   else { if(i==0){c=vec3(3.6,0,9.8);h=6.3;}else if(i==1){c=vec3(4.9,0,9.);h=8.;}else if(i==2){c=vec3(-3.9,0,10.4);h=5.2;}else if(i==3){c=vec3(2.7,0,11.6);h=3.6;}else if(i==4){c=vec3(-5.,0,9.6);h=7.6;}else if(i==5){c=vec3(-2.9,0,12.);h=2.8;}else if(i==6){c=vec3(6.6,0,11.);h=9.;}else if(i==7){c=vec3(-6.8,0,11.4);h=8.6;}else {c=vec3(8.4,0,12.6);h=9.;}}
-  if(SC==0)c.x*=1.+.9*WIDE;c.y=gnd(c.xz)-.1;vec3 q=p-c;q.x-=(1.-W)*.012*q.y*q.y*(.7+.3*sin(k));
+  c.x*=1.+.9*WIDE;c.y=gnd(c.xz)-.1;vec3 q=p-c;if(SC==0)q.x-=(1.-W)*.012*q.y*q.y*(.7+.3*sin(k));
   float bd=length(q.xz)-h*.24;if(bd>.6){d=min(d,bd*.8);continue;}
   d=min(d,pineD(q,h,k*1.7));}
  return d;}
@@ -105,7 +106,7 @@ vec3 sky(vec3 rd){float y=max(rd.y,0.);vec3 c;vec3 sd=SD();float s=max(dot(rd,sd
  vec2 u=vec2(atan(rd.x,rd.z),asin(clamp(rd.y,-1.,1.)));
  for(int L=0;L<4;L++){float sc=60.+float(L)*62.;vec2 g=u*sc,i=floor(g),f=fract(g)-.5;float r=h1(i+float(L)*17.);
   float th=L==0?.982:.93;if(r>th){vec2 o=(vec2(h1(i+3.),h1(i+7.))-.5)*.7;float m=pow((r-th)/(1.-th),5.)*1.5+.05;
-  float d=length(f-o)/sc;float px=1./R.y;vec3 tc=mix(vec3(1.,.82,.65),vec3(.7,.83,1.),h1(i+11.));
+  float d=length(f-o)/sc;float px=mix(1.,.66,WIDE)/R.y;vec3 tc=mix(vec3(1.,.82,.65),vec3(.7,.83,1.),h1(i+11.));
   c+=tc*m*exp(-d*d/(px*px*(L==0?.75:.4)))*st*clr*(L==0?1.6:.85)*smoothstep(.02,.2,y);}}
  if(SC==1){ // Voie lactée
   vec3 ax=normalize(vec3(.86,-.34,.02));float b=dot(rd,ax);float al=dot(rd,normalize(cross(ax,vec3(0,0,1))));
