@@ -4,7 +4,7 @@
 // Tout nouveau fichier de js/ s'ajoute à SHELL. scripts/check.py vérifie les deux.
 const CACHE = 'sc-0.55.0';
 // Images du fond d'écran : lourdes et stables, gardées d'une version à l'autre. Les changer : changer aussi ce nom.
-const DECOR = 'decor-1';
+const DECOR = 'decor-2';
 const SHELL = [
   './',
   'index.html',

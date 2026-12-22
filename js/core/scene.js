@@ -86,10 +86,11 @@ function frame(ms) {
   const still = mode() === 'still' || reduced.matches;
   if (!still && ms - lastDraw < 33) { raf = requestAnimationFrame(frame); return; } // 30 images par seconde suffisent
   lastDraw = ms;
-  const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, w < 700 ? 1.5 : 2);
+  const w = innerWidth, h = innerHeight, id = decorId(), decor = DECORS[id];
+  const d = Math.min(devicePixelRatio || 1, w >= 700 ? 2 : decor.trois ? 3 : 1.5); // les images 3D demandent la pleine finesse de l'iPhone
   if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); layerKey = ''; }
   cur = cur == null || still ? target : cur + (target - cur) * 0.02; // passage doux quand le score change
-  const t = contrast(cur), id = decorId(), decor = DECORS[id], { s, oy, V } = geom(w, h, decor);
+  const t = contrast(cur), { s, oy, V } = geom(w, h, decor);
   const place = c => c.setTransform(d * s, 0, 0, d * s, 0, d * oy);
   const key = `${id}:${w}x${h}@${d}:${Math.round(t * 50)}:${Math.round(V.L)}:${Math.round(V.R)}:${Math.round(oy)}`;
   const T = still ? 12 : ms / 1000;
