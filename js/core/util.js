@@ -131,6 +131,9 @@ export const chip = (label, on, act, v, extra = '') => `<button class="chip ${on
 export const fRow = (label, inner) => `<div class="f-row"><label>${label}</label><div class="f-val">${inner}</div></div>`;
 export const seg = (f, cur, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" class="${String(cur ?? '') === String(v) ? 'on' : ''}" data-act="set" data-f="${f}" data-v="${v}">${l}</button>`).join('')}</div>`;
 export const switchBtn = (on, act, label, v = '') => `<button class="switch ${on ? 'on' : ''}" data-act="${act}" data-v="${esc(v)}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"></button>`;
+// Choix en pastilles (écran Trier, fiche d'une action). pickChip : pastille posée sur un vrai sélecteur (date, heure, liste) de l'appareil.
+export const pickChip = (label, on, control) => `<label class="chip pick-chip ${on ? 'on' : ''}"><span>${esc(label)}</span>${control}</label>`;
+export const hasMouse = () => matchMedia('(hover: hover)').matches;
 export const sel = (f, cur, opts) => `<select data-f="${f}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(cur ?? '') === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 
 // ---------------------------------------------------------------------------

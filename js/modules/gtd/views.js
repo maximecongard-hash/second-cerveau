@@ -1,7 +1,8 @@
-import { esc, I, empty, sec, chip, md, today, ymd, parseYmd, addDays, daysBetween, cap, domain, plural, fmtDate, fmtDur, fmtAgo, FMT_LONG } from '../../core/util.js';
+import { pickChip, esc, I, empty, sec, chip, md, today, ymd, parseYmd, addDays, daysBetween, cap, domain, plural, fmtDate, fmtDur, fmtAgo, FMT_LONG } from '../../core/util.js';
 import { S, live, liveAll, ofKind, ofKindAll, byTitle, canEdit, isMine } from '../../core/store.js';
 import { kindOwner, viewOwner, isEnabled, fromModules } from '../../core/modules.js';
-import { inboxItems, areas, projectsBy, nextActions, hasNextAction, topOf, sortTasks, timeStats, worksOn } from './model.js';
+import { inboxItems, areas, projectsBy, nextActions, hasNextAction, topOf, sortTasks, timeStats, worksOn, clarDraft, clarSummary } from './model.js';
+import { ef, projectChoices } from './sheets.js';
 import { historyHTML } from './history.js';
 import { actionsHTML, friseHTML, sectionOptions, sectionTree } from './frise.js';
 import { taskRow, starBtn, projectRow, projectCard, planBtn, workRow } from './rows.js';
@@ -24,6 +25,7 @@ function assignedBlock() {
   }).join('') + (list.length ? `<div class="muted small pad">« Vu » les range dans Actions › Reçues.</div>` : '');
 }
 views.inbox = () => {
+  S.ui.clarN = 0;
   const list = inboxItems();
   const mine = assignedBlock();
   const html = mine + (list.length
@@ -37,45 +39,40 @@ views.inbox = () => {
   return { title: 'Inbox', html, fab: 'capture' };
 };
 
-// Ranger dès l'Inbox : projet puis section (appliqués si l'élément devient une action, une note ou un signet)
-function clarPlace(it) {
-  const ps = ofKind('project').filter(p => ['active', 'clarify'].includes(p.status) || p.id === it.parent_id).sort(byTitle);
-  if (!ps.length) return '';
-  const opt = (v, l, cur) => `<option value="${esc(v)}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`;
-  const secs = it.parent_id ? sectionOptions(it.parent_id) : [];
-  return `<div class="clar-place">
-    <label>Projet<select data-clar="proj" data-id="${it.id}">${opt('', 'Aucun', it.parent_id || '')}${ps.map(p => opt(p.id, p.title, it.parent_id)).join('')}</select></label>
-    ${secs.length > 1 ? `<label>Section<select data-clar="sec" data-id="${it.id}">${secs.map(([v, l]) => opt(v, l, it.meta?.sec || '')).join('')}</select></label>` : ''}
-  </div>`;
-}
+// Trier : une fiche par élément. Les choix restent dans le brouillon S.ui.clar jusqu'à « Ranger ».
 views.clarify = arg => {
   const list = inboxItems();
-  if (!list.length) return { title: 'Trier', html: empty('Tout est trié', '<a class="btn primary" href="#/today">Planifier ma journée</a>') };
+  if (!list.length) { S.ui.clarN = 0; return { title: 'Trier', html: empty('Tout est trié', '<a class="btn primary" href="#/today">Planifier ma journée</a>') }; }
   const it = (arg && list.find(i => i.id === arg)) || list[0];
-  const btn = (v, label, sub, cls = '') => `<button class="clar ${cls}" data-act="clar" data-v="${v}" data-id="${it.id}"><b>${label}</b><span>${sub}</span></button>`;
+  const d = clarDraft(it), n = S.ui.clarN || 0;
+  const c = (k, v, label, on = (d[k] || '') === v) => `<button class="chip ${on ? 'on' : ''}" data-act="clar-set" data-k="${k}" data-v="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
+  const kinds = [['task', 'Action'], ['project', 'Projet'], ...(kindOwner('note') ? [['note', 'Note']] : []), ...(kindOwner('bookmark') ? [['bookmark', 'Signet']] : [])];
+  const task = d.kind === 'task';
+  const { shown, more } = projectChoices(d.parent_id);
+  const secs = d.parent_id ? sectionOptions(d.parent_id) : [];
+  const text = (k, label, ph) => `<input class="ef-input" id="clar-${k}" data-clar="${k}" value="${esc(d[k])}" placeholder="${ph}" aria-label="${label}" autocomplete="off">`;
   return {
     title: 'Trier',
     html: `<div class="clarify">
-      <div class="muted small center">${plural(list.length, 'élément', 'éléments')} à trier</div>
       <div class="card">
-        <textarea class="clar-title" rows="2" data-inline="title" data-id="${it.id}" aria-label="Titre">${esc(it.title)}</textarea>
+        <div class="clar-head"><span>Capturé ${fmtAgo(it.created_at)}${it.source === 'shortcut' ? ' · raccourci' : ''}</span><span>${n + 1} / ${n + list.length}</span></div>
+        <textarea class="clar-title" id="clar-title" rows="2" data-inline="title" data-id="${it.id}" aria-label="Titre">${esc(it.title)}</textarea>
         ${it.body ? `<div class="md">${md(it.body)}</div>` : ''}
         ${it.url ? `<a class="link-card" href="${esc(it.url)}" target="_blank" rel="noopener">${I.link}<span>${esc(domain(it.url))}</span></a>` : ''}
         ${it.image_path ? `<img class="cap-img" data-img="${esc(it.image_path)}" alt="">` : ''}
-        <div class="muted small">Capturé ${fmtAgo(it.created_at)}${it.source === 'shortcut' ? ' · raccourci' : ''}</div>
       </div>
-      ${clarPlace(it)}
-      <h3 class="q">Qu'est-ce que c'est ?</h3>
-      <div class="clar-grid">
-        ${btn('done', 'Fait', 'moins de 2 min, fais-le')}
-        ${btn('today', "Aujourd'hui", 'à faire dans la journée')}
-        ${btn('task', 'Prochaine action', 'à faire bientôt')}
-        ${btn('project', 'Projet', 'plusieurs étapes')}
-        ${btn('waiting', 'En attente', 'quelqu’un d’autre')}
-        ${btn('someday', 'Un jour', 'peut-être, plus tard')}
-        ${kindOwner('note') ? btn('note', 'Note', 'idée, référence') : ''}
-        ${kindOwner('bookmark') ? btn('bookmark', 'Signet', 'lien à lire, à garder', it.url ? 'suggest' : '') : ''}
-        ${btn('trash', 'Supprimer', 'pas utile', 'danger wide')}
+      <div class="seg full clar-kind">${kinds.map(([v, l]) => `<button class="${d.kind === v ? 'on' : ''}" data-act="clar-set" data-k="kind" data-v="${v}" aria-pressed="${d.kind === v}">${l}</button>`).join('')}</div>
+      ${task ? ef('Quand', c('when', '', 'Sans date') + c('when', 'today', "Aujourd'hui") + c('when', 'tomorrow', 'Demain')
+        + pickChip(d.when === 'date' ? fmtDate(d.date) : 'Date…', d.when === 'date', `<input type="date" data-clar="date" value="${d.date}" aria-label="Choisir une date">`)
+        + c('when', 'waiting', 'En attente') + c('when', 'someday', 'Un jour'), d.when === 'waiting' ? text('waiting_for', 'Attendu de', 'Attendu de… (personne, organisme)') : '') : ''}
+      ${d.kind === 'project' ? ef('Première action', '', text('next', 'Première action', 'Par quoi commencer ?')) : ''}
+      ${d.kind !== 'project' ? ef('Projet', shown.map(([v, l]) => c('parent_id', v, l)).join('') + (more.length ? pickChip('Autre…', false, `<select data-clar="parent_id" aria-label="Autre projet"><option value="" selected disabled>Autre projet</option>${more.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>`) : '')) : ''}
+      ${d.kind !== 'project' && secs.length > 1 ? ef('Section', secs.map(([v, l]) => c('sec', v, l)).join('')) : ''}
+      ${task && S.prefs.contexts.length ? ef('Contexte', S.prefs.contexts.map(x => c('contexts', x, x, d.contexts.includes(x))).join('')) : ''}
+      <div class="clar-foot">
+        <div class="clar-sum">${esc(clarSummary(d))}</div>
+        <button class="btn primary block" data-act="clar" data-v="save" data-id="${it.id}">${list.length > 1 ? 'Ranger et passer au suivant' : 'Ranger'}</button>
+        <div class="clar-more"><button class="link" data-act="clar" data-v="done" data-id="${it.id}">Déjà fait</button><button class="link danger" data-act="clar" data-v="trash" data-id="${it.id}">Supprimer</button></div>
       </div>
     </div>`
   };

@@ -105,10 +105,11 @@ export const closeSide = () => document.body.classList.remove('side-open');
 // onSubmit : action lancée par Cmd/Ctrl + Entrée
 // linkFrom, linkBack : feuille « Lier à… » (élément d'origine, retour à son éditeur)
 // En-tête commun. Les éditeurs enregistrent au fil de la saisie : ils n'ont que « OK », à droite.
-// midHtml remplace le titre (sélecteur de type) ; cancel ajoute « Annuler » à gauche ; ok: null retire le bouton de droite.
-export const sheetHead = (title, { midHtml = '', cancel = false, ok = 'OK', okAct = 'close' } = {}) =>
-  `<div class="sheet-head">${cancel ? '<button class="link" data-act="close">Annuler</button>' : '<span></span>'}${midHtml || `<span class="sheet-kind">${esc(title)}</span>`}${ok ? `<button class="link strong" data-act="${okAct}">${ok}</button>` : '<span></span>'}</div>`;
-export const SH = { mode: null, editingId: null, draftId: null, onSubmit: null, linkFrom: null, linkBack: false };
+// midHtml remplace le titre (sélecteur de type) ; leftHtml occupe la gauche ; cancel ajoute « Annuler » à gauche ; ok: null retire le bouton de droite.
+export const sheetHead = (title, { midHtml = '', leftHtml = '', cancel = false, ok = 'OK', okAct = 'close' } = {}) =>
+  `<div class="sheet-head">${cancel ? '<button class="link" data-act="close">Annuler</button>' : leftHtml || '<span></span>'}${midHtml || `<span class="sheet-kind">${esc(title)}</span>`}${ok ? `<button class="link strong" data-act="${okAct}">${ok}</button>` : '<span></span>'}</div>`;
+// tab : onglet ouvert dans la fiche (remis au premier quand on ouvre un autre élément)
+export const SH = { mode: null, tab: null, editingId: null, draftId: null, onSubmit: null, linkFrom: null, linkBack: false };
 export const sheet = $('#sheet');
 const sheetWrap = $('#sheet-wrap');
 let sheetGen = 0;
@@ -139,15 +140,17 @@ export function renderEditor() {
   if (!m) { closeSheet(); return; }
   const st = sheet.scrollTop;
   // Supprimer reste loin de « OK » : en bas de la feuille, jamais à portée d'un toucher rapide
-  const foot = m.keepKinds?.includes(it.kind) ? '' : `<div class="sheet-foot"><button class="btn danger block" data-act="trash" data-id="${it.id}">Supprimer</button></div>`;
+  const foot = m.keepKinds?.includes(it.kind) || m.ownTrash?.includes(it.kind) ? '' : `<div class="sheet-foot"><button class="btn danger block" data-act="trash" data-id="${it.id}">Supprimer</button></div>`;
   sheet.innerHTML = m.editor(it) + foot;
   // partage en lecture seule : champs et boutons de modification désactivés
-  if (!canEdit(it)) sheet.querySelectorAll('input, textarea, select, .seg button, button.chip, [data-act="trash"], [data-act="kind"], form button').forEach(el => { el.disabled = true; });
+  if (!canEdit(it)) sheet.querySelectorAll('input, textarea, select, .seg button, button.chip, .ed-foot button, [data-act="trash"], [data-act="kind"], form button').forEach(el => { el.disabled = true; });
   sheet.scrollTop = st;
   hydrateImages(sheet);
 }
-export function openEditor(id, { focus } = {}) {
+export function openEditor(id, { focus, tab } = {}) {
   SH.mode = 'editor';
+  if (SH.editingId !== id) SH.tab = null;
+  if (tab) SH.tab = tab;
   SH.editingId = id;
   renderEditor();
   showSheet();

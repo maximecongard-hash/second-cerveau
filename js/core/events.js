@@ -1,4 +1,5 @@
 import { TEXT_FIELDS } from './state.js';
+import { hasMouse } from './util.js';
 import { S, patch, persistNow } from './store.js';
 import { sync, setSyncState } from './sync.js';
 import { MODULES, ACTS, FORMS } from './modules.js';
@@ -56,6 +57,8 @@ document.addEventListener('click', e => { if (Date.now() - longFired < 600) { e.
 
 document.addEventListener('click', e => {
   if (e.target.closest('.side a')) closeSide();
+  // pastille posée sur un champ date ou heure : à la souris, le calendrier ne s'ouvre pas tout seul
+  if (e.target.matches('.pick-chip input')) { if (hasMouse()) { try { e.target.showPicker(); } catch { /* saisie au clavier */ } } return; }
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const fn = ACTS[el.dataset.act];
@@ -85,7 +88,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (MODULES.some(m => m.onChange?.(t))) return;
   if (SH.mode !== 'editor' || !t.dataset.f || TEXT_FIELDS.has(t.dataset.f)) return;
-  const wait = isPicker(t) && document.activeElement === t;
+  const wait = isPicker(t) && document.activeElement === t && !(t.closest('.pick-chip') && hasMouse());
   setField(SH.editingId, t.dataset.f, t.value, !wait);
   if (wait) pickerDirty = true;
 });

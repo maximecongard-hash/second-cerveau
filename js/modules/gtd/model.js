@@ -2,7 +2,7 @@ import { uuid, today, parseYmd, addDays, daysBetween, ymd, nowIso, fmtDate } fro
 import { sb } from '../../core/config.js';
 import { S, meId, endAt, sameInstant, newItem, saveItem, patch, live, ofKind, ofKindAll, byTitle } from '../../core/store.js';
 import { toast, route, openEditor } from '../../core/ui.js';
-import { notifiesEnd } from '../../core/modules.js';
+import { notifiesEnd, kindOwner } from '../../core/modules.js';
 
 // ---------------------------------------------------------------------------
 // Modèle GTD : inbox, tâches, projets, notes, domaines
@@ -228,22 +228,54 @@ export function finishWork(id, withTask) {
   });
 }
 
+// Trier : brouillon de l'élément affiché, appliqué d'un coup par « Ranger »
+export function clarDraft(it) {
+  if (S.ui.clar?.id !== it.id) {
+    S.ui.clar = { id: it.id, kind: it.url && kindOwner('bookmark') ? 'bookmark' : 'task', when: '', date: '', waiting_for: '', next: '',
+      parent_id: it.parent_id || null, sec: it.meta?.sec || null, contexts: [...(it.contexts || [])] };
+  }
+  return S.ui.clar;
+}
+const CLAR_KINDS = { task: 'Action', project: 'Projet', note: 'Note', bookmark: 'Signet' };
+export function clarSummary(d) {
+  const task = d.kind === 'task';
+  const when = { '': 'sans date', today: "aujourd'hui", tomorrow: 'demain', date: fmtDate(d.date).toLowerCase(), waiting: 'en attente', someday: 'un jour' }[d.when];
+  return [CLAR_KINDS[d.kind], task && when, d.kind !== 'project' && S.items.get(d.parent_id)?.title, ...(task ? d.contexts : [])].filter(Boolean).join(' · ');
+}
+// v : 'save' (ranger selon le brouillon), 'done' ou 'trash'
 export function clarify(id, v) {
   const it = S.items.get(id);
   if (!it) return;
-  switch (v) {
-    case 'done': patch(id, { kind: 'task', status: 'done', completed_at: nowIso() }); toast('Fait', () => patch(id, { kind: 'inbox', status: 'active', completed_at: null })); break;
-    case 'today': patch(id, { kind: 'task', status: 'active', scheduled_date: today(), day_order: nextOrder(today()) }); openEditor(id); break;
-    case 'task': patch(id, { kind: 'task', status: 'active' }); openEditor(id); break;
-    case 'waiting': patch(id, { kind: 'task', status: 'waiting' }); openEditor(id, { focus: 'waiting_for' }); break;
-    case 'project': patch(id, { kind: 'project', status: 'active', parent_id: null, meta: { ...(it.meta || {}), sec: null } }); openEditor(id); document.getElementById('ed-next')?.focus(); break;
-    case 'note': patch(id, { kind: 'note', status: 'active' }); openEditor(id); break;
-    // un titre qui n'est que l'adresse est vidé : le signet affiche le domaine en attendant un vrai titre
-    case 'bookmark': patch(id, { kind: 'bookmark', status: 'active', title: it.url && it.title.trim() === it.url ? '' : it.title }); openEditor(id); break;
-    case 'someday': patch(id, { kind: 'task', status: 'someday' }); toast('Rangé dans Un jour', () => patch(id, { kind: 'inbox', status: 'active' })); break;
-    case 'trash': patch(id, { status: 'trashed' }); toast('Supprimé', () => patch(id, { status: 'active' })); break;
+  const d = clarDraft(it);
+  const prev = Object.fromEntries(['kind', 'status', 'title', 'parent_id', 'meta', 'contexts', 'scheduled_date', 'day_order', 'waiting_for', 'completed_at', 'completed_by'].map(f => [f, it[f] ?? null]));
+  let msg, first = null;
+  if (v === 'done') { patch(id, { kind: 'task', status: 'done', completed_at: nowIso(), completed_by: meId() }); msg = 'Fait'; }
+  else if (v === 'trash') { patch(id, { status: 'trashed' }); msg = 'Supprimé'; }
+  else {
+    msg = 'Rangé : ' + clarSummary(d);
+    const place = { parent_id: d.parent_id, meta: { ...(it.meta || {}), sec: d.parent_id ? d.sec : null } };
+    if (d.kind === 'project') {
+      patch(id, { kind: 'project', status: 'active', parent_id: null, meta: { ...(it.meta || {}), sec: null } });
+      if (d.next.trim()) first = saveItem(newItem({ kind: 'task', title: d.next.trim(), parent_id: id }));
+    } else if (d.kind === 'task') {
+      const day = { today: today(), tomorrow: addDays(today(), 1), date: d.date }[d.when] || null;
+      patch(id, { kind: 'task', status: ['waiting', 'someday'].includes(d.when) ? d.when : 'active', contexts: d.contexts, ...place,
+        ...(day ? { scheduled_date: day, day_order: nextOrder(day) } : {}), ...(d.when === 'waiting' ? { waiting_for: d.waiting_for.trim() || null } : {}) });
+    } else {
+      // un titre qui n'est que l'adresse est vidé : le signet affiche le domaine en attendant un vrai titre
+      const bare = d.kind === 'bookmark' && it.url && it.title.trim() === it.url;
+      patch(id, { kind: d.kind, status: 'active', ...place, ...(bare ? { title: '' } : {}) });
+    }
   }
+  S.ui.clar = null;
+  S.ui.clarN = (S.ui.clarN || 0) + 1;
+  toast(msg, () => {
+    S.ui.clarN = Math.max(0, (S.ui.clarN || 0) - 1);
+    if (first) patch(first.id, { status: 'trashed' });
+    patch(id, prev);
+  });
   if (route().arg) history.replaceState(null, '', '#/clarify');
+  window.scrollTo(0, 0);
 }
 export function moveInDay(id, dir) {
   const day = S.ui.day;
@@ -263,7 +295,7 @@ export function evening(id, v) {
   if (v === 'done') { complete(id); return; }
   if (v === 'tomorrow') { const d = addDays(today(), 1); patch(id, { scheduled_date: d, day_order: nextOrder(d), focus: null }); toast('Reporté à demain', undo); }
   if (v === 'next') { patch(id, { status: 'active', scheduled_date: null, scheduled_time: null, day_order: null, focus: null }); toast('Remis en prochaine action', undo); }
-  if (v === 'waiting') { patch(id, { status: 'waiting', scheduled_date: null, scheduled_time: null, day_order: null, focus: null }); openEditor(id, { focus: 'waiting_for' }); }
+  if (v === 'waiting') { patch(id, { status: 'waiting', scheduled_date: null, scheduled_time: null, day_order: null, focus: null }); openEditor(id, { focus: 'waiting_for', tab: 'ranger' }); }
 }
 // Rappels : remind_at est un instant (ISO, UTC) ; le champ de l'éditeur travaille en heure locale
 export const toLocalInput = iso => {
