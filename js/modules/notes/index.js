@@ -1,5 +1,5 @@
 import { $, I } from '../../core/util.js';
-import { S, newItem, saveItem, patch, findByTitle } from '../../core/store.js';
+import { S, newItem, saveItem, patch, findByTitle, canEdit } from '../../core/store.js';
 import { registerModule } from '../../core/modules.js';
 import { SH, render, renderEditor, toast } from '../../core/ui.js';
 import { hydrateImages } from '../../core/images.js';
@@ -29,6 +29,15 @@ const acts = {
     S.ui.noteTaskFor = S.ui.noteTaskFor === el.dataset.id ? null : el.dataset.id;
     renderEditor();
     $('#ed-note-task')?.focus();
+  },
+  // retirer le projet depuis « Liés »
+  'note-unfile': () => {
+    const it = S.items.get(SH.editingId);
+    if (!it || !canEdit(it)) return;
+    const before = it.parent_id;
+    patch(it.id, { parent_id: null });
+    renderEditor();
+    toast('Projet retiré', () => { patch(it.id, { parent_id: before }); if (SH.editingId === it.id) renderEditor(); });
   },
   'note-scope': el => { S.ui.noteScope = el.dataset.v; S.ui.noteTag = null; render(); },
   'note-tag': el => { S.ui.noteTag = S.ui.noteTag === el.dataset.v ? null : el.dataset.v; render(); },
@@ -88,7 +97,13 @@ registerModule({
     ['pinned', 'Épinglés', I.pin]
   ],
   kinds: KINDS,
-  ownTrash: ['note'],
+  ownTrash: KINDS,
+  // « Lier à… » un projet y range la note, si elle n'en a pas encore
+  adoptLink: (it, to) => {
+    if (!KINDS.includes(it.kind) || to?.kind !== 'project' || (it.parent_id && S.items.get(it.parent_id)?.status !== 'trashed' && S.items.has(it.parent_id)) || !canEdit(it)) return false;
+    patch(it.id, { parent_id: to.id });
+    return true;
+  },
   kindLabel: { note: 'Note', bookmark: 'Signet' },
   views, acts, forms, fab,
   ui: { noteScope: 'mine', noteTag: null, noteQuery: '', bmFilter: 'todo', bmTag: null, bmQuery: '', openFolders: [], mapId: null, noteTaskFor: null },

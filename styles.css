@@ -1169,15 +1169,20 @@ button.row .row-main { text-align: left; }
 /* Fiche d'une note : pastilles sous le titre, texte à sa hauteur, liens en cartes, barre d'icônes */
 .note-ed .ed-title-row { flex-direction: column; gap: 0; align-items: stretch; }
 .note-ed .ed-date { padding: 0; }
+/* le titre et le texte ressortent : feuille encadrée sur un fond plus soutenu */
+#sheet:has(.note-ed), #sheet:has(.note-ed) :is(.sheet-head, .ed-foot) { background: var(--bg); }
+.note-card { padding: 6px 14px 10px; background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--text) 30%, transparent); border-radius: 14px; }
+.note-card .card-url { width: 100%; margin-top: 6px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--line); background: none; outline: none; color: var(--accent); font-size: 15px; }
+.note-ed .npill, .note-ed .link-item, .note-ed .sub-list > .small-link, .note-ed .inline-add input { background: var(--surface); }
+.pills .seg { flex: none; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
 .npill { display: inline-flex; align-items: center; gap: 6px; position: relative; max-width: 100%; min-height: 34px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 99px; font-size: 14px; font-weight: 500; }
 .npill svg, .npill.chip svg { width: 15px; height: 15px; }
 .npill input { border: 0; background: none; outline: none; padding: 0; min-width: 0; font: inherit; color: var(--text); field-sizing: content; }
 .npill input::placeholder { color: var(--muted); }
 .npill:focus-within { border-color: var(--accent); }
-.npill-select select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; }
 .npill.empty-pill, .npill:has(input:placeholder-shown) { border-style: dashed; color: var(--muted); }
-.note-ed .live { min-height: 96px; margin: 8px 0; }
+.note-ed .live { min-height: 96px; margin: 8px 0 0; }
 .note-ed .note-preview { min-height: 0; }
 .link-ic { display: none; }
 .note-ed .sub-list { margin: 12px 0; padding: 0; background: none; border: 0; }
