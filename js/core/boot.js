@@ -44,8 +44,8 @@ export async function init() {
   }
 }
 // Service worker : quand une nouvelle version prend la main, on recharge pour l'afficher,
-// mais jamais en pleine saisie ni pendant une séance en direct
-const busy = () => SH.mode || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || location.hash.startsWith('#/sport-live');
+// mais jamais en pleine saisie (page « Noter » comprise) ni pendant une séance en direct
+const busy = () => SH.mode || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || /^#\/(sport-live|clarify\/new)/.test(location.hash);
 function registerSW() {
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
   const hadController = !!navigator.serviceWorker.controller;

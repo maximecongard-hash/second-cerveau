@@ -1,7 +1,7 @@
 import { $, esc, I, chip, pickChip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, domain, nowIso, empty, createdTag } from '../../core/util.js';
 import { S, meId, isMine, NULLABLE, newItem, saveItem, patch, ofKind, ofKindAll, byTitle } from '../../core/store.js';
 import { uploadImage } from '../../core/images.js';
-import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast, sheetHead } from '../../core/ui.js';
+import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast, sheetHead, sheetBack } from '../../core/ui.js';
 import { linksBlock } from '../../core/links.js';
 import { shareBlock, firstName, assigneeOf } from '../../core/share.js';
 import { kindOwner } from '../../core/modules.js';
@@ -29,7 +29,7 @@ function editorHead(it) {
   const mid = it.kind === 'area' ? '<span class="sheet-kind">Domaine</span>'
     : `<div class="seg small">${kinds.map(([v, l]) => `<button class="${it.kind === v ? 'on' : ''}" data-act="kind" data-v="${v}">${l}</button>`).join('')}</div>`;
   // l'action a son bouton Supprimer à gauche, à l'opposé de « OK »
-  return sheetHead('', { midHtml: mid, leftHtml: it.kind === 'task' ? `<button class="link danger" data-act="trash" data-id="${it.id}">Supprimer</button>` : '' });
+  return sheetHead('', { midHtml: mid, leftHtml: sheetBack(it.id) || (it.kind === 'task' ? `<button class="link danger" data-act="trash" data-id="${it.id}">Supprimer</button>` : '') });
 }
 export function editorHTML(it) {
   if (it.kind === 'section' || it.kind === 'plog') {
@@ -306,6 +306,14 @@ export function openCapture(preset = {}) {
   showSheet();
   $('#cap-text').focus();
 }
+// Texte capturé : 1re ligne = titre, le reste = notes ; une adresse seule devient aussi le lien
+export function parseCapture(text, fallback = '') {
+  let title = text, body = '', url = null;
+  const nl = text.indexOf('\n');
+  if (nl > -1) { title = text.slice(0, nl).trim(); body = text.slice(nl + 1).trim(); }
+  if (/^https?:\/\/\S+$/.test(title) && !body) url = title;
+  return { title: title || fallback, body, url };
+}
 export async function saveCapture() {
   const text = $('#cap-text').value.trim();
   const file = $('#cap-file').files[0];
@@ -316,13 +324,8 @@ export async function saveCapture() {
     try { image_path = await uploadImage(file); }
     catch (e) { toast(e.message || 'Envoi de la photo impossible'); b.disabled = false; b.textContent = 'Ajouter'; return; }
   }
-  let title = text, body = '', url = null;
-  const nl = text.indexOf('\n');
-  if (nl > -1) { title = text.slice(0, nl).trim(); body = text.slice(nl + 1).trim(); }
-  if (/^https?:\/\/\S+$/.test(title) && !body) { url = title; }
-  if (!title) title = file ? 'Photo' : '';
   const { label, ...fields } = capPreset || {};
-  saveItem(newItem({ kind: 'inbox', title, body, url, image_path, ...fields }));
+  saveItem(newItem({ kind: 'inbox', ...parseCapture(text, file ? 'Photo' : ''), image_path, ...fields }));
   closeSheet();
   toast(fields.kind === 'task' ? 'Tâche ajoutée' : 'Ajouté à l’Inbox');
 }

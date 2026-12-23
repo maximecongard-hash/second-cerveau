@@ -12,7 +12,7 @@ export const TYPES = [['feature', 'Fonctionnalité'], ['code', 'Code'], ['fix', 
 export const typeLabel = Object.fromEntries(TYPES);
 
 export const sectionsOf = pid => ofKindAll('section').filter(s => s.parent_id === pid);
-const subsOf = (pid, sid) => sectionsOf(pid).filter(s => (s.meta?.sup || null) === sid).sort((a, b) => a.created_at.localeCompare(b.created_at));
+export const subsOf = (pid, sid) => sectionsOf(pid).filter(s => (s.meta?.sup || null) === sid).sort((a, b) => a.created_at.localeCompare(b.created_at));
 // Section d'une action, null si elle n'en a pas ou si la section n'existe plus
 export const secOf = (t, ids) => (t.meta?.sec && ids.has(t.meta.sec) ? t.meta.sec : null);
 

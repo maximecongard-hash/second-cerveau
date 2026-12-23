@@ -114,15 +114,19 @@ export const closeSide = () => document.body.classList.remove('side-open');
 // midHtml remplace le titre (sélecteur de type) ; leftHtml occupe la gauche ; cancel ajoute « Annuler » à gauche ; ok: null retire le bouton de droite.
 export const sheetHead = (title, { midHtml = '', leftHtml = '', cancel = false, ok = 'OK', okAct = 'close' } = {}) =>
   `<div class="sheet-head">${cancel ? '<button class="link" data-act="close">Annuler</button>' : leftHtml || '<span></span>'}${midHtml || `<span class="sheet-kind">${esc(title)}</span>`}${ok ? `<button class="link strong" data-act="${okAct}">${ok}</button>` : '<span></span>'}</div>`;
+// back : bouton de retour à gauche de la fiche { id, act, label } ; flow : fiche ouverte à la suite d'un écran, avec son propre
+// pied { id, foot(it) }, sans animation (toucher deux fois au même endroit) ; onClose : une fois, à la fermeture
+export const sheetBack = id => (SH.back?.id === id ? `<button class="link sheet-back" data-act="${SH.back.act}">${I.left}${esc(SH.back.label)}</button>` : '');
 // tab : onglet ouvert dans la fiche (remis au premier quand on ouvre un autre élément)
-export const SH = { mode: null, tab: null, editingId: null, draftId: null, onSubmit: null, linkFrom: null, linkBack: false };
+export const SH = { mode: null, tab: null, editingId: null, draftId: null, onSubmit: null, linkFrom: null, linkBack: false, back: null, flow: null, onClose: null };
 export const sheet = $('#sheet');
 const sheetWrap = $('#sheet-wrap');
 let sheetGen = 0;
 export function showSheet() {
   sheetGen++;
+  sheetWrap.classList.toggle('now', !!SH.flow);
   sheetWrap.hidden = false;
-  requestAnimationFrame(() => sheetWrap.classList.add('open'));
+  if (SH.flow) sheetWrap.classList.add('open'); else requestAnimationFrame(() => sheetWrap.classList.add('open'));
   document.body.classList.add('noscroll');
 }
 export function closeSheet() {
@@ -134,8 +138,12 @@ export function closeSheet() {
   const gen = ++sheetGen;
   sheetWrap.classList.remove('open');
   document.body.classList.remove('noscroll');
-  setTimeout(() => { if (gen === sheetGen) { sheetWrap.hidden = true; sheet.innerHTML = ''; } }, 220);
-  SH.mode = null; SH.editingId = null; SH.onSubmit = null;
+  const hide = () => { if (gen === sheetGen) { sheetWrap.hidden = true; sheet.innerHTML = ''; } };
+  if (SH.flow) hide(); else setTimeout(hide, 220);
+  const { onClose } = SH;
+  Object.assign(SH, { mode: null, editingId: null, onSubmit: null, back: null, flow: null, onClose: null });
+  sheet.classList.remove('in-flow');
+  onClose?.();
   queueRender();
 }
 
@@ -146,7 +154,9 @@ export function renderEditor() {
   if (!m) { closeSheet(); return; }
   const st = sheet.scrollTop;
   // Supprimer reste loin de « OK » : en bas de la feuille, jamais à portée d'un toucher rapide
-  const foot = m.keepKinds?.includes(it.kind) || m.ownTrash?.includes(it.kind) ? '' : `<div class="sheet-foot"><button class="btn danger block" data-act="trash" data-id="${it.id}">Supprimer</button></div>`;
+  const flow = SH.flow?.id === it.id;
+  sheet.classList.toggle('in-flow', flow);
+  const foot = flow ? SH.flow.foot(it) : m.keepKinds?.includes(it.kind) || m.ownTrash?.includes(it.kind) ? '' : `<div class="sheet-foot"><button class="btn danger block" data-act="trash" data-id="${it.id}">Supprimer</button></div>`;
   sheet.innerHTML = m.editor(it) + foot;
   // partage en lecture seule : champs et boutons de modification désactivés
   if (!canEdit(it)) sheet.querySelectorAll('input, textarea, select, .seg button, button.chip, .ed-foot button, [data-act="trash"], [data-act="kind"], form button').forEach(el => { el.disabled = true; });

@@ -222,10 +222,13 @@ Chaque module est un dossier `js/modules/<id>/`, déclaré par `registerModule({
 Capture, tri, actions, projets, journée et revues.
 
 - **Vues** : `inbox`, `clarify`, `today`, `actions`, `projects`, `project`, `waiting`, `someday`, `evening`, `review`, `recap`, `logbook`.
-- **Fichiers** : `model.js` (sélecteurs, répétitions, chrono, travail sur projet), `views.js`, `rows.js` (lignes), `sheets.js` (fiches), `actions.js` (clics), `project.js` (page d'un projet et ses menus), `frise.js` (sections et entrées du journal), `history.js` (historique d'un projet).
+- **Fichiers** : `model.js` (sélecteurs, répétitions, chrono, travail sur projet), `views.js`, `rows.js` (lignes), `sheets.js` (fiches), `trier.js` (page Trier et sa suite), `actions.js` (clics), `project.js` (page d'un projet et ses menus), `frise.js` (sections et entrées du journal), `history.js` (historique d'un projet).
 - **Liste des projets** (`projectList`, dans `project.js`) : une ligne par projet, un bloc par domaine. La prochaine action est la première de « À suivre », sinon la plus ancienne.
 - **Page d'un projet** (`project.js`) : onglets Actions, Notes et Journal. « Tout » range les actions en blocs : « À suivre » (datées, ou marquées par `meta.next`), sans section, puis un bloc par section. Filtrer une section donne une liste simple, sous-sections comprises. Onglet, filtre et blocs dépliés sont dans `S.ui` (`projTab`, `projSec`, `projFold`, `projShut`), par projet.
-- **Trier** (`clarify`) : les choix restent dans un brouillon (`S.ui.clar`, `clarDraft`) ; « Ranger » les applique d'un coup (`clarify`), avec annulation.
+- **Trier** (`clarify`, dans `trier.js`) : les choix restent dans un brouillon (`S.ui.clar`) ; « Ranger » les applique d'un coup, avec annulation. Projet, section et sous-section se créent sur place (`createPlace`), tout de suite et non au moment de ranger.
+- **Noter** (`#/clarify/new`) : le bouton + d'Inbox, Aujourd'hui et Actions ouvre la même page, vide (`openNew`). L'élément n'est créé qu'à « Ranger » ou « Laisser dans l'Inbox ». Dans un projet, le + garde son menu et la feuille `openCapture`.
+- **La suite** : une action ou une note rangée ouvre sa fiche complète (`openNext`), par `SH.flow`. Le bouton « Suivant » doit rester à la place exacte de « Ranger » (toucher deux fois passe au suivant) : pas d'animation, et `.next-foot` suit la hauteur de `.clar-foot`. « Retour » rouvre Trier avec ce qui a été réglé.
+- **D'une action à une note** : la fiche d'une note n'a pas le choix « Action » ; `SH.back` y pose « Revenir à l'action » tant que la fiche reste ouverte.
 - **Fiche d'une action** (`taskEditor`) : titre, résumé, quatre onglets (`SH.tab` : `quand`, `ranger`, `faire`, `autour`) et deux boutons fixes en bas. Le module place lui-même « Supprimer » (`ownTrash`).
 - **Pastilles** : `ef()` pour un réglage, `pickChip()` (`util.js`) pour poser une pastille sur un vrai champ date, heure ou liste. À la sortie d'un sélecteur seulement, on redessine sur iOS.
 - **Répétition** : terminer une tâche répétée crée la suivante (`spawnNext`), jamais dans le passé. Elle reste cachée des listes si sa date est à plus de 7 jours (`hiddenRepeat`).

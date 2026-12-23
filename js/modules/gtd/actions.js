@@ -1,27 +1,25 @@
 import { $, hasMouse, today, addDays, fmtDate, nowIso } from '../../core/util.js';
 import { S, newItem, saveItem, patch, savePrefs, ofKind } from '../../core/store.js';
 import { SH, render, queueRender, route, openEditor, renderEditor, setField, closeSheet, toast } from '../../core/ui.js';
-import { complete, clarify, moveInDay, evening, remindPreset, nextOrder, toggleFocus, timerStart, timerPause, timerReset, refreshEndAt, recRuleOf, openTaskOf, finishWork, lateDate } from './model.js';
+import { complete, moveInDay, evening, remindPreset, nextOrder, toggleFocus, timerStart, timerPause, timerReset, refreshEndAt, recRuleOf, openTaskOf, finishWork, lateDate } from './model.js';
 import { loadEvents } from './history.js';
 import { setMeta } from './frise.js';
+import { openNew, clarActs, clarForms, clarInput, clarFile } from './trier.js';
 import { openProjectMenu, openSectionMenu, openProjectAdd, moreLogs, detachNote } from './project.js';
 import { createAndEdit, openCapture, saveCapture, openPicker, renderPicker, pickSel, openWorkEnd, openDoneDate, openAdd } from './sheets.js';
 
 // ---------------------------------------------------------------------------
 // Actions GTD (data-act) et formulaires (data-form)
 // ---------------------------------------------------------------------------
-// Bouton + des vues GTD
+const whenOf = day => (day === today() ? { when: 'today' } : { when: 'date', date: day });
+// Bouton + des vues GTD : la page Trier, vide, avec ce que l'écran permet de deviner
 export function fab(v) {
-  if (v === 'capture') openCapture();
-  else if (v === 'today') openCapture({ kind: 'task', scheduled_date: S.ui.day, day_order: nextOrder(S.ui.day), label: `Tâche · ${fmtDate(S.ui.day)}` });
+  if (v === 'capture') openNew();
+  else if (v === 'today') openNew(whenOf(S.ui.day));
   else if (v === 'task') {
     // l'ajout suit l'onglet de la page Actions, pour que la tâche y apparaisse
-    const [label, extra] = {
-      agenda: ["Tâche · aujourd'hui", { scheduled_date: today(), day_order: nextOrder(today()) }],
-      delegated: ['Tâche déléguée', { status: 'waiting' }],
-      someday: ['Un jour', { status: 'someday' }]
-    }[S.ui.tab] || ['Prochaine action', {}];
-    openCapture({ kind: 'task', contexts: S.ui.ctx !== 'all' && S.ui.ctx !== 'none' ? [S.ui.ctx] : [], label, ...extra });
+    const when = { agenda: 'today', delegated: 'waiting', someday: 'someday' }[S.ui.tab] || '';
+    openNew({ when, contexts: S.ui.ctx !== 'all' && S.ui.ctx !== 'none' ? [S.ui.ctx] : [] });
   }
   else if (v === 'project') createAndEdit({ kind: 'project' });
   else if (v.startsWith('proj-add:')) openProjectAdd(v.split(':')[1]);
@@ -75,7 +73,15 @@ export const acts = {
     if (kind !== 'project' && it.parent_id && S.items.get(it.parent_id)?.kind === 'area') p.parent_id = null;
     if (kind !== 'project' && it.status === 'clarify') p.status = 'active';
     if (kind !== 'task') p.focus = null;
+    // la fiche d'une note n'a pas le choix « Action » : on garde de quoi revenir
+    if (it.kind === 'task' && kind === 'note') SH.back = { id: it.id, act: 'kind-back', label: 'Revenir à l’action', was: { kind: 'task', status: it.status, focus: it.focus }, then: SH.back };
     patch(SH.editingId, p);
+    renderEditor();
+  },
+  'kind-back': () => {
+    const { id, was, then } = SH.back;
+    SH.back = then;
+    patch(id, was);
     renderEditor();
   },
   ctx: el => {
@@ -148,16 +154,8 @@ export const acts = {
   'timer-pause': () => { timerPause(SH.editingId); renderEditor(); },
   'timer-reset': () => { timerReset(SH.editingId); renderEditor(); },
   'new-note': el => createAndEdit({ kind: 'note', parent_id: el.dataset.id }),
-  clar: el => clarify(el.dataset.id, el.dataset.v),
-  'clar-set': el => {
-    const d = S.ui.clar, { k, v } = el.dataset;
-    if (!d) return;
-    if (k === 'contexts') d.contexts = d.contexts.includes(v) ? d.contexts.filter(x => x !== v) : [...d.contexts, v];
-    else d[k] = v;
-    if (k === 'parent_id') d.sec = null;
-    render();
-    if (v === 'waiting') $('#clar-waiting_for')?.focus();
-  },
+  ...clarActs,
+  'next-done': el => { SH.onClose = null; closeSheet(); toggle(el.dataset.id); },
   'ed-tab': el => {
     SH.tab = el.dataset.v;
     const it = S.items.get(SH.editingId);
@@ -231,6 +229,7 @@ export const acts = {
 };
 
 export const forms = {
+  ...clarForms,
   'add-day': f => {
     const input = f.querySelector('input'), v = input.value.trim();
     if (!v) return;
@@ -272,7 +271,7 @@ export const forms = {
 
 // Saisie au fil de la frappe : brouillon de Trier ; titre d'une action, qui grandit avec son texte et reste sur un seul paragraphe
 export function onInput(t) {
-  if (t.dataset.clar && t.type === 'text' && S.ui.clar) { S.ui.clar[t.dataset.clar] = t.value; return true; }
+  if (clarInput(t)) return true;
   if (t.classList.contains('ed-title')) {
     if (t.value.includes('\n')) t.value = t.value.replace(/\s*\n+\s*/g, ' ');
     t.previousElementSibling.firstElementChild.textContent = t.value || ' ';
@@ -282,6 +281,7 @@ export function onInput(t) {
 // Saisies propres au module (renvoient true si traitées)
 export function onChange(t) {
   if (t.dataset.rec && S.ui.recDraft) { S.ui.recDraft[t.dataset.rec] = +t.value; return true; }
+  if (clarFile(t)) return true;
   if (t.dataset.clar && S.ui.clar) {
     const d = S.ui.clar, k = t.dataset.clar;
     d[k] = t.value;
