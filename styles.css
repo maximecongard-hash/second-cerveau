@@ -315,12 +315,39 @@ main {
 main:has(.clarify) { padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); }
 .clarify { display: flex; flex-direction: column; }
 @media (max-width: 899px) { .clarify { min-height: calc(100dvh - var(--tabs-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 66px); } }
+@media (min-width: 900px) { .clarify { min-height: calc(100dvh - env(safe-area-inset-top) - 77px); } }
 body:has(.clarify) #toast { bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 146px); }
 .clar-foot { position: sticky; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); z-index: 5; margin: auto -16px 0; padding: 10px 16px 4px; background: var(--bg); border-top: 1px solid var(--line); }
 .clar-foot .btn { min-height: 48px; margin: 8px 0 0; }
 .clar-sum { text-align: center; font: 13px/1.4 var(--f-mono); color: var(--muted); }
 .clar-more { display: flex; justify-content: space-between; }
 .clar-more .link { min-height: 44px; padding: 0 6px; }
+
+/* Noter (bouton +) et création d'un projet ou d'une section sur place */
+.clar-title::placeholder { color: var(--muted); font-style: italic; }
+.clar-err { color: var(--danger); font-size: 13px; }
+.clar-photo { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; max-width: 100%; cursor: pointer; }
+.clar-photo svg { width: 18px; height: 18px; flex: none; }
+.clar-photo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clarify .chip.chip-new { background: transparent; border-style: dashed; border-color: var(--accent); color: var(--accent); }
+.clarify .chip.chip-new.open { background: var(--accent-soft); }
+.clar-add { display: flex; gap: 8px; }
+.clar-add .ef-input { flex: 1; min-width: 0; }
+.clar-add .btn { flex: none; }
+
+/* La suite de Trier : le bouton de la fiche tombe à la place exacte de « Ranger » */
+#sheet-wrap.now .backdrop, #sheet-wrap.now #sheet { transition: none; }
+#sheet.in-flow { padding-bottom: 0; }
+#sheet.in-flow .ed-foot { display: none; }
+#sheet.in-flow .sheet-head [data-act="close"] { visibility: hidden; }
+.next-foot { position: sticky; bottom: 0; z-index: 2; margin: 8px -16px 0; padding: 10px 16px env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--line); }
+#sheet:has(.note-ed) .next-foot { background: var(--bg); }
+.next-foot .btn { min-height: 48px; margin: 0; }
+.next-more { display: flex; align-items: center; justify-content: space-between; height: calc(var(--tabs-h) + 48px); }
+.next-more .link { min-height: 44px; padding: 0 6px; }
+.clar-foot .btn, .next-foot .btn { touch-action: manipulation; }
+.sheet-back { display: inline-flex; align-items: center; margin-left: -6px; white-space: nowrap; }
+.sheet-back svg { width: 20px; height: 20px; }
 
 /* Réglages en pastilles : écran Trier et fiche d'une action */
 .ef { margin: 0 0 14px; }

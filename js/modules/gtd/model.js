@@ -1,8 +1,8 @@
 import { uuid, today, parseYmd, addDays, daysBetween, ymd, nowIso, fmtDate } from '../../core/util.js';
 import { sb } from '../../core/config.js';
 import { S, meId, endAt, sameInstant, newItem, saveItem, patch, live, ofKind, ofKindAll, byTitle } from '../../core/store.js';
-import { toast, route, openEditor } from '../../core/ui.js';
-import { notifiesEnd, kindOwner } from '../../core/modules.js';
+import { toast, openEditor } from '../../core/ui.js';
+import { notifiesEnd } from '../../core/modules.js';
 
 // ---------------------------------------------------------------------------
 // Modèle GTD : inbox, tâches, projets, notes, domaines
@@ -228,55 +228,6 @@ export function finishWork(id, withTask) {
   });
 }
 
-// Trier : brouillon de l'élément affiché, appliqué d'un coup par « Ranger »
-export function clarDraft(it) {
-  if (S.ui.clar?.id !== it.id) {
-    S.ui.clar = { id: it.id, kind: it.url && kindOwner('bookmark') ? 'bookmark' : 'task', when: '', date: '', waiting_for: '', next: '',
-      parent_id: it.parent_id || null, sec: it.meta?.sec || null, contexts: [...(it.contexts || [])] };
-  }
-  return S.ui.clar;
-}
-const CLAR_KINDS = { task: 'Action', project: 'Projet', note: 'Note', bookmark: 'Signet' };
-export function clarSummary(d) {
-  const task = d.kind === 'task';
-  const when = { '': 'sans date', today: "aujourd'hui", tomorrow: 'demain', date: fmtDate(d.date).toLowerCase(), waiting: 'en attente', someday: 'un jour' }[d.when];
-  return [CLAR_KINDS[d.kind], task && when, d.kind !== 'project' && S.items.get(d.parent_id)?.title, ...(task ? d.contexts : [])].filter(Boolean).join(' · ');
-}
-// v : 'save' (ranger selon le brouillon), 'done' ou 'trash'
-export function clarify(id, v) {
-  const it = S.items.get(id);
-  if (!it) return;
-  const d = clarDraft(it);
-  const prev = Object.fromEntries(['kind', 'status', 'title', 'parent_id', 'meta', 'contexts', 'scheduled_date', 'day_order', 'waiting_for', 'completed_at', 'completed_by'].map(f => [f, it[f] ?? null]));
-  let msg, first = null;
-  if (v === 'done') { patch(id, { kind: 'task', status: 'done', completed_at: nowIso(), completed_by: meId() }); msg = 'Fait'; }
-  else if (v === 'trash') { patch(id, { status: 'trashed' }); msg = 'Supprimé'; }
-  else {
-    msg = 'Rangé : ' + clarSummary(d);
-    const place = { parent_id: d.parent_id, meta: { ...(it.meta || {}), sec: d.parent_id ? d.sec : null } };
-    if (d.kind === 'project') {
-      patch(id, { kind: 'project', status: 'active', parent_id: null, meta: { ...(it.meta || {}), sec: null } });
-      if (d.next.trim()) first = saveItem(newItem({ kind: 'task', title: d.next.trim(), parent_id: id }));
-    } else if (d.kind === 'task') {
-      const day = { today: today(), tomorrow: addDays(today(), 1), date: d.date }[d.when] || null;
-      patch(id, { kind: 'task', status: ['waiting', 'someday'].includes(d.when) ? d.when : 'active', contexts: d.contexts, ...place,
-        ...(day ? { scheduled_date: day, day_order: nextOrder(day) } : {}), ...(d.when === 'waiting' ? { waiting_for: d.waiting_for.trim() || null } : {}) });
-    } else {
-      // un titre qui n'est que l'adresse est vidé : le signet affiche le domaine en attendant un vrai titre
-      const bare = d.kind === 'bookmark' && it.url && it.title.trim() === it.url;
-      patch(id, { kind: d.kind, status: 'active', ...place, ...(bare ? { title: '' } : {}) });
-    }
-  }
-  S.ui.clar = null;
-  S.ui.clarN = (S.ui.clarN || 0) + 1;
-  toast(msg, () => {
-    S.ui.clarN = Math.max(0, (S.ui.clarN || 0) - 1);
-    if (first) patch(first.id, { status: 'trashed' });
-    patch(id, prev);
-  });
-  if (route().arg) history.replaceState(null, '', '#/clarify');
-  window.scrollTo(0, 0);
-}
 export function moveInDay(id, dir) {
   const day = S.ui.day;
   const list = ofKind('task').filter(t => t.scheduled_date === day && !t.scheduled_time && (t.status === 'active' || t.status === 'waiting'))

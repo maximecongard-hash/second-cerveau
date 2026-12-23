@@ -1,7 +1,7 @@
 import { esc, I, seg, md, domain, nowIso, createdTag } from '../../core/util.js';
 import { S, NULLABLE, newItem, saveItem, patch, canEdit, isMine } from '../../core/store.js';
 import { kindOwner } from '../../core/modules.js';
-import { SH, openEditor, sheetHead } from '../../core/ui.js';
+import { SH, openEditor, sheetHead, sheetBack } from '../../core/ui.js';
 import { linksBlock, neighbours } from '../../core/links.js';
 import { folderOf } from './folders.js';
 import { liveField } from './live.js';
@@ -15,7 +15,7 @@ const linkCard = url => `<a class="link-card" href="${esc(url)}" target="_blank"
 // Notes et signets ont la même page : le texte dans une feuille encadrée, puis le classement et les liens
 export function editorHTML(it) {
   const isBm = it.kind === 'bookmark';
-  const head = sheetHead('', { midHtml: `<div class="seg small">${[['note', 'Note'], ['bookmark', 'Signet']].map(([v, l]) => `<button class="${it.kind === v ? 'on' : ''}" data-act="note-kind" data-v="${v}">${l}</button>`).join('')}</div>` });
+  const head = sheetHead('', { leftHtml: sheetBack(it.id), midHtml: `<div class="seg small">${[['note', 'Note'], ['bookmark', 'Signet']].map(([v, l]) => `<button class="${it.kind === v ? 'on' : ''}" data-act="note-kind" data-v="${v}">${l}</button>`).join('')}</div>` });
   const title = `<div class="ed-title-row"><input class="title-input" data-f="title" id="f-title" data-old="${esc(it.title)}" value="${esc(it.title)}" placeholder="${isBm ? 'Titre (facultatif)' : 'Titre de la note'}" autocomplete="off">${createdTag(it)}</div>`;
   const url = isBm ? `<input type="url" class="card-url" data-f="url" id="f-url" value="${esc(it.url || '')}" placeholder="https://" aria-label="Lien" autocomplete="off">` : '';
   // en lecture seule, le texte mis en forme avec ses liens à toucher

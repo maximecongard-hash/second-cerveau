@@ -2,7 +2,7 @@
 // Les fichiers viennent du cache : sans nouvelle version, personne ne reçoit les changements.
 // À chaque version, changer CACHE ici (c'est ce qui déclenche la mise à jour) et VERSION dans js/core/config.js.
 // Tout nouveau fichier de js/ s'ajoute à SHELL. scripts/check.py vérifie les deux.
-const CACHE = 'sc-0.61.0';
+const CACHE = 'sc-0.62.0';
 // Images du fond d'écran : lourdes et stables, gardées d'une version à l'autre. Les changer : changer aussi ce nom.
 const DECOR = 'decor-2';
 const SHELL = [
@@ -48,6 +48,7 @@ const SHELL = [
   'js/modules/gtd/project.js',
   'js/modules/gtd/rows.js',
   'js/modules/gtd/sheets.js',
+  'js/modules/gtd/trier.js',
   'js/modules/gtd/views.js',
   'js/modules/notes/folders.js',
   'js/modules/notes/live.js',
