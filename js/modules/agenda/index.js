@@ -4,7 +4,7 @@ import { registerModule, enabledModules } from '../../core/modules.js';
 import { closeSheet, setField, route, render, queueRender, toast } from '../../core/ui.js';
 import { views, weekSpan, isWide } from './views.js';
 import './dnd.js';
-import { appleActs, appleSettings, calendarAccess, loadEvents } from './apple.js';
+import { appleActs, appleSettings, calendarAccess, calendars, loadEvents } from './apple.js';
 import { icloudPage, icloudActs, icloudForms } from './icloud.js';
 import { openNew, slot, defaultTime, onSheetChange, sheetActs, sheetForms } from './sheets.js';
 
@@ -106,6 +106,7 @@ registerModule({
   settingsTile: () => { const on = S.prefs.agApple !== false; return { icon: I.calendar, label: 'Calendrier Apple', value: on ? 'Affiché dans l’agenda' : 'Masqué', on, act: 'cal-toggle' }; },
   tint: 2,
   accessSettings: calendarAccess,
+  calendars,
   onChange,
   // après chaque synchro : relit les événements de Calendrier (au plus toutes les 5 minutes)
   afterSync: () => { loadEvents(); return false; },

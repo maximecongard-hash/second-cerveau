@@ -71,6 +71,7 @@ Quatre idées suffisent pour s'y retrouver :
 | `modules.js` | registre des modules ; **la liste complète des propriétés d'un module est en tête de ce fichier** |
 | `ui.js` | route, rendu, barre latérale, feuille modale (`openEditor`, `renderEditor`, `sheetHead`), `toast` et annulation |
 | `views.js` | recherche, Réglages (accueil `settingsGroups`, une page par groupe, raccourcis du haut `settingsTiles`), connexion |
+| `iphone.js` | Réglages > iPhone : raccourcis, widget (préférence `widget`), clés d'accès |
 | `events.js` | écouteurs globaux, liens `#/open/<id>` et `#/settings/<groupe>`, reprise au premier plan |
 | `links.js` | bloc « Liés », feuille « Lier à… » (pastilles par type, sans les actions terminées ; le projet d’une note ou d’un signet est un lien comme un autre ; la liste des notes les range d’abord par projet, puis par dossier), `[[liens]]`, épingle |
 | `share.js` | feuilles « Partager » et « Confier à… », sélecteurs d'éléments reçus (`received`, `forMe`, `myAgendaItems`) |
@@ -242,7 +243,7 @@ Jour et semaine en grille horaire, mois en points de couleur avec la journée en
 
 - **Vues** : `agenda` (jour), `week` (7, 5 ou 3 jours selon la largeur), `month`, `icloud` (connexion, ouverte depuis les Réglages).
 - **Grand écran** (1280 px et plus, `isWide()`) : page fixe. Les heures des réglages remplissent la hauteur (`fitScale()` recalcule `PX_MIN`), le mois montre le nom des événements (`bigMonth()`), et chaque colonne défile seule ; `data-keepy` garde sa position d'un rendu à l'autre. Les hauteurs fixes sont écrites à la fois dans `views.js` et `styles.css`.
-- **Fichiers** : `views.js` (grille, mois, panneaux), `sheets.js` (calendriers affichés, aperçu, création et modification), `dnd.js` (glisser et redimensionner, tâches et événements), `apple.js` (événements, couleurs, lien d'abonnement), `icloud.js` (compte iCloud, appels à la fonction `brain`).
+- **Fichiers** : `views.js` (grille, mois, panneaux), `sheets.js` (calendriers affichés, aperçu, création et modification), `dnd.js` (glisser et redimensionner, tâches et événements), `apple.js` (événements, couleurs, anciens abonnements), `icloud.js` (compte iCloud, appels à la fonction `brain`).
 - **Préférences** : `agHide` (calendriers masqués, `brain` pour les éléments de l'app ; le widget les masque aussi, sauf `brain`), `agCal` (où va un nouvel événement), `agApple` (tout afficher ou non), `agGroup` et `agSort` (panneau « À placer »).
 - **Écrire un événement** : `writeEvent()` ou `moveEvent()`. iCloud d'abord, puis la table est relue : les identifiants changent, `findAgain()` retrouve l'événement. Il faut du réseau.
 
@@ -368,9 +369,9 @@ Une seule Edge Function, « Verify JWT » désactivé : chaque route vérifie el
 
 ## 9. Autour de l'app
 
-- **Raccourcis iOS** : Capturer, Capturer photo, Importer séance, Agenda Apple. La capture est gardée sur l'iPhone puis envoyée ; sans réseau, elle repart à la capture suivante. La clé d'accès est demandée à l'installation, jamais dans les fichiers.
-- **Widget Scriptable** : lit `widget_today`. Son code se copie depuis Réglages > iPhone et Calendrier : le changer ici ne met pas à jour celui de l'iPhone.
-- **Calendrier Apple** : Calendrier vers Brain par iCloud (CalDAV), en lecture et en écriture ; sans connexion, le raccourci « Agenda Apple » remplit `events` en lecture seule. Brain vers Calendrier par abonnement ICS. Un événement avec des invités ne se modifie pas depuis Brain, et l'heure d'une série entière non plus. Essais sans réseau : `node scripts/test-icloud.mjs`.
+- **Raccourcis iOS** : Capturer, Capturer photo, Importer séance, Ouvrir Brain. « Installer » copie la clé et ouvre le fichier dans Safari (`x-safari-https:`) : dans l'app installée, il prendrait la place de Brain, sans retour. La capture est gardée sur l'iPhone puis envoyée ; sans réseau, elle repart à la capture suivante. La clé d'accès est demandée à l'installation, jamais dans les fichiers.
+- **Widget Scriptable** : lit `widget_today`. Ses réglages sont dans la préférence `widget` : `cal` (calendrier montré à part, même forme que `calId()`), `label`, `app` (un toucher ouvre l'app par le raccourci « Ouvrir Brain »). La dernière réponse est gardée sur l'iPhone et sert quand l'appel échoue ; la clé n'est jamais effacée sur un refus. Essais et aperçu : `node scripts/test-widget.mjs [apercu.html]`. Son code se copie depuis Réglages > iPhone, avec la clé nommée « Widget » : le changer ici ne met pas à jour celui de l'iPhone.
+- **Calendrier Apple** : Calendrier vers Brain par iCloud (CalDAV), en lecture et en écriture ; sans connexion, l'ancien raccourci « Agenda Apple » remplit encore `events` en lecture seule. Brain vers Calendrier : les abonnements ICS existants marchent jusqu'à leur révocation, l'app n'en crée plus. Un événement avec des invités ne se modifie pas depuis Brain, et l'heure d'une série entière non plus. Essais sans réseau : `node scripts/test-icloud.mjs`.
 - **Notifications** : Web Push sans service tiers. Il faut l'app installée sur l'écran d'accueil. Un toucher ouvre `#/open/<id>`.
 - **Fond d'écran** : `seriousness()` note la semaine de 0 à 100 (tâches, échéances, sport) ; le décor change avec la note. Prefs `scene` (`anim`, `still`, `off`) et `decor`.
 

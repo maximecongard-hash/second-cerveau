@@ -1,11 +1,11 @@
 """Fabrique les raccourcis iOS prêts à installer (dossier raccourcis/).
 
-Usage (sur un Mac) : python3 raccourcis/build.py
+Usage (sur un Mac) : python3 raccourcis/build.py [nom…]
 Écrit les fichiers non signés dans raccourcis/src/, puis les signe avec `shortcuts sign`
 dans raccourcis/. Le jeton de capture n'est jamais dans les fichiers : l'iPhone le demande
 à l'installation (question d'import).
 """
-import os, plistlib, re, subprocess, uuid
+import os, plistlib, re, subprocess, sys, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, '..', 'config.js'), encoding='utf8') as f:
@@ -58,7 +58,7 @@ def token_action(u):
 
 def token_question():
     return [{'ActionIndex': 0, 'Category': 'Parameter', 'ParameterKey': 'WFTextActionText', 'DefaultValue': '',
-             'Text': 'Colle ton jeton de capture (app Brain : Réglages > iPhone et Calendrier > Clés d’accès > Copier).'}]
+             'Text': 'Colle ta clé d’accès : Brain l’a copiée quand tu as touché Installer. Sinon : Réglages > iPhone > Clés d’accès.'}]
 
 
 def rpc_call(fn, token_uuid, fields, **extra):
@@ -307,8 +307,20 @@ importer_seance = workflow(
     ['WFGenericFileContentItem'], ['ActionExtension'],
     questions=token_question(), glyph=59448, color=4292093695)
 
+# ---------- Ouvrir Brain : lancé en touchant le widget ----------
+# Une adresse web s'ouvre toujours dans Safari ; seule l'action « Ouvrir l'app » vise l'app de l'écran d'accueil.
+# Son identifiant change d'un iPhone à l'autre : l'app est choisie à l'installation.
+ouvrir_brain = workflow(
+    [act('openapp')], [], [], glyph=59784, color=4282601983,
+    questions=[{'ActionIndex': 0, 'Category': 'Parameter', 'ParameterKey': 'WFSelectedApp',
+                'Text': 'Choisis Brain dans la liste des apps.'}])
+
 os.makedirs(os.path.join(HERE, 'src'), exist_ok=True)
-for name, w in [('Capturer', capturer), ('Capturer photo', capturer_photo), ('Agenda Apple', agenda_apple), ('Importer séance', importer_seance)]:
+ONLY = sys.argv[1:]  # noms à fabriquer ; tous par défaut
+for name, w in [('Capturer', capturer), ('Capturer photo', capturer_photo), ('Agenda Apple', agenda_apple), ('Importer séance', importer_seance),
+                ('Ouvrir Brain', ouvrir_brain)]:
+    if ONLY and name not in ONLY:
+        continue
     w['WFWorkflowName'] = name
     src = os.path.join(HERE, 'src', name + '.shortcut')
     with open(src, 'wb') as f:
