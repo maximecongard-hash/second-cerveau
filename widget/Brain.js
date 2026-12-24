@@ -20,7 +20,7 @@ const savedToken = () => TOKEN || (Keychain.contains(TOKEN_KEY) ? Keychain.get(T
 const dyn = (l, d) => Color.dynamic(new Color(l), new Color(d));
 const C = {
   bg: dyn('#fafaf7', '#1a1e27'), text: dyn('#1a2132', '#e6e7e1'), muted: dyn('#676d7e', '#8d93a3'), line: dyn('#d9dbd4', '#2a2f3a'),
-  accent: dyn('#2c4c9e', '#93a9e6'), onAccent: dyn('#fafaf7', '#12151c'), danger: dyn('#a9463a', '#e08a7c'),
+  accent: dyn('#2c4c9e', '#93a9e6'), onAccent: dyn('#fafaf7', '#12151c'), soft: dyn('#e2e7f3', '#2b3348'), danger: dyn('#a9463a', '#e08a7c'),
   ok: dyn('#4f7a5a', '#8fb197'), warn: dyn('#9a6438', '#d9a55a'), other: dyn('#6e5fa0', '#afa2da')
 };
 
@@ -36,8 +36,10 @@ const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m;
 const hm = min => `${Math.floor(min / 60)}h${min % 60 ? pad(min % 60) : ''}`;
 const fmt = (d, f) => { const x = new DateFormatter(); x.locale = 'fr-FR'; x.dateFormat = f; return x.string(d); };
 const dur = min => (min < 60 ? `${min} min` : hm(min));
-const lateLabel = (s, day) => fmt(dateOf(s), s > addDays(day, -7) ? 'EEEE' : 'd MMM').replace('.', '');
+const lateLabel = s => fmt(dateOf(s), 'EEEE');
 const dayLabel = s => fmt(dateOf(s), 'EEE d').replace('.', '');
+// Jour à venir : demain, le jour de la semaine, puis la date
+const nextLabel = (s, day) => (s === addDays(day, 1) ? 'demain' : fmt(dateOf(s), s < addDays(day, 7) ? 'EEEE' : 'd MMMM'));
 
 // ---------------------------------------------------------------------------
 // Données : la dernière réponse est gardée, une panne ne vide jamais le widget
@@ -88,9 +90,10 @@ function shift(d, day) {
 }
 
 // ---------------------------------------------------------------------------
-// Lignes : { title, tone, lead, right, dot }. En colonne, lead (l'heure ou le jour) précède le titre, sinon un point de couleur ;
-// en pleine largeur, le point est toujours là et right se place au bout. dot : point du calendrier, en plus de l'heure.
+// Lignes : { title, tone, when, right, dot }. En colonne, le titre a toute la largeur et when (l'heure ou le jour) se place
+// dessous ; en pleine largeur, un point de la couleur tone le précède et right se place au bout. dot : point du calendrier.
 // ---------------------------------------------------------------------------
+const LATE_DAYS = 3; // un retard plus ancien n'est plus montré ; il reste dans Brain
 function mine(d, now) {
   const at = minutes(now), rows = [];
   for (const t of d.tasks) {
@@ -98,16 +101,17 @@ function mine(d, now) {
     const s = t.time ? toMin(t.time) : null;
     // une tâche dont l'heure est passée reste là : elle n'est pas faite
     const over = s !== null && s + (t.duration || 30) < at;
-    rows.push({ title: t.title, s, lead: s === null ? null : hm(s), right: s !== null ? hm(s) : t.duration ? dur(t.duration) : null, tone: over ? C.warn : t.sport ? C.ok : C.accent });
+    rows.push({ title: t.title, s, when: s === null ? null : hm(s), right: s !== null ? hm(s) : t.duration ? dur(t.duration) : null, tone: over ? C.warn : t.sport ? C.ok : C.accent });
   }
   for (const e of d.events || []) {
-    if (e.allDay) rows.push({ title: e.title, s: -1, lead: 'jour', right: 'jour', tone: C.muted });
-    else if (toMin(e.end) > at || toMin(e.end) <= toMin(e.start)) rows.push({ title: e.title, s: toMin(e.start), lead: hm(toMin(e.start)), right: hm(toMin(e.start)), tone: C.muted });
+    if (e.allDay) rows.push({ title: e.title, s: -1, when: 'journée', right: 'journée', tone: C.muted });
+    else if (toMin(e.end) > at || toMin(e.end) <= toMin(e.start)) rows.push({ title: e.title, s: toMin(e.start), when: hm(toMin(e.start)), right: hm(toMin(e.start)), tone: C.muted });
   }
   const rank = r => (r.s === null ? 1e4 : r.s);
   rows.sort((a, b) => rank(a) - rank(b)); // tri stable : l'ordre choisi dans Brain reste
-  const late = (d.late || []).map(t => ({ title: t.title, lead: null, right: t.date ? lateLabel(t.date, d.day) : null, tone: C.warn }));
-  const next = (d.upcoming || []).map(t => ({ title: t.title, lead: dayLabel(t.date), tone: C.muted }));
+  const late = (d.late || []).filter(t => t.date >= addDays(d.day, -LATE_DAYS))
+    .map(t => ({ title: t.title, when: lateLabel(t.date), right: lateLabel(t.date), tone: C.warn }));
+  const next = (d.upcoming || []).map(t => ({ title: t.title, when: nextLabel(t.date, d.day) + (t.time ? `, ${hm(toMin(t.time))}` : ''), tone: C.muted }));
   return { today: [...rows, ...late], next };
 }
 
@@ -118,7 +122,7 @@ function others(d, now) {
   const stamp = `${d.day}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
   return (d.other || [])
     .filter(e => e.start.slice(0, 10) <= d.day && (e.end > stamp || (e.end === e.start && e.start >= stamp)))
-    .map(e => ({ title: e.title, lead: e.allDay || e.start.slice(0, 10) < d.day ? 'jour' : hm(toMin(e.start.slice(11))), tone: C.muted,
+    .map(e => ({ title: e.title, when: e.allDay || e.start.slice(0, 10) < d.day ? 'journée' : hm(toMin(e.start.slice(11))), tone: C.muted,
       dot: several ? (/^#[0-9a-f]{6}$/i.test(e.color || '') ? new Color(e.color) : C.other) : null }));
 }
 
@@ -152,32 +156,57 @@ function dot(stack, color) {
   o.backgroundColor = color;
 }
 
-// Heure ou jour : largeur réservée, sinon un titre long la coupe
-function stamp(line, s, color, end) {
+// Heure ou jour au bout d'une ligne : largeur réservée, sinon un titre long la coupe
+function stamp(line, s, color) {
   const box = line.addStack();
   box.size = new Size(Math.ceil(s.length * 6.1) + 1, 14);
   box.centerAlignContent();
-  if (end) box.addSpacer();
+  box.addSpacer();
   txt(box, s, 10, color, 'mono');
 }
 
-function row(col, r, w, wide) {
+const LINE = 18;
+function row(col, r, w) {
   const line = col.addStack();
-  line.size = new Size(w, 18);
+  line.size = new Size(w, LINE);
   line.centerAlignContent();
   line.spacing = 6;
-  const tone = r.tone === C.warn ? C.warn : C.muted;
-  if (r.dot) dot(line, r.dot);
-  if (r.lead && !wide) stamp(line, r.lead, tone);
-  else if (r.tone) dot(line, r.tone);
-  txt(line, r.title || 'Sans titre', wide ? 13 : 12, r.quiet ? C.muted : C.text);
+  if (r.tone) dot(line, r.tone);
+  txt(line, r.title || 'Sans titre', 13, r.quiet ? C.muted : C.text);
   line.addSpacer();
-  if (wide && r.right) stamp(line, r.right, tone, true);
+  if (r.right) stamp(line, r.right, r.tone === C.warn ? C.warn : C.muted);
 }
-
 // Au plus n lignes ; la dernière dit combien il en reste
 const cut = (rows, n) => (rows.length <= n ? rows : [...rows.slice(0, n - 1), { title: `+ ${rows.length - n + 1}`, quiet: true }]);
 
+// Élément de colonne : le titre, et dessous l'heure ou le jour
+const tall = r => (r.when ? 33 : LINE);
+function item(col, r, w) {
+  const line = col.addStack();
+  line.size = new Size(w, 17);
+  line.centerAlignContent();
+  line.spacing = 6;
+  if (r.dot) dot(line, r.dot);
+  txt(line, r.title || 'Sans titre', 12, r.quiet ? C.muted : C.text);
+  line.addSpacer();
+  if (r.when) {
+    const under = col.addStack();
+    under.size = new Size(w, 12);
+    under.centerAlignContent();
+    if (r.dot) under.addSpacer(11);
+    txt(under, r.when, 10, r.tone === C.warn ? C.warn : C.muted, 'mono');
+    under.addSpacer();
+  }
+  col.addSpacer(r.when ? 4 : 1);
+}
+// Les premiers éléments qui tiennent dans h
+function fit(rows, h) {
+  let n = 0, used = 0;
+  while (n < rows.length && (used += tall(rows[n])) <= h) n++;
+  return rows.slice(0, Math.max(1, n));
+}
+
+// Une colonne : { name, tone, rows, of }. of : combien d'éléments annoncer ; ceux qui manquent sont comptés à côté du nom
 function columns(w, W, left, right, h) {
   const box = w.addStack();
   box.size = new Size(W, h);
@@ -194,13 +223,24 @@ function columns(w, W, left, right, h) {
     const col = box.addStack();
     col.layoutVertically();
     col.size = new Size(cw, h);
+    const rows = fit(c.rows, h - 14);
     const head = col.addStack();
     head.size = new Size(cw, 14);
     txt(head, c.name, 10, c.tone, 'mono');
     head.addSpacer();
-    c.rows.forEach(r => row(col, r, cw));
+    if (c.of > rows.length) txt(head, `+ ${c.of - rows.length}`, 10, C.muted, 'mono');
+    rows.forEach(r => item(col, r, cw));
     col.addSpacer();
   });
+}
+
+function pill(head, s, url, back, color) {
+  const p = head.addStack();
+  p.url = url;
+  p.backgroundColor = back;
+  p.cornerRadius = 11;
+  p.setPadding(3, 9, 3, 9);
+  txt(p, s, 12, color);
 }
 
 // Place utile selon l'écran. Largeur d'écran : [largeur du widget, hauteur du moyen, hauteur du grand]
@@ -215,7 +255,7 @@ function room(family) {
 function footer(w, d, state, family) {
   const foot = w.addStack();
   foot.centerAlignContent();
-  if (d?.inbox) txt(foot, `Inbox ${d.inbox}`, 10, C.accent, 'mono');
+  if (d && family === 'small') txt(foot, `Inbox ${d.inbox}`, 10, C.accent, 'mono');
   foot.addSpacer();
   const when = state.at && new Date(state.at);
   const time = when && (ymd(when) === ymd(new Date()) ? hm(minutes(when)) : dayLabel(ymd(when)));
@@ -244,52 +284,43 @@ function render(family, state) {
   const small = family === 'small', large = family === 'large';
   const head = w.addStack();
   head.centerAlignContent();
-  const date = fmt(now, large ? 'EEEE d MMMM' : 'EEEE d');
+  const date = fmt(now, large ? 'EEEE d MMM' : 'EEEE d');
   txt(head, date[0].toUpperCase() + date.slice(1), 16, C.text, 'title').minimumScaleFactor = 0.7;
   head.addSpacer();
 
   if (small) { // un seul toucher possible : la liste, sans bouton
     w.addSpacer(4);
-    const rows = me.today.length ? cut(me.today, 4) : [{ title: 'Rien de prévu', quiet: true }];
-    rows.forEach(r => row(w, r, 124));
+    fit(me.today.length ? me.today : [{ title: 'Rien de prévu', quiet: true }], 86).forEach(r => item(w, r, 124));
     w.addSpacer();
     footer(w, state.error ? null : d, state, family);
     return w;
   }
 
-  const note = head.addStack();
-  note.url = shortcut('Capturer');
-  note.backgroundColor = C.accent;
-  note.cornerRadius = 11;
-  note.setPadding(3, 10, 3, 10);
-  txt(note, '+ Noter', 12, C.onAccent);
+  pill(head, `Inbox ${d.inbox}`, APP_URL + '#/inbox', C.soft, C.accent);
+  head.addSpacer(6);
+  pill(head, '+ Noter', shortcut('Capturer'), C.accent, C.onAccent);
   w.addSpacer(5);
 
   const { W, H } = room(family), own = d.widget || {};
   const or = (rows, s) => (rows.length ? rows : [{ title: s, quiet: true }]);
   const none = d.tasks.some(t => t.done) ? 'Tout est fait' : 'Rien de prévu';
-  const right = n => ({
-    name: own.label || 'Agenda', tone: C.other,
-    rows: or(cut(others(d, now), n), chosen(d).length ? 'Rien aujourd’hui' : 'À choisir')
-  });
+  const theirs = others(d, now);
+  const right = { name: own.label || 'Agenda', tone: C.other, of: theirs.length, rows: or(theirs, chosen(d).length ? 'Rien aujourd’hui' : 'À choisir') };
   const free = H - 24 - 5 - 14 - 13 - 4; // en-tête, espace, noms des colonnes, pied
 
   if (large) {
-    // Le bas garde trois lignes, et prend la place que la journée laisse
-    const lines = Math.floor((free - 12) / 18);
-    const low = Math.max(3, lines - Math.max(1, me.today.length));
-    or(cut(me.today, lines - low), none).forEach(r => row(w, r, W, true));
+    // Le bas garde deux éléments, et prend la place que la journée laisse
+    const low = Math.max(66, free - 12 - Math.max(1, me.today.length) * LINE);
+    or(cut(me.today, Math.floor((free - 12 - low) / LINE)), none).forEach(r => row(w, r, W));
     w.addSpacer(5);
     const line = w.addStack();
     line.size = new Size(W, 1);
     line.backgroundColor = C.line;
     w.addSpacer(6);
-    columns(w, W, { name: 'Ensuite', tone: C.muted, rows: or(me.next.slice(0, low), 'Rien de prévu') }, right(low), 14 + low * 18);
+    columns(w, W, { name: 'Ensuite', tone: C.muted, rows: or(me.next, 'Rien de prévu') }, right, 14 + low);
   } else {
     // La place libre à gauche montre la suite
-    const n = Math.max(1, Math.floor(free / 18));
-    const left = me.today.length >= n ? cut(me.today, n) : [...or(me.today, none), ...me.next].slice(0, n);
-    columns(w, W, { name: 'Moi', tone: C.accent, rows: left }, right(n), 14 + n * 18);
+    columns(w, W, { name: 'Moi', tone: C.accent, of: me.today.length, rows: [...or(me.today, none), ...me.next] }, right, 14 + free);
   }
   w.addSpacer();
   footer(w, d, state, family);

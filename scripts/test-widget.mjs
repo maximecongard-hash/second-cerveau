@@ -35,7 +35,7 @@ async function run({ family = 'large', hour = 10, minute = 12, day = [2026, 11, 
     FileManager: { local: () => ({ documentsDirectory: () => '', joinPath: (a, b) => b, fileExists: p => p in files, readString: p => files[p], writeString: (p, v) => { files[p] = v; } }) },
     Keychain: { contains: k => k in keys, get: k => keys[k], set: (k, v) => { keys[k] = v; }, remove: k => { delete keys[k]; } },
     Request: class { async loadJSON() { calls++; sent = JSON.parse(this.body); if (offline) throw new Error('réseau'); this.response = { statusCode: status }; return reply; } },
-    DateFormatter: class { string(d) { const o = { EEEE: { weekday: 'long' }, 'EEEE d': { weekday: 'long', day: 'numeric' }, 'EEEE d MMMM': { weekday: 'long', day: 'numeric', month: 'long' }, 'EEE d': { weekday: 'short', day: 'numeric' }, 'd MMM': { day: 'numeric', month: 'short' } }[this.dateFormat]; return new Intl.DateTimeFormat(this.locale, o).format(d); } },
+    DateFormatter: class { string(d) { const o = { EEEE: { weekday: 'long' }, 'EEEE d': { weekday: 'long', day: 'numeric' }, 'EEEE d MMM': { weekday: 'long', day: 'numeric', month: 'short' }, 'd MMMM': { day: 'numeric', month: 'long' }, 'EEE d': { weekday: 'short', day: 'numeric' }, 'd MMM': { day: 'numeric', month: 'short' } }[this.dateFormat]; return new Intl.DateTimeFormat(this.locale, o).format(d); } },
     Device: { screenSize: () => ({ width, height: 852 }) }, config: { runsInWidget: true, widgetFamily: family }, Script: { setWidget: w => { widget = w; }, complete() {} }, Alert: class {}
   };
   await new Fn(...Object.keys(env), code)(...Object.values(env));
@@ -55,12 +55,29 @@ const data = {
 };
 const ev = (title, start, end, color) => ({ title, start: `2026-12-24T${start}`, end: `2026-12-24T${end}`, allDay: false, color });
 const two = { ...data, widget: { cals: ['c1', 'c2'], cal: 'c1', label: 'Proche' }, other: [ev('Réunion', '11:00', '12:00', '#7F77DD'), ev('Déjeuner Léa', '12:30', '13:30', '#1D9E75'), ev('Dentiste', '14:00', '14:30', '#7F77DD'), ev('Yoga du soir', '19:00', '20:00', '#1D9E75')] };
+const pad2 = n => String(n).padStart(2, '0');
 const tests = {
   'grand : ma journée, la suite, et le calendrier choisi seulement aujourd’hui': async () => {
     const r = await run({});
-    for (const s of ['Appeler le notaire', 'Cirer chaussures', '40 min', 'mardi', 'Ensuite', 'Coiffeur', 'Proche', 'Dentiste', '17h', 'à jour à 10h12']) assert.ok(r.texts.includes(s), s);
+    for (const s of ['Appeler le notaire', 'Cirer chaussures', '40 min', 'mardi', 'Ensuite', 'Coiffeur', 'Proche', 'Dentiste', '17h', 'à jour à 10h12', 'dimanche', '31 décembre, 16h10', 'Inbox 2']) assert.ok(r.texts.includes(s), s);
     assert.ok(!r.texts.includes('Yoga'));
     assert.deepEqual(r.sent, { p_token: 'k', p_day: '2026-12-24' });
+  },
+  'retards : trois jours au plus': async () => {
+    const late = [21, 20, 5].map(n => ({ title: 'Retard ' + n, date: `2026-12-${pad2(n)}` }));
+    const r = await run({ reply: { ...data, late } });
+    assert.ok(r.texts.includes('Retard 21') && !r.texts.includes('Retard 20') && !r.texts.includes('Retard 5'));
+  },
+  'en haut : l’Inbox, même vide, et + Noter qui lance Capturer': async () => {
+    for (const family of ['large', 'medium']) {
+      const r = await run({ family, reply: { ...data, inbox: 0 } }), urls = [], walk = n => { if (n.url) urls.push(n.url); (n.kids || []).forEach(walk); };
+      walk(r.widget);
+      assert.ok(r.texts.includes('Inbox 0') && urls.some(u => u.endsWith('#/inbox')) && urls.includes('shortcuts://run-shortcut?name=Capturer'));
+    }
+  },
+  'colonne : le titre avant l’heure, le reste compté': async () => {
+    const r = await run({ family: 'medium', reply: two });
+    assert.ok(r.texts.indexOf('Réunion') < r.texts.indexOf('11h') && r.texts.includes('+ 2'));
   },
   'petit et moyen': async () => {
     const m = await run({ family: 'medium' }), s = await run({ family: 'small' });
@@ -86,7 +103,7 @@ const tests = {
   'copie d’un autre jour : la suite devient aujourd’hui, le reste est à reprendre': async () => {
     const { files } = await run({});
     const r = await run({ files, offline: true, day: [2026, 11, 26], hour: 8 });
-    assert.ok(r.texts.includes('Yoga') && !r.texts.includes('Dentiste') && r.texts.includes('jeudi'));
+    assert.ok(r.texts.includes('Yoga') && !r.texts.includes('Dentiste') && r.texts.includes('jeudi') && r.texts.includes('demain'));
     const s = await run({ files, offline: true, day: [2026, 11, 27], hour: 8 });
     assert.ok(s.texts.indexOf('Sortie longue 55 min') < s.texts.indexOf('Ensuite'));
   },
