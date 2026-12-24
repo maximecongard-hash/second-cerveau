@@ -191,9 +191,10 @@ Une fois l'idée reçue, le raccourci efface sa copie gardée. iOS demande alors
 
 ### Widget Scriptable « Ma liste »
 
-- **Grand** : ta journée en haut (avec ou sans heure, puis en orange ce qui est à reprendre) ; dessous, tes prochaines tâches à gauche et la journée des calendriers choisis, par exemple ceux d'un proche, à droite.
+- **Grand** : ta journée en haut (avec ou sans heure, puis en orange les retards de trois jours au plus ; les plus anciens restent dans Brain) ; dessous, tes prochaines tâches à gauche et la journée des calendriers choisis, par exemple ceux d'un proche, à droite.
 - **Moyen** : ta journée à gauche, ces calendriers à droite. **Petit** : ta journée seule.
-- **+ Noter** lance le raccourci Capturer. Le reste ouvre Brain dans Safari, où il faut se connecter une fois : iOS ne permet pas d'ouvrir une app web depuis un widget. On ne peut pas cocher depuis le widget.
+- En haut, le nombre d'éléments de l'**Inbox** (un toucher l'ouvre) et **+ Noter**, qui lance le raccourci Capturer. Le reste ouvre Brain dans Safari, où il faut se connecter une fois : iOS ne permet pas d'ouvrir une app web depuis un widget. On ne peut pas cocher depuis le widget.
+- Dans les colonnes, le jour ou l'heure est sous le titre. « + 2 » à côté d'un nom : deux éléments de plus, faute de place.
 - En bas, l'heure des données. Sans réseau ou si Brain ne répond pas, la dernière journée reçue reste affichée.
 
 1. Recolle `schema.sql` s'il n'est pas à jour (schéma 31), et connecte iCloud dans **Réglages > Agenda** pour avoir les calendriers.
