@@ -114,7 +114,7 @@ Les fichiers des modules sont décrits au [chapitre 6](#6-modules).
 
 ### Afficher
 
-- Route par hash `#/vue/argument`. Une vue est une fonction qui renvoie `{ title, html }` ; vue inconnue ou module éteint : accueil du premier module actif.
+- Route par hash `#/vue/argument`. Une vue est une fonction qui renvoie `{ title, html }`, avec au besoin `back` ou `up` (retour), `right`, `menu` (à la place de ⋯), `compact` et `sub` (en-tête avec sous-ligne), `fab` et `fabLabel` (barre d'ajout en bas) ; vue inconnue ou module éteint : accueil du premier module actif.
 - `queueRender()` regroupe les rendus. Le HTML est reconstruit à chaque fois : ne rien garder dans le DOM.
 - Texte de l'utilisateur : toujours `esc()`, ou `md()` pour le Markdown.
 
@@ -222,12 +222,17 @@ Chaque module est un dossier `js/modules/<id>/`, déclaré par `registerModule({
 
 Capture, tri, actions, projets, journée et revues.
 
-- **Vues** : `inbox`, `clarify`, `today`, `actions`, `projects`, `project`, `waiting`, `someday`, `evening`, `review`, `recap`, `logbook`.
-- **Fichiers** : `model.js` (sélecteurs, répétitions, chrono, travail sur projet), `views.js`, `rows.js` (lignes), `sheets.js` (fiches), `trier.js` (page Trier et sa suite), `actions.js` (clics), `project.js` (page d'un projet et ses menus), `frise.js` (sections et entrées du journal), `history.js` (historique d'un projet).
-- **Liste des projets** (`projectList`, dans `project.js`) : une ligne par projet, un bloc par domaine. La prochaine action est la première de « À suivre », sinon la plus ancienne.
-- **Page d'un projet** (`project.js`) : onglets Actions, Notes et Journal. « Tout » range les actions en blocs : « À suivre » (datées, ou marquées par `meta.next`), sans section, puis un bloc par section. Filtrer une section donne une liste simple, sous-sections comprises. Onglet, filtre et blocs dépliés sont dans `S.ui` (`projTab`, `projSec`, `projFold`, `projShut`), par projet.
+- **Vues** : `inbox`, `clarify`, `today` (accueil), `actions` (« À faire »), `dated`, `waiting`, `someday`, `loose` (sans projet), `projects`, `project`, `evening`, `review`, `recap`, `logbook`.
+- **Fichiers** : `model.js` (sélecteurs, répétitions, chrono, travail sur projet), `home.js` (accueil et listes), `views.js` (revues, récap, tous les projets), `rows.js` (lignes), `sheets.js` (fiches), `trier.js` (page Trier et sa suite), `actions.js` (clics), `project.js` (page d'un projet et ses menus), `frise.js` (sections et entrées du journal), `history.js` (historique d'un projet).
+- **Accueil « mosaïque »** (`home.js`) : pas d'onglets, tout s'ouvre depuis `today`. La journée, les compteurs, une tuile par projet. `page()` met en forme toute liste ou page de projet.
+- **Deux colonnes** à partir de 1100 px (`isWide`) : la journée reste à gauche, ce qu'on ouvre remplace la colonne de droite. On redessine seulement quand la largeur change de camp.
+- **Listes** (`LISTS`, `openTasks`) : une action ouverte est dans la journée, « À faire » (sans date), « Datées », « En attente » (avec ce que j'ai confié) ou « Un jour ». « À regarder » (`inbox`) réunit l'Inbox et les actions qu'on vient de me confier.
+- **Soleil** (`sun`) : met l'action dans la journée affichée (`S.ui.day`, aujourd'hui ou le jour qu'on prépare). L'annulation remet aussi `meta`, pour ne pas compter un report.
+- **Couleur d'un projet** (`projColor`) : tirée de son identifiant, sans réglage ni enregistrement.
+- **Tous les projets** (`projectList`, dans `project.js`, menu ⋯) : une ligne par projet, un bloc par domaine. La prochaine action (`nextOf`) est la première de « À suivre », sinon la plus ancienne.
+- **Page d'un projet** (`project.js`) : onglets Actions, Notes et Journal. « Tout » range les actions en blocs : « À suivre » (datées, ou marquées par `meta.next`), sans section, puis un bloc par section. Au-delà de trois sections, des pastilles filtrent : la liste devient simple, sous-sections comprises. Onglet, filtre et blocs dépliés sont dans `S.ui` (`projTab`, `projSec`, `projFold`, `projShut`), par projet.
 - **Trier** (`clarify`, dans `trier.js`) : les choix restent dans un brouillon (`S.ui.clar`) ; « Ranger » les applique d'un coup, avec annulation. Projet, section et sous-section se créent sur place (`createPlace`), tout de suite et non au moment de ranger.
-- **Noter** (`#/clarify/new`) : le bouton + d'Inbox, Aujourd'hui et Actions ouvre la même page, vide (`openNew`). L'élément n'est créé qu'à « Ranger » ou « Laisser dans l'Inbox ». Dans un projet, le + garde son menu et la feuille `openCapture`.
+- **Noter** (`#/clarify/new`) : « Noter quelque chose » ouvre la même page, vide (`openNew`). L'élément n'est créé qu'à « Ranger » ou « Trier plus tard ». Dans un projet, le bouton garde son menu et la feuille `openCapture`.
 - **La suite** : une action ou une note rangée ouvre sa fiche complète (`openNext`), par `SH.flow`. Le bouton « Suivant » doit rester à la place exacte de « Ranger » (toucher deux fois passe au suivant) : pas d'animation, et `.next-foot` suit la hauteur de `.clar-foot`. « Retour » rouvre Trier avec ce qui a été réglé.
 - **D'une action à une note** : la fiche d'une note n'a pas le choix « Action » ; `SH.back` y pose « Revenir à l'action » tant que la fiche reste ouverte.
 - **Fiche d'une action** (`taskEditor`) : titre, résumé, quatre onglets (`SH.tab` : `quand`, `ranger`, `faire`, `autour`) et deux boutons fixes en bas. Le module place lui-même « Supprimer » (`ownTrash`).
@@ -303,14 +308,14 @@ Ranger dans un parent demande le droit de le modifier. Ne se partagent pas seuls
 
 ### Chez l'invité
 
-Les éléments reçus ont leur place à part : Notes « Partagées », Actions « Reçues », sections « Partagés avec moi ». Dans son Agenda et Aujourd'hui, seulement ce qui lui est partagé directement ou confié (`forMe`).
+Les éléments reçus ont leur place à part : Notes « Partagées », sections « Partagés avec moi ». Dans son Agenda et Aujourd'hui, seulement ce qui lui est partagé directement ou confié (`forMe`).
 
 ### Confier une action
 
 Seul le propriétaire confie (`openAssign`). `meta.assignee` = la personne ; `meta.assign_share` = le partage a été créé pour l'occasion, donc retiré si l'action est reprise.
 
-- **Chez la personne** : dans l'Agenda si l'action est datée ; sinon en tête de l'Inbox jusqu'à « Vu » (pref `assignSeen`), puis dans Actions > Reçues.
-- **Chez le propriétaire** : onglet « Délégué ».
+- **Chez la personne** : dans l'Agenda si l'action est datée ; sinon dans « À regarder » jusqu'à « Vu » (pref `assignSeen`), puis dans « À faire ».
+- **Chez le propriétaire** : « En attente », sous « Confiées ».
 - **Avis** : le trigger `queue_notice` remplit `notices` quand l'action est confiée, ou terminée par quelqu'un d'autre ; `brain/reminders` les envoie.
 
 ### Compte agent

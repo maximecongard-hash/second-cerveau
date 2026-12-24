@@ -9,8 +9,8 @@ import { queueRender, render, toast } from './ui.js';
 // ---------------------------------------------------------------------------
 // [nom, à quoi il sert]
 const SHORTCUTS = [
-  ['Capturer', 'idée, dictée ou lien partagé, vers l’Inbox'],
-  ['Capturer photo', 'photo prise ou partagée, vers l’Inbox'],
+  ['Capturer', 'idée, dictée ou lien partagé, vers « À regarder »'],
+  ['Capturer photo', 'photo prise ou partagée, vers « À regarder »'],
   ['Importer séance', 'séance de la montre partagée depuis COROS']
 ];
 const SCRIPTABLE = 'https://apps.apple.com/app/id1405459188';

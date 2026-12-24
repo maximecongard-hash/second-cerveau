@@ -6,21 +6,15 @@ import { loadEvents } from './history.js';
 import { setMeta } from './frise.js';
 import { openNew, clarActs, clarForms, clarInput, clarFile } from './trier.js';
 import { openProjectMenu, openSectionMenu, openProjectAdd, moreLogs, detachNote } from './project.js';
-import { createAndEdit, openCapture, saveCapture, openPicker, renderPicker, pickSel, openWorkEnd, openDoneDate, openAdd } from './sheets.js';
+import { createAndEdit, openCapture, saveCapture, openWorkEnd, openDoneDate, openAdd } from './sheets.js';
 
 // ---------------------------------------------------------------------------
 // Actions GTD (data-act) et formulaires (data-form)
 // ---------------------------------------------------------------------------
-const whenOf = day => (day === today() ? { when: 'today' } : { when: 'date', date: day });
 // Bouton + des vues GTD : la page Trier, vide, avec ce que l'écran permet de deviner
 export function fab(v) {
-  if (v === 'capture') openNew();
-  else if (v === 'today') openNew(whenOf(S.ui.day));
-  else if (v === 'task') {
-    // l'ajout suit l'onglet de la page Actions, pour que la tâche y apparaisse
-    const when = { agenda: 'today', delegated: 'waiting', someday: 'someday' }[S.ui.tab] || '';
-    openNew({ when, contexts: S.ui.ctx !== 'all' && S.ui.ctx !== 'none' ? [S.ui.ctx] : [] });
-  }
+  // journée en préparation, « En attente » ou « Un jour » : le choix est déjà fait, l'action apparaît où l'on est
+  if (v === 'capture') openNew(['waiting', 'someday'].includes(route().name) ? { when: route().name } : S.ui.day === today() ? {} : { when: 'date', date: S.ui.day });
   else if (v === 'project') createAndEdit({ kind: 'project' });
   else if (v.startsWith('proj-add:')) openProjectAdd(v.split(':')[1]);
 }
@@ -127,6 +121,7 @@ export const acts = {
   'proj-next': el => {
     const id = el.dataset.id, on = !S.items.get(id)?.meta?.next;
     setMeta(id, 'next', on);
+    if (SH.mode === 'editor') renderEditor();
     toast(on ? 'Ajoutée à « À suivre »' : 'Retirée de « À suivre »', () => setMeta(id, 'next', !on));
   },
   'proj-fold': el => foldToggle(el),
@@ -179,8 +174,15 @@ export const acts = {
     queueRender();
   },
   plan: el => patch(el.dataset.id, { scheduled_date: S.ui.day, day_order: nextOrder(S.ui.day) }),
-  'plan-today': el => { patch(el.dataset.id, { scheduled_date: today(), day_order: nextOrder(today()) }); toast("Prévu aujourd'hui"); },
-  'pick-open': () => openPicker(),
+  // Soleil : dans la journée affichée, d'où que vienne l'action (sans date, datée, en attente, un jour)
+  sun: el => {
+    const t = S.items.get(el.dataset.id), day = S.ui.day;
+    if (!t) return;
+    const prev = { status: t.status, scheduled_date: t.scheduled_date, scheduled_time: t.scheduled_time, day_order: t.day_order, focus: t.focus, meta: t.meta };
+    patch(t.id, { status: 'active', scheduled_date: day, day_order: nextOrder(day), ...(t.scheduled_date ? { scheduled_time: null, focus: null } : {}) });
+    toast(day === today() ? 'Ajoutée à ta journée' : `Ajoutée ${fmtDate(day).toLowerCase()}`, () => patch(t.id, prev));
+  },
+  'gh-open': el => { S.ui.ghOpen = el.getAttribute('aria-expanded') === 'true' ? '' : el.dataset.v; render(); },
   focus: el => toggleFocus(el.dataset.id, S.items.get(el.dataset.id)?.scheduled_date === S.ui.day || route().name === 'today' ? S.ui.day : today()),
   'focus-ed': () => {
     const it = S.items.get(SH.editingId);
@@ -194,7 +196,6 @@ export const acts = {
   'done-on': el => doneOn(el.dataset.id, el.dataset.v),
   'add-open': el => openAdd(el.dataset.id, el.dataset.sec, el.dataset.v),
   'add-save': () => $('#sheet form[data-form="add-named"]').requestSubmit(),
-  'act-tab': el => { S.ui.tab = el.dataset.v; render(); },
   'ev-all': () => {
     const t0 = today(), t1 = addDays(t0, 1);
     let o = nextOrder(t1);
@@ -206,15 +207,6 @@ export const acts = {
   'plan-tomorrow': () => { S.ui.day = addDays(today(), 1); location.hash = '#/today'; },
   'evening-done': () => { S.prefs.lastEvening = today(); savePrefs(); toast('Bonne soirée ✓'); location.hash = '#/today'; },
   'proj-activate': el => { patch(el.dataset.id, { status: 'active' }); toast('Projet activé'); },
-  pick: el => { const id = el.dataset.id; pickSel.has(id) ? pickSel.delete(id) : pickSel.add(id); renderPicker(); },
-  'pick-save': () => {
-    const day = S.ui.day;
-    let o = nextOrder(day);
-    for (const id of pickSel) { patch(id, { scheduled_date: day, day_order: o++ }, { render: false }); }
-    closeSheet();
-  },
-  'ctx-filter': el => { S.ui.ctx = el.dataset.v; render(); },
-  'group-set': el => { S.ui.group = el.dataset.v; render(); },
   activate: el => { patch(el.dataset.id, { status: 'active' }); toast('Activé'); },
   'proj-done': el => { closeSheet(); patch(el.dataset.id, { status: 'done', completed_at: nowIso() }); toast('Projet terminé', () => patch(el.dataset.id, { status: 'active', completed_at: null })); },
   'review-check': el => { const k = el.dataset.v; S.ui.review.has(k) ? S.ui.review.delete(k) : S.ui.review.add(k); render(); },

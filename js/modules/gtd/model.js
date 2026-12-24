@@ -12,6 +12,9 @@ export const DEFAULT_AREAS = ['Sport', 'Finance', 'Travail / Carrière', 'Maison
 
 export const inboxItems = () => ofKind('inbox').sort((a, b) => a.created_at.localeCompare(b.created_at));
 export const areas = () => ofKind('area').sort(byTitle);
+const dayOf = t => [t.scheduled_date, t.due_date].filter(Boolean).sort()[0] || '9999';
+// Prochaine action d'un projet : la première datée ou marquée « À suivre », sinon la plus ancienne
+export const nextOf = ts => [...ts].sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || !!b.meta?.next - !!a.meta?.next || a.created_at.localeCompare(b.created_at))[0];
 export const projectsBy = st => ofKind('project').filter(p => p.status === st).sort(byTitle);
 function projectBlocked(t) {
   const p = t.parent_id && S.items.get(t.parent_id);

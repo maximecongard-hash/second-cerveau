@@ -7,6 +7,8 @@ import { SH, sheet, showSheet, sheetHead } from '../../core/ui.js';
 import { sectionsOf, sectionTree, secOf, branchOf, logsOf, logDate, typeLabel, TYPES } from './frise.js';
 import { historyHTML } from './history.js';
 import { taskRow } from './rows.js';
+import { nextOf } from './model.js';
+import { page, card, ring as progress, projColor, sunBtn } from './home.js';
 
 // ---------------------------------------------------------------------------
 // Page d'un projet : trois onglets (Actions, Notes, Journal)
@@ -22,9 +24,6 @@ const dated = t => !!(t.scheduled_date || t.due_date);
 const toFollow = t => dated(t) || !!t.meta?.next;
 const MARK = '<svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg>';
 const byDone = (a, b) => (b.completed_at || '').localeCompare(a.completed_at || '');
-
-// Prochaine action d'un projet : la première de « À suivre », sinon la plus ancienne
-const nextOf = ts => [...ts].sort((a, b) => firstDate(a).localeCompare(firstDate(b)) || !!b.meta?.next - !!a.meta?.next || a.created_at.localeCompare(b.created_at))[0];
 
 // ---------------------------------------------------------------------------
 // Page Projets : une ligne par projet (avancement, prochaine action, nombre d'actions à faire)
@@ -71,12 +70,11 @@ function actionsTab(p, tasks, ro) {
   const branch = cur && cur !== '-' ? branchOf(pid, cur) : null;
   const inSec = t => !cur || (cur === '-' ? !secOf(t, ids) : branch.has(secOf(t, ids)));
   const pick = st => tasks.filter(t => t.status === st && inSec(t));
-  const mark = t => (ro || t.status !== 'active' || dated(t) ? '' : `<button class="mark ${t.meta?.next ? 'on' : ''}" data-act="proj-next" data-id="${t.id}" aria-pressed="${!!t.meta?.next}" aria-label="À suivre">${MARK}</button>`);
-  const row = t => { const s = secOf(t, ids); return taskRow(t, { noProject: true, sec: s && s !== cur ? S.items.get(s).title : '', extra: mark(t) }); };
+  const row = t => { const s = secOf(t, ids); return taskRow(t, { noProject: true, sec: s && s !== cur ? S.items.get(s).title : '', noDate: !dated(t) && !(s && s !== cur), extra: sunBtn(t) }); };
   const rows = ts => ts.map(row).join('');
 
   let bar = '';
-  if (tree.length) {
+  if (tree.length > 3 || cur) { // peu de sections : les blocs suffisent
     const open = tasks.filter(t => t.status === 'active');
     const count = new Map(tree.map(s => { const b = branchOf(pid, s.id); return [s.id, open.filter(t => b.has(secOf(t, ids))).length]; }));
     const n = x => (x ? `<small>${x}</small>` : '');
@@ -90,11 +88,11 @@ function actionsTab(p, tasks, ro) {
   const head = s ? `<div class="psec-h"><h2>${secPath(s)}</h2>${ro ? '' : `<button class="icon-btn" data-act="sec-menu" data-id="${cur}" aria-label="Options de la section">${I.menu}</button>`}</div>` : '';
   const active = pick('active').sort(byDate), waiting = pick('waiting').sort(byDate), some = pick('someday').sort(byDate), done = pick('done').sort(byDone);
   const folds = (some.length ? fold(pid, 'some', `Un jour (${some.length})`, () => rows(some)) : '') + (done.length ? fold(pid, 'done', `Terminées (${done.length})`, () => rows(done)) : '');
-  const none = '<div class="muted pad">Aucune action à faire.</div>';
-  let list = `<div class="list">${rows(active) || none}</div>`;
+  const none = card('<div class="gh-none">Aucune action à faire.</div>');
+  let list = active.length ? card(rows(active)) : none;
   if (!cur) {
     // « Tout » : à suivre, sans section, puis un bloc par section, dans l'ordre du projet
-    const rest = active.filter(t => !toFollow(t)), inBlock = t => taskRow(t, { noProject: true, extra: mark(t) });
+    const rest = active.filter(t => !toFollow(t)), inBlock = t => taskRow(t, { noProject: true, noDate: true, extra: sunBtn(t) });
     list = block(pid, 'follow', 'À suivre', active.filter(toFollow), row, { follow: true })
       + block(pid, '-', tree.length ? 'Sans section' : 'Actions', rest.filter(t => !secOf(t, ids)), inBlock)
       + tree.map(s => block(pid, s.id, secPath(S.items.get(s.id)), rest.filter(t => secOf(t, ids) === s.id), inBlock, { sid: ro ? '' : s.id })).join('') || none;
@@ -143,8 +141,8 @@ function journalTab(p) {
 export const moreLogs = pid => { const o = (S.ui.logN ??= {}); o[pid] = (o[pid] || LOG_STEP) + LOG_STEP; };
 
 export function projectView(id) {
-  const back = ['#/projects', 'Projets'], p = S.items.get(id);
-  if (!p || p.status === 'trashed') return { title: 'Projet', back, html: empty('Projet introuvable', '<a class="btn" href="#/projects">Retour aux projets</a>') };
+  const p = S.items.get(id);
+  if (!p || p.status === 'trashed') return page('Projet', card(empty('Projet introuvable', '<a class="btn" href="#/today">Retour</a>')));
   const ts = ofKindAll('task').filter(t => t.parent_id === id), ro = !canEdit(p);
   const open = ts.filter(t => t.status === 'active').length, done = ts.filter(t => t.status === 'done').length;
   // notes et signets du projet, rangés ou liés (module Notes, affichés via le registre), puis les autres éléments liés
@@ -153,20 +151,21 @@ export function projectView(id) {
   const inside = new Set([...ts, ...notes].map(x => x.id)), links = linked(id).filter(x => !inside.has(x.id));
   const area = p.parent_id && S.items.get(p.parent_id);
   const status = { someday: 'Un jour', done: 'Terminé', waiting: 'En attente', clarify: 'À clarifier' }[p.status];
-  const meta = [status ? `<span>${status}</span>` : '', area ? `<span class="m-proj">${esc(area.title)}</span>` : '', `<span>${open} à faire${done ? ` · ${done} faite${done > 1 ? 's' : ''}` : ''}</span>`,
+  const meta = [status ? `<span>${status}</span>` : '', area ? `<span class="m-proj">${esc(area.title)}</span>` : '', 
     p.due_date ? `<span class="m-due ${p.due_date < today() && p.status !== 'done' ? 'late' : ''}">Échéance ${fmtShort(p.due_date)}</span>` : '',
-    p.review_date ? `<span class="${p.review_date <= today() ? 'warn' : ''}">Revue ${fmtShort(p.review_date)}</span>` : '', shareMeta(p), ro ? '<span>Lecture seule</span>' : ''].join('');
-  let html = `<div class="proj-head"><h1 class="proj-title">${esc(p.title) || '<i>Sans titre</i>'}</h1><div class="row-meta">${meta}</div>
-      ${p.outcome ? `<div class="outcome"><span>Résultat attendu</span>${esc(p.outcome)}</div>` : ''}${p.body ? `<div class="md">${md(p.body)}</div>` : ''}
-      <div class="proj-bar" aria-hidden="true"><i style="width:${open + done ? Math.round(done / (open + done) * 100) : 0}%"></i></div></div>`;
+    p.review_date ? `<span class="${p.review_date <= today() ? 'warn' : ''}">Revue ${fmtShort(p.review_date)}</span>` : '', shareMeta(p), ro ? '<span>Lecture seule</span>' : ''].filter(Boolean).join('');
+  const about = `${p.outcome ? `<div class="outcome"><span>Résultat attendu</span>${esc(p.outcome)}</div>` : ''}${p.body ? `<div class="md">${md(p.body)}</div>` : ''}`;
+  let html = `<div class="gh-band" style="background:${projColor(p)}">${progress(open, done)}<div><b>${open ? plural(open, 'action à faire', 'actions à faire') : 'Rien à faire'}</b><span>${done ? plural(done, 'terminée', 'terminées') : 'Rien de terminé pour le moment'}</span></div></div>
+    ${about ? `<div class="gh-card gh-about">${about}</div>` : ''}`;
   if (!isMine(p)) html += `<div class="banner soft">Projet de ${esc(personName(p.user_id))}</div>`;
   if (p.status === 'clarify') html += `<div class="banner warn">À clarifier : précise le résultat attendu et la prochaine action, puis passe le projet en Actif. <button class="link" data-act="proj-activate" data-id="${id}">Activer</button></div>`;
   else if (p.status === 'active' && !open) html += '<div class="banner warn">Aucune prochaine action : quelle est la prochaine étape concrète ?</div>';
   const tab = S.ui.projTab?.[id] || 'actions';
   html += `<div class="ptabs" role="tablist">${[['actions', 'Actions', open], ['notes', 'Notes', notes.length + links.length], ['journal', 'Journal', logsOf(id).length]]
     .map(([v, l, n]) => `<button role="tab" aria-selected="${tab === v}" class="${tab === v ? 'on' : ''}" data-act="proj-tab" data-id="${id}" data-v="${v}">${l}${n ? `<small>${n}</small>` : ''}</button>`).join('')}</div>`;
-  html += tab === 'notes' ? notesTab(p, notes, links, inside, ro) : tab === 'journal' ? journalTab(p) : actionsTab(p, ts, ro);
-  return { title: '', back, right: `<button class="icon-btn" data-act="proj-menu" data-id="${id}" aria-label="Options du projet">${I.menu}</button>`, html, fab: ro ? undefined : 'proj-add:' + id };
+  html += tab === 'notes' ? `<div class="gh-card gh-flat">${notesTab(p, notes, links, inside, ro)}</div>` : tab === 'journal' ? `<div class="gh-card gh-flat">${journalTab(p)}</div>` : actionsTab(p, ts, ro);
+  return page(p.title || 'Sans titre', html, { sub: meta && `<span class="row-meta">${meta}</span>`, fab: ro ? null : ['proj-add:' + id, 'Ajouter au projet'],
+    menu: `<button class="icon-btn" data-act="proj-menu" data-id="${id}" aria-label="Options du projet">${I.menu}</button>` });
 }
 
 // ---------------------------------------------------------------------------

@@ -1,11 +1,12 @@
-import { esc, I, sec, today, addDays, switchBtn } from '../../core/util.js';
-import { S, newItem, saveItem, ofKind, touchPrefs } from '../../core/store.js';
+import { esc, I, sec, today, switchBtn } from '../../core/util.js';
+import { S, newItem, saveItem, touchPrefs } from '../../core/store.js';
 import { registerModule } from '../../core/modules.js';
-import { queueRender, route } from '../../core/ui.js';
+import { queueRender } from '../../core/ui.js';
 import { unseenAssigned } from '../../core/share.js';
-import { refreshEndAt, fmtClock, spentSec, DEFAULT_AREAS, inboxItems, areas, migrateAreas, somedayItems } from './model.js';
+import { refreshEndAt, fmtClock, spentSec, DEFAULT_AREAS, inboxItems, areas, migrateAreas } from './model.js';
 import { anyRow } from './rows.js';
 import { views } from './views.js';
+import { isWide } from './home.js';
 import { editorHTML, setField } from './sheets.js';
 import { acts, forms, fab, onChange, onInput, newWork } from './actions.js';
 
@@ -51,6 +52,10 @@ setInterval(() => {
   }
 }, 1000);
 
+// Une ou deux colonnes : on redessine seulement quand la largeur change de camp
+let wide = isWide();
+addEventListener('resize', () => { if (wide !== isWide()) { wide = !wide; queueRender(); } });
+
 registerModule({
   id: 'gtd',
   label: 'Organisation',
@@ -58,13 +63,8 @@ registerModule({
   description: 'Inbox, journée, prochaines actions et projets (méthode GTD).',
   defaultOn: true,
   home: 'today',
-  tabs: [
-    ['inbox', 'Inbox', I.inbox, () => inboxItems().length + unseenAssigned().length],
-    ['today', "Aujourd'hui", I.sun],
-    ['actions', 'Actions', I.list],
-    ['projects', 'Projets', I.folder]
-  ],
-  tabOf: { clarify: 'inbox', project: 'projects', evening: 'today' },
+  // une seule page d'accueil : tout le reste s'ouvre depuis elle
+  tabs: [['today', 'Organisation', I.checkCircle]],
   kinds: ['inbox', 'task', 'project', 'area', 'section', 'plog', 'work'],
   schedulable: ['work'],
   endNotify: ['work'],
@@ -80,12 +80,11 @@ registerModule({
     areasV2: false,
     endNotify: true
   },
-  ui: { day: today(), ctx: 'all', group: 'none', tab: 'todo', reorder: false, review: new Set() },
+  ui: { day: today(), reorder: false, review: new Set() },
   badge: () => inboxItems().length + unseenAssigned().length,
   menu: () => [
     ['#/evening', 'Revue du soir'],
-    ['#/waiting', 'En attente', ofKind('task').filter(t => t.status === 'waiting').length],
-    ['#/someday', 'Un jour / peut-être', somedayItems().length],
+    ['#/projects', 'Tous les projets'],
     ['#/review', 'Revue hebdo'],
     ['#/recap', 'Récap d’activité'],
     ['#/logbook', 'Terminé']
@@ -101,5 +100,5 @@ registerModule({
   afterSync,
   onChange,
   onInput,
-  onResume: () => { if (S.ui.day < today() && route().name === 'today') { S.ui.day = today(); queueRender(); } }
+  onResume: () => { if (S.ui.day < today()) { S.ui.day = today(); queueRender(); } }
 });
