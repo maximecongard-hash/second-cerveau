@@ -22,7 +22,7 @@ Plusieurs comptes, avec partage d'éléments entre eux.
 | Module | Dossier | Rôle |
 |---|---|---|
 | Organisation | `gtd` | capture, tri de l'Inbox, actions, projets, Top 3 du jour, revues |
-| Agenda | `agenda` | grille horaire jour et semaine, pour placer tâches, séances et temps de travail |
+| Agenda | `agenda` | jour, semaine et mois, pour placer tâches, séances et temps de travail ; calendriers iCloud en lecture et écriture |
 | Notes | `notes` | notes Markdown, dossiers, liens `[[ ]]`, signets |
 | Sport | `sport` | préparer les séances, les faire en direct, import de la montre COROS, historique |
 | Courses | `courses` | recettes, panier, plats de la semaine, liste de courses partagée avec le foyer |

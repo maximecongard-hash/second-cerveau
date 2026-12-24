@@ -82,7 +82,7 @@ export function render() {
   const rowsX = key === lastRouteKey ? [...app.querySelectorAll('[data-keepx]')].map(e => [e.dataset.keepx, e.scrollLeft]) : [];
   app.innerHTML = `${sidebar(r, mod)}
     <div class="page ${tabs.length ? '' : 'no-tabs'} ${enter ? 'enter' : ''}">
-      ${v.back ? `<header class="top sub"><a class="top-back" href="${v.back[0]}">${I.left}${esc(v.back[1])}</a>${v.title ? `<h1>${esc(v.title)}</h1>` : '<span></span>'}${v.right || ''}</header>` : `<header class="top"><button class="icon-btn side-btn" data-act="side-open" aria-label="Modules">${I.burger}</button><h1>${esc(v.title)}</h1><div class="top-actions">
+      ${v.back ? `<header class="top sub"><a class="top-back" href="${v.back[0]}">${I.left}${esc(v.back[1])}</a>${v.title ? `<h1>${esc(v.title)}</h1>` : '<span></span>'}${v.right || ''}</header>` : `<header class="top"><button class="icon-btn side-btn" data-act="side-open" aria-label="Modules">${I.burger}</button><h1>${esc(v.title)}</h1><div class="top-actions">${v.right || ''}
         <span class="sync ${syncClass()}" title="${esc(syncLabel())}"></span>
         <a class="icon-btn" href="#/search" aria-label="Rechercher">${I.search}</a>
         <button class="icon-btn" data-act="menu" aria-label="Menu">${I.menu}</button></div></header>`}

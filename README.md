@@ -31,7 +31,7 @@ Tout ce que tu notes est un **élément** dans une table unique de Supabase (`it
 iPhone (raccourcis, partage, Siri)  ──►  capture()  ──►  Inbox
 App (PWA)  ◄──── synchro ────►  Supabase (table items, RLS)
 Calendrier Apple  ◄── abonnement ICS ──  fonction brain
-Calendrier Apple  ── raccourci Agenda Apple ──►  Brain (lecture seule)
+Calendriers iCloud ◄── lecture et écriture ──►  fonction brain
 pg_cron (chaque minute)  ──►  fonction brain  ──►  notification Web Push
 ```
 
@@ -52,7 +52,7 @@ Une barre latérale (fixe sur grand écran, ouverte par ☰ sur iPhone) donne ac
 | Module | Ce qu'il fait |
 |---|---|
 | **Organisation** | **Inbox** et tri, **Aujourd'hui** (Top 3, revue du soir), **Actions** par contexte, **Projets** par domaine, revue hebdo. Une tâche peut avoir échéance, date, heure et durée, contexte, énergie, répétition (dont « le 25 de chaque mois », « 1er samedi du mois »), rappel et chronomètre |
-| **Agenda** | grille jour et semaine. Toute tâche avec une heure devient un bloc. Touche un créneau vide pour y placer une tâche. Sur grand écran : glisser-déposer. Les événements de Calendrier Apple s'ajoutent en gris |
+| **Agenda** | jour, semaine et mois. Toute tâche avec une heure devient un bloc. Touche un créneau vide pour y placer une tâche. Sur grand écran : glisser-déposer. Tes calendriers iCloud s'ajoutent, chacun à sa couleur : affiche, crée, modifie |
 | **Notes** | notes en Markdown, signets (à lire / lus), épinglés, liés aux tâches et aux projets |
 | **Sport** (désactivé par défaut) | séances de course, vélo, natation, rando, renfo et mobilité ; modèles et semaines types ; mode direct (chrono, minuteur de repos) ; historique et progression |
 | **Courses** (désactivé par défaut) | banque de recettes, panier de la semaine (parts, ingrédients fusionnés, « Déjà là / Acheter »), liste de courses (un toucher coche, appui long pour la fiche, tri par rayon ou par magasin, prix de promo ramené au kilo), foyer à partager |
@@ -199,7 +199,7 @@ Le widget met en avant ce qui compte : le créneau en cours (avec sa barre de pr
 
 ## 6. Calendrier Apple
 
-Brain et Calendrier se voient l'un l'autre, en lecture seule dans les deux sens : chaque élément se modifie là où il a été créé.
+Une fois iCloud connecté, Brain lit tes calendriers et y écrit. Dans l'autre sens, Calendrier montre tes créneaux Brain en lecture seule.
 
 ### Voir Brain dans Calendrier
 
@@ -209,9 +209,18 @@ Brain et Calendrier se voient l'un l'autre, en lecture seule dans les deux sens 
 
 Le lien donne accès à tes créneaux : garde-le pour toi. **Révoquer** le coupe.
 
-### Voir Calendrier dans Brain
+### Connecter les calendriers iCloud
 
-Le raccourci **Agenda Apple** envoie tes 150 prochains événements (sauf le calendrier « Brain »). Ils s'affichent en gris dans la grille ; **Réglages** > **Agenda** montre combien sont arrivés et permet de les masquer.
+1. Sur [account.apple.com](https://account.apple.com), rubrique **Mots de passe pour application**, crée un mot de passe nommé « Brain ».
+2. Dans Brain : **Réglages** > **Agenda** > **Calendriers iCloud**. Colle-le avec ton adresse Apple, puis **Connecter**.
+
+Le bouton en haut à droite de l'agenda choisit les calendriers affichés. Seuls les calendriers rangés dans iCloud sont lus. Le mot de passe est gardé chiffré ; Apple l'annule si tu changes ton mot de passe principal, il faut alors en créer un autre. Il donne aussi accès aux mails et contacts iCloud, que Brain ne lit pas.
+
+Dans Calendrier seulement : modifier un événement avec des invités, changer l'heure ou le calendrier de toute une série.
+
+### Sans connexion iCloud
+
+Le raccourci **Agenda Apple** envoie tes 150 prochains événements (sauf le calendrier « Brain »). Ils s'affichent en lecture seule ; **Réglages** > **Agenda** montre combien sont arrivés et permet de les masquer.
 
 Pour qu'il tourne seul : app Raccourcis > **Automatisation** > **+** > **Heure de la journée** (6 h, chaque jour), **Exécuter immédiatement**, action **Exécuter le raccourci** > Agenda Apple. Ajoutes-en une seconde à midi.
 
