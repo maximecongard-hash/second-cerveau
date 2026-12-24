@@ -28,7 +28,7 @@ function draw(n, dark, vertical) {
 async function run({ family = 'large', hour = 10, minute = 12, day = [2026, 11, 24], reply = data, status = 200, offline = false, files = {}, keys = { 'brain.capture.token': 'k' }, width = 393, code = src }) {
   let widget, calls = 0, sent;
   class Now extends Date { constructor(...a) { if (a.length) super(...a); else super(...day, hour, minute); } static now() { return +new Now(); } }
-  class Color { constructor(h) { this.h = h; } static dynamic(l, d) { return [l.h, d.h]; } }
+  class Color { constructor(h) { this.h = h; } static dynamic(l, d) { return [l.h, d.h]; } get 0() { return this.h; } get 1() { return this.h; } }
   class Font { constructor(n, s) { return `${s}px ${n},serif`; } static regularSystemFont(s) { return `${s}px -apple-system,sans-serif`; } static regularMonospacedSystemFont(s) { return `${s}px ui-monospace,Menlo,monospace`; } }
   const env = {
     Date: Now, Color, Font, Size: class { constructor(w, h) { Object.assign(this, { w, h }); } }, ListWidget: class extends Stack { constructor() { super(true); } },
@@ -53,6 +53,8 @@ const data = {
   events: [],
   other: [{ title: 'Dentiste', start: '2026-12-24T17:00', end: '2026-12-24T17:30', allDay: false }, { title: 'Réveillon chez ses parents', start: '2026-12-24T20:00', end: '2026-12-25T01:00', allDay: false }, { title: 'Yoga', start: '2026-12-26T10:00', end: '2026-12-26T11:00', allDay: false }]
 };
+const ev = (title, start, end, color) => ({ title, start: `2026-12-24T${start}`, end: `2026-12-24T${end}`, allDay: false, color });
+const two = { ...data, widget: { cals: ['c1', 'c2'], cal: 'c1', label: 'Proche' }, other: [ev('Réunion', '11:00', '12:00', '#7F77DD'), ev('Déjeuner Léa', '12:30', '13:30', '#1D9E75'), ev('Dentiste', '14:00', '14:30', '#7F77DD'), ev('Yoga du soir', '19:00', '20:00', '#1D9E75')] };
 const tests = {
   'grand : ma journée, la suite, et le calendrier choisi seulement aujourd’hui': async () => {
     const r = await run({});
@@ -88,11 +90,10 @@ const tests = {
     const s = await run({ files, offline: true, day: [2026, 11, 27], hour: 8 });
     assert.ok(s.texts.indexOf('Sortie longue 55 min') < s.texts.indexOf('Ensuite'));
   },
-  'clé glissée dans le code copié, toucher ouvre Safari ou l’app': async () => {
-    const r = await run({ keys: {}, code: src.replace("const TOKEN = ''", "const TOKEN = 'abc'"), reply: { ...data, widget: { app: true } } });
+  'clé glissée dans le code copié, toucher ouvre Brain': async () => {
+    const r = await run({ keys: {}, code: src.replace("const TOKEN = ''", "const TOKEN = 'abc'") });
     assert.equal(r.sent.p_token, 'abc');
-    assert.match(r.widget.url, /^shortcuts:.*Ouvrir%20Brain$/);
-    assert.match((await run({})).widget.url, /^https:.*#\/today$/);
+    assert.match(r.widget.url, /^https:.*#\/today$/);
   },
   'rien n’a jamais été reçu, pas de clé': async () => {
     assert.match((await run({ offline: true })).all, /Hors ligne/);
@@ -103,6 +104,16 @@ const tests = {
     const r = await run({ hour: 18, reply: { ...data, late: [], tasks: [task('Fini', null, { done: true })] } });
     assert.ok(!r.texts.includes('Dentiste') && r.texts.includes('Réveillon chez ses parents') && r.texts.includes('Tout est fait') && !r.texts.includes('Fini'));
     assert.ok((await run({ reply: { ...data, widget: null, other: [] } })).texts.includes('À choisir'));
+  },
+  'plusieurs calendriers : tous dans l’ordre des heures, avec leur couleur ; un seul : sans point': async () => {
+    const dots = r => { const out = [], walk = n => { if (n.size?.w === 5 && n.backgroundColor?.h) out.push(n.backgroundColor.h); (n.kids || []).forEach(walk); }; walk(r.widget); return out; };
+    const r = await run({ reply: two });
+    assert.deepEqual(dots(r), ['#7F77DD', '#1D9E75', '#7F77DD', '#1D9E75']);
+    assert.ok(['Réunion', 'Déjeuner Léa', 'Dentiste', 'Yoga du soir'].every((t, i, a) => r.texts.includes(t) && (!i || r.texts.indexOf(a[i - 1]) < r.texts.indexOf(t))));
+    assert.deepEqual(dots(await run({})), []);
+    const plain = await run({ reply: { ...two, other: two.other.map(({ color, ...e }) => e) } });
+    assert.ok(plain.texts.includes('Réunion'));
+    assert.ok((await run({ reply: { ...two, widget: { cals: [], cal: null }, other: [] } })).texts.includes('À choisir'));
   },
   'actualisation : entre 1 et 30 minutes, à la fin d’un rendez-vous, à minuit': async () => {
     assert.equal((await run({})).wait, 30);
@@ -117,7 +128,7 @@ if (process.argv[2]) {
   const busy = { ...data, tasks: [...data.tasks, ...Array.from({ length: 12 }, (_, i) => task('Tâche numéro ' + (i + 1)))] };
   const empty = { ...data, tasks: [], late: [], upcoming: [], other: [], inbox: 0 };
   let html = '<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#8b93a5;display:flex;flex-wrap:wrap;gap:14px;padding:14px;line-height:1.2">';
-  for (const [family, reply, dark, width] of [['large', data, 0], ['large', data, 1], ['large', busy, 0], ['large', empty, 0], ['medium', data, 0], ['medium', data, 1], ['medium', busy, 0], ['small', data, 0], ['large', busy, 0, 375], ['medium', busy, 1, 375]]) {
+  for (const [family, reply, dark, width] of [['large', two, 0], ['large', two, 1], ['medium', two, 0], ['large', data, 0], ['large', data, 1], ['large', busy, 0], ['large', empty, 0], ['medium', data, 0], ['medium', data, 1], ['medium', busy, 0], ['small', data, 0], ['large', busy, 0, 375], ['medium', busy, 1, 375]]) {
     const { widget } = await run({ family, reply, width });
     const [w, h] = width === 375 ? { medium: [321, 148], large: [321, 324] }[family] : S[family];
     widget.size = { w, h }; widget.cornerRadius = 22;

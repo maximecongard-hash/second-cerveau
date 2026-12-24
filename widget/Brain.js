@@ -1,6 +1,6 @@
 // Brain : widget Scriptable « Ma liste »
-// Grand : ma journée en haut ; dessous, mes prochaines tâches et la journée d'un calendrier choisi (celui d'un proche).
-// Moyen : ma journée à gauche, ce calendrier à droite.
+// Grand : ma journée en haut ; dessous, mes prochaines tâches et la journée des calendriers choisis (ceux d'un proche).
+// Moyen : ma journée à gauche, ces calendriers à droite.
 // Tout se règle dans Brain (Réglages > iPhone), qui remplit aussi les quatre lignes ci-dessous quand on copie le code.
 
 const APP_URL = 'https://maximecongard-hash.github.io/second-cerveau/';
@@ -15,8 +15,6 @@ const readJson = path => { try { return fm.fileExists(path) ? JSON.parse(fm.read
 const writeJson = (path, v) => fm.writeString(path, JSON.stringify(v));
 
 const shortcut = name => 'shortcuts://run-shortcut?name=' + encodeURIComponent(name);
-// iOS ouvre une adresse web dans Safari : seul un raccourci peut ouvrir l'app de l'écran d'accueil
-const appUrl = d => (d?.widget?.app ? shortcut('Ouvrir Brain') : APP_URL + '#/today');
 const savedToken = () => TOKEN || (Keychain.contains(TOKEN_KEY) ? Keychain.get(TOKEN_KEY) : null);
 
 const dyn = (l, d) => Color.dynamic(new Color(l), new Color(d));
@@ -90,8 +88,8 @@ function shift(d, day) {
 }
 
 // ---------------------------------------------------------------------------
-// Lignes : { title, tone, lead, right }. En colonne, lead (l'heure ou le jour) précède le titre, sinon un point de couleur ;
-// en pleine largeur, le point est toujours là et right se place au bout.
+// Lignes : { title, tone, lead, right, dot }. En colonne, lead (l'heure ou le jour) précède le titre, sinon un point de couleur ;
+// en pleine largeur, le point est toujours là et right se place au bout. dot : point du calendrier, en plus de l'heure.
 // ---------------------------------------------------------------------------
 function mine(d, now) {
   const at = minutes(now), rows = [];
@@ -113,12 +111,15 @@ function mine(d, now) {
   return { today: [...rows, ...late], next };
 }
 
-// Le calendrier choisi : ce qui reste aujourd'hui
+// Les calendriers choisis : ce qui reste aujourd'hui. À partir de deux, un point donne la couleur du calendrier.
+const chosen = d => d.widget?.cals || (d.widget?.cal ? [d.widget.cal] : []);
 function others(d, now) {
+  const several = chosen(d).length > 1;
   const stamp = `${d.day}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
   return (d.other || [])
     .filter(e => e.start.slice(0, 10) <= d.day && (e.end > stamp || (e.end === e.start && e.start >= stamp)))
-    .map(e => ({ title: e.title, lead: e.allDay || e.start.slice(0, 10) < d.day ? 'jour' : hm(toMin(e.start.slice(11))), tone: C.muted }));
+    .map(e => ({ title: e.title, lead: e.allDay || e.start.slice(0, 10) < d.day ? 'jour' : hm(toMin(e.start.slice(11))), tone: C.muted,
+      dot: several ? (/^#[0-9a-f]{6}$/i.test(e.color || '') ? new Color(e.color) : C.other) : null }));
 }
 
 // Prochain moment où l'affichage change. iOS limite les actualisations : les demander trop souvent les espace.
@@ -166,6 +167,7 @@ function row(col, r, w, wide) {
   line.centerAlignContent();
   line.spacing = 6;
   const tone = r.tone === C.warn ? C.warn : C.muted;
+  if (r.dot) dot(line, r.dot);
   if (r.lead && !wide) stamp(line, r.lead, tone);
   else if (r.tone) dot(line, r.tone);
   txt(line, r.title || 'Sans titre', wide ? 13 : 12, r.quiet ? C.muted : C.text);
@@ -225,7 +227,7 @@ function render(family, state) {
   const now = new Date(), d = state.data;
   const w = new ListWidget();
   w.backgroundColor = C.bg;
-  w.url = appUrl(d);
+  w.url = APP_URL + '#/today'; // dans Safari : iOS ne permet pas d'ouvrir une app web de l'écran d'accueil
   w.setPadding(12, 14, 12, 14);
   w.refreshAfterDate = refreshAt(d, now);
 
@@ -268,7 +270,7 @@ function render(family, state) {
   const none = d.tasks.some(t => t.done) ? 'Tout est fait' : 'Rien de prévu';
   const right = n => ({
     name: own.label || 'Agenda', tone: C.other,
-    rows: or(own.cal ? cut(others(d, now), n) : [], own.cal ? 'Rien aujourd’hui' : 'À choisir')
+    rows: or(cut(others(d, now), n), chosen(d).length ? 'Rien aujourd’hui' : 'À choisir')
   });
   const free = H - 24 - 5 - 14 - 13 - 4; // en-tête, espace, noms des colonnes, pied
 

@@ -169,7 +169,6 @@ Touche **Installer** sur l'iPhone, pour chacun. Brain copie ta clé d'accès (il
 | **Capturer** | idée (texte ou dictée) ou lien partagé, vers l'Inbox |
 | **Capturer photo** | photo prise ou partagée, avec légende, vers l'Inbox |
 | **Importer séance** | séance de la montre (FIT, TCX, GPX) partagée depuis COROS vers Sport > Historique |
-| **Ouvrir Brain** | ouvre l'app depuis le widget ; il demande quelle app ouvrir, sans clé |
 
 Safari demande de télécharger le fichier : touche l'icône de téléchargement dans la barre d'adresse, puis le fichier. Dans Raccourcis, **Configurer le raccourci**, colle ta clé, **Ajouter le raccourci**. Au premier lancement, l'iPhone demande l'accès à `supabase.co` : **Toujours autoriser**.
 
@@ -192,13 +191,13 @@ Une fois l'idée reçue, le raccourci efface sa copie gardée. iOS demande alors
 
 ### Widget Scriptable « Ma liste »
 
-- **Grand** : ta journée en haut (avec ou sans heure, puis en orange ce qui est à reprendre) ; dessous, tes prochaines tâches à gauche et la journée d'un calendrier choisi, par exemple celui d'un proche, à droite.
-- **Moyen** : ta journée à gauche, ce calendrier à droite. **Petit** : ta journée seule.
-- **+ Noter** lance le raccourci Capturer. Le reste ouvre Brain. On ne peut pas cocher depuis le widget.
+- **Grand** : ta journée en haut (avec ou sans heure, puis en orange ce qui est à reprendre) ; dessous, tes prochaines tâches à gauche et la journée des calendriers choisis, par exemple ceux d'un proche, à droite.
+- **Moyen** : ta journée à gauche, ces calendriers à droite. **Petit** : ta journée seule.
+- **+ Noter** lance le raccourci Capturer. Le reste ouvre Brain dans Safari, où il faut se connecter une fois : iOS ne permet pas d'ouvrir une app web depuis un widget. On ne peut pas cocher depuis le widget.
 - En bas, l'heure des données. Sans réseau ou si Brain ne répond pas, la dernière journée reçue reste affichée.
 
-1. Recolle `schema.sql` s'il n'est pas à jour (schéma 30), et connecte iCloud dans **Réglages > Agenda** pour avoir les calendriers.
-2. **Réglages > iPhone > Widget** : choisis le calendrier affiché, le nom à écrire au-dessus, et ce qu'ouvre un toucher (**L'app Brain** demande le raccourci Ouvrir Brain).
+1. Recolle `schema.sql` s'il n'est pas à jour (schéma 31), et connecte iCloud dans **Réglages > Agenda** pour avoir les calendriers.
+2. **Réglages > iPhone > Widget** : écris le nom à afficher et coche un ou plusieurs calendriers. À partir de deux, un point de la couleur du calendrier (celle de Calendrier sur l'iPhone) précède chaque rendez-vous.
 3. Installe l'app **Scriptable** (gratuite), puis touche **Copier** à côté de **Code du widget**. La clé est dans le code : garde-le pour toi.
 4. Dans Scriptable, crée un script « Brain » et colle le code. Pour une mise à jour, remplace tout l'ancien code. Lancé dans Scriptable, il montre un aperçu.
 5. Écran d'accueil > ajoute un widget Scriptable > Script : Brain.

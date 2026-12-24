@@ -1,5 +1,5 @@
 import { CFG, sb } from './config.js';
-import { esc, sec, fRow, newToken } from './util.js';
+import { esc, sec, newToken } from './util.js';
 import { S, savePrefs } from './store.js';
 import { ACTS, FORMS, fromModules } from './modules.js';
 import { queueRender, render, toast } from './ui.js';
@@ -7,12 +7,11 @@ import { queueRender, render, toast } from './ui.js';
 // ---------------------------------------------------------------------------
 // Réglages > iPhone, dans l'ordre où l'on s'installe : raccourcis, widget, clés d'accès
 // ---------------------------------------------------------------------------
-// [nom, à quoi il sert, demande une clé]
+// [nom, à quoi il sert]
 const SHORTCUTS = [
-  ['Capturer', 'idée, dictée ou lien partagé, vers l’Inbox', true],
-  ['Capturer photo', 'photo prise ou partagée, vers l’Inbox', true],
-  ['Importer séance', 'séance de la montre partagée depuis COROS', true],
-  ['Ouvrir Brain', 'pour que le widget ouvre l’app, pas Safari', false]
+  ['Capturer', 'idée, dictée ou lien partagé, vers l’Inbox'],
+  ['Capturer photo', 'photo prise ou partagée, vers l’Inbox'],
+  ['Importer séance', 'séance de la montre partagée depuis COROS']
 ];
 const SCRIPTABLE = 'https://apps.apple.com/app/id1405459188';
 const WIDGET_KEY = 'Widget', PHONE_KEY = 'iPhone';
@@ -69,23 +68,24 @@ function keysBody() {
 // ---------------------------------------------------------------------------
 // Widget : ses réglages voyagent avec les préférences, widget_today les lui donne
 // ---------------------------------------------------------------------------
+// Calendriers choisis ; « cal », un seul, vient des réglages d'avant la 0.66.0
+const widgetCals = () => { const w = S.prefs.widget || {}; return w.cals || (w.cal ? [w.cal] : []); };
 function widgetBody() {
-  const w = S.prefs.widget || {}, cals = fromModules('calendars').flat();
-  // calendrier choisi puis disparu (iCloud déconnecté) : il reste visible dans la liste
-  if (w.cal && !cals.some(c => c.id === w.cal)) cals.unshift({ id: w.cal, name: w.label || 'Calendrier absent' });
-  const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
+  const label = S.prefs.widget?.label || '', on = widgetCals(), cals = fromModules('calendars').flat();
+  // calendrier choisi puis disparu (iCloud déconnecté) : il reste visible, pour pouvoir le décocher
+  for (const id of on) if (!cals.some(c => c.id === id)) cals.push({ id, name: 'Calendrier absent' });
+  const row = c => `<div class="kv"><button class="ag-cal ${on.includes(c.id) ? 'on' : ''}" style="--c:${/^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : 'var(--muted)'}" data-act="widget-cal" data-v="${esc(c.id)}" role="switch" aria-checked="${on.includes(c.id)}"><i></i><span>${esc(c.name)}</span></button></div>`;
   return (cals.length
-    ? fRow('Calendrier affiché', `<select data-change="widget-cal" aria-label="Calendrier affiché">${opt('', 'Aucun', !w.cal)}${cals.map(c => opt(c.id, c.name, c.id === w.cal)).join('')}</select>`)
-    : '<a class="kv" href="#/icloud"><span>Calendrier affiché</span><span class="muted">Connecter iCloud</span></a>') +
-    (w.cal ? `<div class="inline-add"><label for="widget-label">Nom affiché</label><input id="widget-label" data-change="widget-label" value="${esc(w.label || '')}" maxlength="20" placeholder="Prénom" autocomplete="off"></div>` : '') +
-    fRow('Toucher ouvre', `<select data-change="widget-app" aria-label="Toucher ouvre">${opt('', 'Safari', !w.app)}${opt('1', 'L’app Brain', w.app)}</select>`) +
+    ? `<div class="inline-add"><label for="widget-label">Nom affiché</label><input id="widget-label" data-change="widget-label" value="${esc(label)}" maxlength="20" placeholder="Prénom" autocomplete="off"></div>` +
+      cals.map(row).join('') + note('Coche les calendriers à montrer sous ce nom. À partir de deux, un point de la couleur du calendrier précède chaque rendez-vous.')
+    : '<a class="kv" href="#/icloud"><span>Calendriers affichés</span><span class="muted">Connecter iCloud</span></a>') +
     line('App Scriptable', 'gratuite, elle affiche le widget', `<a class="btn" href="${SCRIPTABLE}" target="_blank" rel="noopener">Ouvrir</a>`) +
     line('Code du widget', 'ta clé est déjà dedans, garde-le pour toi', '<button class="btn" data-act="widget-copy">Copier</button>') +
-    note('Dans Scriptable : touche +, colle le code, nomme le script « Brain ». Sur l’écran d’accueil, ajoute un widget Scriptable et choisis ce script. Les réglages ci-dessus suivent ensuite tout seuls.');
+    note('Dans Scriptable : touche +, colle le code, nomme le script « Brain ». Sur l’écran d’accueil, ajoute un widget Scriptable et choisis ce script. Les réglages ci-dessus suivent ensuite tout seuls. Toucher le widget ouvre Brain dans Safari, où il faut se connecter une fois : iOS ne laisse pas un widget ouvrir une app web.');
 }
 
 export function iphoneBody() {
-  return step(1, 'Raccourcis', SHORTCUTS.map(([name, what, key]) => line(name, what, `<button class="btn" data-act="shortcut-install" data-v="${name}" ${key ? 'data-key="1"' : ''} aria-label="Installer ${name}">Installer</button>`)).join('') +
+  return step(1, 'Raccourcis', SHORTCUTS.map(([name, what]) => line(name, what, `<button class="btn" data-act="shortcut-install" data-v="${name}" aria-label="Installer ${name}">Installer</button>`)).join('') +
       note('Installer copie ta clé et ouvre Safari : télécharge le fichier, ouvre-le, puis colle la clé quand l’iPhone la demande. Brain reste ouvert ici.')) +
     step(2, 'Widget', widgetBody()) +
     step(3, 'Clés d’accès', keysBody()) +
@@ -117,18 +117,16 @@ const setWidget = change => { S.prefs.widget = { ...S.prefs.widget, ...change };
 Object.assign(ACTS, {
   'shortcut-install': async el => {
     const url = new URL(`raccourcis/${encodeURIComponent(el.dataset.v)}.shortcut`, document.baseURI.split('#')[0]).href;
-    if (el.dataset.key) {
-      try { await copyLater(keyFor(false)); toast('Clé copiée'); }
-      catch (e) { toast(S.ui.tokenErr ? 'Clé indisponible : ' + S.ui.tokenErr : 'Copie impossible : copie la clé plus bas'); return; }
-    }
+    try { await copyLater(keyFor(false)); toast('Clé copiée'); }
+    catch { toast(S.ui.tokenErr ? 'Clé indisponible : ' + S.ui.tokenErr : 'Copie impossible : copie la clé plus bas'); return; }
     openOutside(url);
   },
   'widget-cal': el => {
-    const old = S.prefs.widget || {}, name = el.selectedOptions[0].textContent;
-    setWidget({ cal: el.value || null, label: el.value ? (el.value === old.cal && old.label) || name.slice(0, 20) : null });
+    const id = el.dataset.v, on = widgetCals(), cals = on.includes(id) ? on.filter(x => x !== id) : [...on, id];
+    setWidget({ cals, cal: cals[0] || null }); // cal : lu tant que la base n'est pas à jour
+    render();
   },
   'widget-label': el => setWidget({ label: el.value.trim() || null }),
-  'widget-app': el => setWidget({ app: !!el.value }),
   'widget-copy': async () => {
     const code = Promise.all([keyFor(true), fetch('widget/Brain.js', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })])
       .then(([token, t]) => Object.entries({ APP_URL: new URL('./', location.href).href, API: CFG.url, KEY: CFG.key, TOKEN: token })
