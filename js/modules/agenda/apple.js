@@ -1,5 +1,5 @@
-import { CFG, LS_KEY, sb } from '../../core/config.js';
-import { esc, sec, today, addDays, FMT_TIME, switchBtn, newToken, plural } from '../../core/util.js';
+import { LS_KEY, sb } from '../../core/config.js';
+import { esc, sec, today, addDays, FMT_TIME, switchBtn, plural } from '../../core/util.js';
 import { S, live, savePrefs } from '../../core/store.js';
 import { render, queueRender, toast } from '../../core/ui.js';
 import { account, call, refresh } from './icloud.js';
@@ -135,14 +135,11 @@ export async function moveEvent(id, starts_at, ends_at) {
 }
 
 // ---------------------------------------------------------------------------
-// Réglages : affichage dans le groupe Agenda, abonnement dans iPhone et Calendrier
+// Réglages : affichage dans le groupe Agenda, anciens abonnements dans iPhone
 // ---------------------------------------------------------------------------
-const feedUrl = t => `${CFG.url}/functions/v1/brain/calendrier?token=${t}`;
-
 async function loadCalTokens() {
   const { data, error } = await sb.from('calendar_tokens').select('token, created_at').order('created_at');
   S.ui.calTokens = error ? [] : data;
-  S.ui.calErr = error ? error.message : null;
   queueRender();
 }
 
@@ -157,22 +154,12 @@ export function appleSettings() {
     <div class="kv"><span>${esc(status)}</span><button class="btn" data-act="cal-refresh">Relire</button></div>`);
 }
 
-// Dans les deux sens : lien d'abonnement (Brain vers Calendrier), raccourci (Calendrier vers Brain)
+// Dans Réglages > iPhone : l'état d'iCloud, et les anciens liens d'abonnement tant qu'il en reste à couper
 export function calendarAccess() {
-  let feed;
-  {
-    if (S.ui.calTokens === undefined) { S.ui.calTokens = null; loadCalTokens(); }
-    const ts = S.ui.calTokens;
-    feed = ts === null ? '<div class="muted pad">Chargement…</div>'
-      : ts.length ? ts.map(t => `<div class="btn-row"><a class="btn" href="${esc(feedUrl(t.token).replace(/^https:/, 'webcal:'))}">S’abonner</a>
-          <button class="btn" data-act="copy" data-v="${esc(feedUrl(t.token))}">Copier le lien</button>
-          <button class="btn danger" data-act="cal-token-del" data-v="${esc(t.token)}">Révoquer</button></div>`).join('')
-      : '<button class="set-act" data-act="cal-token-new">Créer le lien d’abonnement</button>';
-    if (S.ui.calErr) feed += `<div class="err pad">${esc(S.ui.calErr)}</div>`;
-  }
-  return sec('Calendrier Apple', `<div class="muted small pad">Brain dans Calendrier : tes créneaux avec une heure apparaissent dans un calendrier « Brain », mis à jour toutes les heures. Touche « S’abonner » sur l’iPhone, ou colle le lien dans Calendrier > Fichier > Nouvel abonnement sur Mac.</div>
-    ${feed}
-    <div class="muted small pad">${account() ? 'Calendrier dans Brain : iCloud est connecté, le raccourci « Agenda Apple » ne sert plus.' : 'Calendrier dans Brain : connecte iCloud dans Réglages > Agenda. Sans connexion, le raccourci « Agenda Apple » envoie tes prochains événements, en lecture seule (voir le README).'}</div>`);
+  if (S.ui.calTokens === undefined) { S.ui.calTokens = null; loadCalTokens(); }
+  const a = account();
+  return `<section class="sec"><a class="kv" href="#/icloud"><span>Calendriers iCloud</span><span class="muted">${a ? (a.error ? 'À reconnecter' : 'Connecté') : 'Connecter'}</span></a>
+    ${(S.ui.calTokens || []).map(t => `<div class="kv"><span class="row-main"><span class="row-title">Ancien abonnement</span><span class="muted small">montre tes tâches Brain dans Calendrier</span></span><button class="btn danger" data-act="cal-token-del" data-v="${esc(t.token)}">Révoquer</button></div>`).join('')}</section>`;
 }
 
 export const appleActs = {
@@ -180,11 +167,6 @@ export const appleActs = {
   'cal-refresh': async () => {
     try { await refresh(true); await readTable(); toast('Événements relus'); } catch (e) { toast(e.message || 'Relecture impossible'); }
     render();
-  },
-  'cal-token-new': async () => {
-    const { error } = await sb.from('calendar_tokens').insert({ token: newToken() });
-    if (error) { toast('Erreur : ' + error.message); return; }
-    S.ui.calTokens = undefined; render(); toast('Lien créé');
   },
   'cal-token-del': async el => {
     if (!confirm('Révoquer ce lien ? Le calendrier « Brain » se videra dans Calendrier.')) return;

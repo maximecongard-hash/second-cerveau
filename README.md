@@ -43,7 +43,7 @@ Le point en haut à droite indique l'état : vert = synchronisé, orange = en co
 
 ### Sécurité
 
-Chaque table est protégée par des règles RLS : chaque compte ne voit que ses données, plus ce qu'un autre compte a partagé avec lui. La clé publique de `config.js` est sans danger dans le navigateur. Les raccourcis et le widget n'utilisent pas ton mot de passe : ils passent par une **clé d'accès** qui ne permet que d'ajouter dans l'Inbox, de remplacer la copie de tes événements de Calendrier et de lire le résumé du jour. Elle se révoque à tout moment.
+Chaque table est protégée par des règles RLS : chaque compte ne voit que ses données, plus ce qu'un autre compte a partagé avec lui. La clé publique de `config.js` est sans danger dans le navigateur. Les raccourcis et le widget n'utilisent pas ton mot de passe : ils passent par une **clé d'accès** qui ne permet que d'ajouter dans l'Inbox, de remplacer la copie de tes événements de Calendrier et de lire le résumé du jour et le calendrier affiché par le widget. Elle se révoque à tout moment.
 
 ### Les modules
 
@@ -136,7 +136,7 @@ Les anciennes migrations numérotées et les trois fonctions (`calendrier`, `sen
 1. Déploie la fonction `brain` (étape 5).
 2. Colle `schema.sql` : il reprend tout seul l'adresse du projet et applique ce qui manquerait. Il redirige aussi les rappels vers `brain` : sans la fonction, ils ne partent plus (les rappels en retard partiront d'un coup au déploiement, les fins de créneau trop anciennes sont perdues).
 3. Ouvre l'app, vérifie que Réglages > Installation est au vert.
-4. Supprime `send-reminders` et `add-user`. Si Calendrier est déjà abonné, garde l'ancienne fonction `calendrier` : le lien reste valable. Pour la retirer, crée un nouveau lien dans Réglages > iPhone et Calendrier, abonne-toi avec, puis supprime-la.
+4. Supprime `send-reminders` et `add-user`. Si Calendrier est encore abonné à l'ancienne fonction `calendrier`, révoque l'abonnement dans Réglages > iPhone, puis supprime-la.
 
 Rien à refaire pour les raccourcis ni le widget.
 
@@ -149,7 +149,7 @@ Après le fork, trois endroits portent l'adresse et la clé publique de ton proj
 | Fichier | À faire |
 |---|---|
 | [`config.js`](config.js) | `url` et `key` (étape 6) |
-| [`widget/Brain.js`](widget/Brain.js) | les deux constantes en tête du fichier |
+| [`widget/Brain.js`](widget/Brain.js) | les constantes en tête du fichier (« Copier » dans Réglages > iPhone les remplit tout seul) |
 | `raccourcis/*.shortcut` | sur un Mac : `python3 raccourcis/build.py`. Il relit `config.js` et signe les fichiers |
 
 Les scripts `scripts/brain-read.sh` et `brain-write.sh` relisent `config.js` eux aussi.
@@ -158,22 +158,24 @@ Les scripts `scripts/brain-read.sh` et `brain-write.sh` relisent `config.js` eux
 
 ## 5. Sur l'iPhone : raccourcis et widget
 
-### Créer une clé d'accès
-
-**Réglages** > **iPhone et Calendrier** > **Clés d'accès** : donne un nom (iPhone, widget…), **Créer**, puis **Copier**. Chaque clé affiche son nombre d'utilisations, d'où l'intérêt d'en créer une par appareil. Si elle fuit : **Révoquer**, puis réinstalle les raccourcis avec une nouvelle.
+Tout est dans **Réglages** > **iPhone**, dans l'ordre : raccourcis, widget, clés d'accès.
 
 ### Installer les raccourcis
 
-Dans le même groupe de Réglages, touche **Installer** sur l'iPhone, pour chacun :
+Touche **Installer** sur l'iPhone, pour chacun. Brain copie ta clé d'accès (il en crée une au besoin) et ouvre Safari ; il reste ouvert derrière.
 
 | Raccourci | Rôle |
 |---|---|
 | **Capturer** | idée (texte ou dictée) ou lien partagé, vers l'Inbox |
 | **Capturer photo** | photo prise ou partagée, avec légende, vers l'Inbox |
-| **Agenda Apple** | envoie tes prochains événements de Calendrier à Brain |
 | **Importer séance** | séance de la montre (FIT, TCX, GPX) partagée depuis COROS vers Sport > Historique |
+| **Ouvrir Brain** | ouvre l'app depuis le widget ; il demande quelle app ouvrir, sans clé |
 
 Safari demande de télécharger le fichier : touche l'icône de téléchargement dans la barre d'adresse, puis le fichier. Dans Raccourcis, **Configurer le raccourci**, colle ta clé, **Ajouter le raccourci**. Au premier lancement, l'iPhone demande l'accès à `supabase.co` : **Toujours autoriser**.
+
+### Gérer les clés d'accès
+
+Une clé laisse un raccourci ou le widget parler à Brain sans ton mot de passe. Chaque clé montre ce qui s'en est servi, et quand. **Gérer** permet de la copier, la renommer ou la révoquer. Si elle fuit : révoque-la, puis réinstalle ce qui s'en servait. Le widget utilise la clé nommée « Widget » ; les autres servent aux raccourcis.
 
 ### Capturer au quotidien
 
@@ -188,26 +190,26 @@ Pour un lien, le raccourci demande « Titre ou note ? » : la première ligne de
 
 Une fois l'idée reçue, le raccourci efface sa copie gardée. iOS demande alors à chaque fois « Autoriser … à supprimer 1 fichier ? » : pour ne plus l'avoir, Réglages iPhone > Raccourcis > Avancé > **Autoriser la suppression sans confirmation**. Toucher Annuler garde l'idée, qui repart (en double) à la capture suivante.
 
-### Widget Scriptable « Ma journée »
+### Widget Scriptable « Ma liste »
 
-Le widget met en avant ce qui compte : le créneau en cours (avec sa barre de progression) ou le suivant, puis, en grand format, le Top 3 sur une ligne, la grille horaire de la journée (tâches faites estompées avec ✓, tâches prévues, événements des autres calendriers, trait rouge pour l'heure) et les 2 prochaines tâches à venir. Le moyen format garde le créneau mis en avant et deux lignes de la journée (avec le nom du calendrier), le petit seulement le créneau. Il demande le `schema.sql` à jour (schéma 22) : recolle-le dans le SQL Editor.
+- **Grand** : ta journée en haut (avec ou sans heure, puis en orange ce qui est à reprendre) ; dessous, tes prochaines tâches à gauche et la journée d'un calendrier choisi, par exemple celui d'un proche, à droite.
+- **Moyen** : ta journée à gauche, ce calendrier à droite. **Petit** : ta journée seule.
+- **+ Noter** lance le raccourci Capturer. Le reste ouvre Brain. On ne peut pas cocher depuis le widget.
+- En bas, l'heure des données. Sans réseau ou si Brain ne répond pas, la dernière journée reçue reste affichée.
 
-1. Installe l'app **Scriptable** (gratuite), crée un script « Brain » et colles-y le code : **Réglages > iPhone et Calendrier > Widget > Copier le code** (ou [`widget/Brain.js`](widget/Brain.js)).
-2. Lance-le dans Scriptable : il demande une clé d'accès et la garde dans le Trousseau.
-3. Écran d'accueil > ajoute un widget Scriptable > Script : Brain. iOS le rafraîchit toutes les 5 à 15 minutes (lui seul décide).
+1. Recolle `schema.sql` s'il n'est pas à jour (schéma 30), et connecte iCloud dans **Réglages > Agenda** pour avoir les calendriers.
+2. **Réglages > iPhone > Widget** : choisis le calendrier affiché, le nom à écrire au-dessus, et ce qu'ouvre un toucher (**L'app Brain** demande le raccourci Ouvrir Brain).
+3. Installe l'app **Scriptable** (gratuite), puis touche **Copier** à côté de **Code du widget**. La clé est dans le code : garde-le pour toi.
+4. Dans Scriptable, crée un script « Brain » et colle le code. Pour une mise à jour, remplace tout l'ancien code. Lancé dans Scriptable, il montre un aperçu.
+5. Écran d'accueil > ajoute un widget Scriptable > Script : Brain.
+
+Les réglages changés dans Brain arrivent à l'actualisation suivante. Le widget demande une actualisation au plus toutes les 30 minutes et à la fin de chaque créneau ; iOS décide du moment réel.
+
 ---
 
 ## 6. Calendrier Apple
 
-Une fois iCloud connecté, Brain lit tes calendriers et y écrit. Dans l'autre sens, Calendrier montre tes créneaux Brain en lecture seule.
-
-### Voir Brain dans Calendrier
-
-1. **Réglages** > **iPhone et Calendrier** > **Calendrier Apple** > **Créer le lien d'abonnement**.
-2. Sur l'iPhone, touche **S'abonner**. Sur Mac : **Copier le lien**, puis Calendrier > Fichier > **Nouvel abonnement au calendrier**, emplacement **iCloud** pour le retrouver partout.
-3. Dans les réglages de l'abonnement, actualisation **toutes les heures**.
-
-Le lien donne accès à tes créneaux : garde-le pour toi. **Révoquer** le coupe.
+Une fois iCloud connecté, Brain lit tes calendriers et y écrit. Tes tâches Brain ne s'affichent pas dans Calendrier.
 
 ### Connecter les calendriers iCloud
 
@@ -218,11 +220,9 @@ Le bouton en haut à droite de l'agenda choisit les calendriers affichés. Seuls
 
 Dans Calendrier seulement : modifier un événement avec des invités, changer l'heure ou le calendrier de toute une série.
 
-### Sans connexion iCloud
+### Anciennes liaisons
 
-Le raccourci **Agenda Apple** envoie tes 150 prochains événements (sauf le calendrier « Brain »). Ils s'affichent en lecture seule ; **Réglages** > **Agenda** montre combien sont arrivés et permet de les masquer.
-
-Pour qu'il tourne seul : app Raccourcis > **Automatisation** > **+** > **Heure de la journée** (6 h, chaque jour), **Exécuter immédiatement**, action **Exécuter le raccourci** > Agenda Apple. Ajoutes-en une seconde à midi.
+Un ancien lien d'abonnement continue de montrer tes créneaux dans Calendrier jusqu'à ce que tu le révoques dans **Réglages** > **iPhone**. Le raccourci **Agenda Apple** ne sert plus une fois iCloud connecté : supprime-le de l'app Raccourcis, avec son automatisation.
 
 ---
 

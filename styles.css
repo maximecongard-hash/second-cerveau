@@ -702,6 +702,8 @@ body.side-open .side-scrim { opacity: 1; pointer-events: auto; }
 .set-page .sec { margin: 0 0 24px; }
 .set-page .sec-head { padding: 0 14px 6px; margin: 0; border: 0; }
 .set-page .sec-head h2 { font: 13px/1.4 var(--f-ui); letter-spacing: 0; text-transform: none; }
+.set-page .set-step .sec-head h2 { font: 500 18px/1.3 var(--f-display); color: var(--text); }
+.set-page .set-step .sec-head h2 span { margin-right: 8px; color: var(--muted); }
 .set-page .sec-head + .pad { padding-top: 0; }
 .set-page .fields { margin: 0; border: 0; }
 .set-page :is(.kv, .row, .f-row, .check-row, .inline-add, .set-act, .set-scene, .icon-pick, .chips.wrap, .sec > .btn-row) { position: relative; margin: 0; padding: 8px 14px; min-height: 50px; align-items: center; background: var(--surface); border: 0; }

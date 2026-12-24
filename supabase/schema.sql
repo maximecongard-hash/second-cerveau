@@ -506,15 +506,19 @@ end $$;
 
 -- Porte « widget » : résumé de la journée (Top 3, tâches datées, échéances, Inbox, événements).
 -- p_day : le jour vu par l'iPhone (évite le décalage de fuseau du serveur).
+-- Réglages du widget dans la préférence « widget » : { cal, label, app }. cal est un calendrier montré à part
+-- (cal_id, ou « nom:… » sans iCloud) : il va dans « other » et sort de « events ».
 create or replace function public.widget_today(p_token text, p_day date default current_date)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_user uuid;
+  v_widget jsonb;
 begin
   v_user := public.use_token(p_token, 'widget');
   if v_user is null then
     raise exception 'Clé d''accès invalide' using errcode = '28000';
   end if;
+  select p.data -> 'widget' into v_widget from public.prefs p where p.user_id = v_user;
 
   return jsonb_build_object(
     'day', p_day,
@@ -526,7 +530,7 @@ begin
       from public.items i
       where i.user_id = v_user and i.kind in ('task', 'workout') and i.scheduled_date = p_day
         and i.status in ('active', 'waiting', 'done')), '[]'::jsonb),
-    -- à venir : les 7 jours suivants, dans l'ordre
+    -- à venir : les 30 jours suivants, dans l'ordre
     'upcoming', coalesce((
       select jsonb_agg(jsonb_build_object(
         'title', u.title, 'date', u.scheduled_date, 'time', to_char(u.scheduled_time, 'HH24:MI'),
@@ -535,9 +539,20 @@ begin
         select i.title, i.scheduled_date, i.scheduled_time, i.focus, i.day_order, i.kind
         from public.items i
         where i.user_id = v_user and i.kind in ('task', 'workout') and i.status in ('active', 'waiting')
-          and i.scheduled_date > p_day and i.scheduled_date <= p_day + 7
+          and i.scheduled_date > p_day and i.scheduled_date <= p_day + 30
         order by i.scheduled_date, i.scheduled_time nulls last, i.day_order nulls last
         limit 20) u), '[]'::jsonb),
+    -- à reprendre : tâches en retard, et séances manquées depuis moins d'une semaine
+    'late', coalesce((
+      select jsonb_agg(jsonb_build_object('title', l.title, 'date', l.d, 'sport', l.kind = 'workout') order by l.d desc)
+      from (
+        select i.title, i.kind, coalesce(i.scheduled_date, i.due_date) as d
+        from public.items i
+        where i.user_id = v_user and i.status = 'active' and i.scheduled_date is distinct from p_day
+          and ((i.kind = 'task' and (i.scheduled_date < p_day or (i.scheduled_date is null and i.due_date < p_day)))
+               or (i.kind = 'workout' and i.scheduled_date < p_day and i.scheduled_date >= p_day - 7))
+        order by d desc
+        limit 10) l), '[]'::jsonb),
     'overdue', (
       select count(*) from public.items i
       where i.user_id = v_user and i.kind = 'task' and i.status = 'active'
@@ -553,8 +568,22 @@ begin
       where e.user_id = v_user and e.starts_at::date <= p_day and e.ends_at::date >= p_day
         -- une journée entière finit à minuit le lendemain
         and (e.ends_at > p_day or e.starts_at::date = p_day)
+        and coalesce(e.cal_id, 'nom:' || e.calendar) is distinct from (v_widget ->> 'cal')
         -- calendriers masqués dans l'agenda
-        and not coalesce((select p.data -> 'agHide' ? coalesce(e.cal_id, 'nom:' || e.calendar) from public.prefs p where p.user_id = v_user), false)), '[]'::jsonb)
+        and not coalesce((select p.data -> 'agHide' ? coalesce(e.cal_id, 'nom:' || e.calendar) from public.prefs p where p.user_id = v_user), false)), '[]'::jsonb),
+    -- calendrier choisi dans le widget, même masqué dans l'agenda : aujourd'hui, et une semaine d'avance pour le hors ligne
+    'other', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'title', o.title, 'start', to_char(o.starts_at, 'YYYY-MM-DD"T"HH24:MI'), 'end', to_char(o.ends_at, 'YYYY-MM-DD"T"HH24:MI'),
+        'allDay', o.all_day) order by o.starts_at)
+      from (
+        select e.title, e.starts_at, e.ends_at, e.all_day
+        from public.events e
+        where e.user_id = v_user and coalesce(e.cal_id, 'nom:' || e.calendar) = (v_widget ->> 'cal')
+          and e.starts_at < p_day + 8 and (e.ends_at > p_day or e.starts_at >= p_day)
+        order by e.starts_at
+        limit 30) o), '[]'::jsonb),
+    'widget', v_widget
   );
 end $$;
 
@@ -1015,7 +1044,7 @@ create trigger items_queue_notice after insert or update of meta, status on publ
 create or replace function public.brain_status() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'schema', 29, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
+    'schema', 30, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
     'vapid', c.public_key is not null,
     'url', c.project_url,
     'cron', exists (select 1 from cron.job where jobname = 'brain-reminders'),

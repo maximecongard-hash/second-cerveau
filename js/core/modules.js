@@ -20,7 +20,8 @@ import { S, DEFAULT_PREFS } from './state.js';
 //   settingsMeta(), tint           valeur affichée à droite de sa ligne dans les réglages, couleur de son icône (--cover-1 à 6)
 //   settingsTile()                 raccourci en haut des réglages : { icon, label, value, on, act }
 //   notifSettings()                HTML ajouté à Réglages > Notifications
-//   accessSettings()               HTML ajouté à Réglages > iPhone et Calendrier
+//   accessSettings()               HTML ajouté à Réglages > iPhone
+//   calendars()                    [{ id, name }] proposés au widget
 //   keepKinds                      kinds dont l'éditeur n'a pas de bouton Supprimer (['foyer'])
 //   ownTrash                       kinds dont l'éditeur place lui-même son bouton Supprimer (['task'])
 //   afterSync()                    initialisations (renvoie true si quelque chose a changé)
