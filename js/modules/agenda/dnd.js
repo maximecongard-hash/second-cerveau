@@ -81,8 +81,14 @@ function cancel() { clearTimeout(st?.timer); st = null; }
 // Défilement automatique près des bords, et mise à jour même sans mouvement du pointeur
 function tick() {
   if (!st?.started) return;
-  if (st.y < EDGE) scrollBy(0, -14);
-  else if (st.y > innerHeight - EDGE) scrollBy(0, 14);
+  // grand écran : c'est la grille qui défile, pas la page
+  const box = document.querySelector('.ag-wide .ag-main'), r = box?.getBoundingClientRect();
+  const y = () => (box ? box.scrollTop : scrollY), was = y();
+  const top = r ? r.top + (box.querySelector('.ag-heads')?.offsetHeight || 0) : 0, inside = !r || (st.x > r.left && st.x < r.right);
+  const edge = box ? 30 : EDGE;
+  if (inside && st.y < top + edge) (box || window).scrollBy(0, -14);
+  else if (inside && st.y > (r ? r.bottom : innerHeight) - edge) (box || window).scrollBy(0, 14);
+  if (st.mode === 'resize') st.y0 -= y() - was;
   update();
   requestAnimationFrame(tick);
 }

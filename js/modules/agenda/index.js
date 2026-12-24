@@ -2,7 +2,7 @@ import { I, sec, today, addDays, parseYmd, ymd, pad } from '../../core/util.js';
 import { S, patch, savePrefs } from '../../core/store.js';
 import { registerModule, enabledModules } from '../../core/modules.js';
 import { closeSheet, setField, route, render, queueRender, toast } from '../../core/ui.js';
-import { views, weekSpan } from './views.js';
+import { views, weekSpan, isWide } from './views.js';
 import './dnd.js';
 import { appleActs, appleSettings, calendarAccess, loadEvents } from './apple.js';
 import { icloudPage, icloudActs, icloudForms } from './icloud.js';
@@ -30,8 +30,7 @@ const acts = {
   },
   'ag-view': el => { location.hash = '#/' + el.dataset.v; },
   'ag-pick': el => { S.ui.agDay = el.dataset.d; render(); },
-  'ag-group': el => { S.ui.agGroup = el.dataset.v; render(); },
-  'ag-open': el => { S.ui.agDay = el.dataset.d; location.hash = '#/agenda'; },
+  'ag-open': el => { S.ui.agDay = el.dataset.d; const to = '#/' + (el.dataset.v || 'agenda'); if (location.hash === to) render(); else location.hash = to; },
   'ag-slot': el => openNew(el.dataset.d, el.dataset.t),
   'ag-place': el => {
     const id = el.dataset.id, it = S.items.get(id);
@@ -58,6 +57,7 @@ const forms = { ...sheetForms, ...icloudForms(reload) };
 
 function onChange(t) {
   if (onSheetChange(t)) return true;
+  if (t.dataset.agside) { S.prefs[t.dataset.agside] = t.value; savePrefs(); render(); return true; }
   if (t.dataset.agpref) {
     const v = +t.value, k = t.dataset.agpref;
     if (k === 'agStart' && v >= S.prefs.agEnd) S.prefs.agEnd = Math.min(24, v + 1);
@@ -77,6 +77,15 @@ function settings() {
     <div class="f-row"><label>Fin</label><div class="f-val">${opts('agEnd', 13, 24)}</div></div></div>`) + appleSettings();
 }
 
+// La hauteur et le nombre de jours suivent la fenêtre (sur téléphone, rien à refaire quand la barre du navigateur bouge)
+let size = '';
+const sizeKey = () => (isWide() ? `${innerWidth}x${innerHeight}` : String(weekSpan()));
+addEventListener('resize', () => {
+  const k = sizeKey();
+  if (k !== size && PAGES.includes(route().name)) queueRender();
+  size = k;
+});
+
 registerModule({
   id: 'agenda',
   label: 'Agenda',
@@ -90,7 +99,7 @@ registerModule({
   views: { ...views, icloud: () => ({ title: 'Calendriers iCloud', back: ['#/settings/mod-agenda', 'Agenda'], html: icloudPage() }) },
   acts, forms,
   fab: () => openNew(S.ui.agDay, defaultTime(S.ui.agDay)),
-  prefs: { agStart: 7, agEnd: 22, agApple: true, agHide: [], agCal: null },
+  prefs: { agStart: 7, agEnd: 22, agApple: true, agHide: [], agCal: null, agGroup: 'due', agSort: 'due' },
   ui: { agDay: today() },
   settings,
   settingsMeta: () => `${S.prefs.agStart} h – ${S.prefs.agEnd} h`,

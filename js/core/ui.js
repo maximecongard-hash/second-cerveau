@@ -80,6 +80,8 @@ export function render() {
   const logoImg = app.querySelector('.side-head img'); // gardée d'un rendu à l'autre : évite le clignotement
   // rangées qui défilent de côté (data-keepx) : position gardée d'un rendu à l'autre
   const rowsX = key === lastRouteKey ? [...app.querySelectorAll('[data-keepx]')].map(e => [e.dataset.keepx, e.scrollLeft]) : [];
+  // zones qui défilent dans la page (data-keepy) : position gardée, même en changeant de vue
+  const rowsY = [...app.querySelectorAll('[data-keepy]')].map(e => [e.dataset.keepy, e.scrollTop]);
   app.innerHTML = `${sidebar(r, mod)}
     <div class="page ${tabs.length ? '' : 'no-tabs'} ${enter ? 'enter' : ''}">
       ${v.back ? `<header class="top sub"><a class="top-back" href="${v.back[0]}">${I.left}${esc(v.back[1])}</a>${v.title ? `<h1>${esc(v.title)}</h1>` : '<span></span>'}${v.right || ''}</header>` : `<header class="top"><button class="icon-btn side-btn" data-act="side-open" aria-label="Modules">${I.burger}</button><h1>${esc(v.title)}</h1><div class="top-actions">${v.right || ''}
@@ -94,6 +96,7 @@ export function render() {
   if (logoImg && fresh && logoImg.getAttribute('src') === fresh.getAttribute('src')) fresh.replaceWith(logoImg);
   hydrateImages(app);
   for (const [k, x] of rowsX) { const e = app.querySelector(`[data-keepx="${k}"]`); if (e) e.scrollLeft = x; }
+  for (const [k, y] of rowsY) { const e = app.querySelector(`[data-keepy="${k}"]`); if (e) e.scrollTop = y; }
   window.scrollTo(0, keep);
   lastRouteKey = key;
   if (focusId) { const el = document.getElementById(focusId); if (el) el.focus({ preventScroll: true }); }

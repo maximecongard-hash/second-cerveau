@@ -241,8 +241,9 @@ Capture, tri, actions, projets, journée et revues.
 Jour et semaine en grille horaire, mois en points de couleur avec la journée en liste. **Ne possède aucun `kind`** : il montre tout élément daté et écrit par `setField()`. Les événements de Calendrier restent à part, dans la table `events`.
 
 - **Vues** : `agenda` (jour), `week` (7, 5 ou 3 jours selon la largeur), `month`, `icloud` (connexion, ouverte depuis les Réglages).
+- **Grand écran** (1280 px et plus, `isWide()`) : page fixe. Les heures des réglages remplissent la hauteur (`fitScale()` recalcule `PX_MIN`), le mois montre le nom des événements (`bigMonth()`), et chaque colonne défile seule ; `data-keepy` garde sa position d'un rendu à l'autre. Les hauteurs fixes sont écrites à la fois dans `views.js` et `styles.css`.
 - **Fichiers** : `views.js` (grille, mois, panneaux), `sheets.js` (calendriers affichés, aperçu, création et modification), `dnd.js` (glisser et redimensionner, tâches et événements), `apple.js` (événements, couleurs, lien d'abonnement), `icloud.js` (compte iCloud, appels à la fonction `brain`).
-- **Préférences** : `agHide` (calendriers masqués, `brain` pour les éléments de l'app ; le widget les masque aussi, sauf `brain`), `agCal` (où va un nouvel événement), `agApple` (tout afficher ou non).
+- **Préférences** : `agHide` (calendriers masqués, `brain` pour les éléments de l'app ; le widget les masque aussi, sauf `brain`), `agCal` (où va un nouvel événement), `agApple` (tout afficher ou non), `agGroup` et `agSort` (panneau « À placer »).
 - **Écrire un événement** : `writeEvent()` ou `moveEvent()`. iCloud d'abord, puis la table est relue : les identifiants changent, `findAgain()` retrouve l'événement. Il faut du réseau.
 
 ### 6.3 Notes (`notes`)
