@@ -307,18 +307,9 @@ importer_seance = workflow(
     ['WFGenericFileContentItem'], ['ActionExtension'],
     questions=token_question(), glyph=59448, color=4292093695)
 
-# ---------- Ouvrir Brain : lancé en touchant le widget ----------
-# Une adresse web s'ouvre toujours dans Safari ; seule l'action « Ouvrir l'app » vise l'app de l'écran d'accueil.
-# Son identifiant change d'un iPhone à l'autre : l'app est choisie à l'installation.
-ouvrir_brain = workflow(
-    [act('openapp')], [], [], glyph=59784, color=4282601983,
-    questions=[{'ActionIndex': 0, 'Category': 'Parameter', 'ParameterKey': 'WFSelectedApp',
-                'Text': 'Choisis Brain dans la liste des apps.'}])
-
 os.makedirs(os.path.join(HERE, 'src'), exist_ok=True)
 ONLY = sys.argv[1:]  # noms à fabriquer ; tous par défaut
-for name, w in [('Capturer', capturer), ('Capturer photo', capturer_photo), ('Agenda Apple', agenda_apple), ('Importer séance', importer_seance),
-                ('Ouvrir Brain', ouvrir_brain)]:
+for name, w in [('Capturer', capturer), ('Capturer photo', capturer_photo), ('Agenda Apple', agenda_apple), ('Importer séance', importer_seance)]:
     if ONLY and name not in ONLY:
         continue
     w['WFWorkflowName'] = name

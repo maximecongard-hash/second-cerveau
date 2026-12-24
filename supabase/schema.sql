@@ -506,19 +506,26 @@ end $$;
 
 -- Porte « widget » : résumé de la journée (Top 3, tâches datées, échéances, Inbox, événements).
 -- p_day : le jour vu par l'iPhone (évite le décalage de fuseau du serveur).
--- Réglages du widget dans la préférence « widget » : { cal, label, app }. cal est un calendrier montré à part
--- (cal_id, ou « nom:… » sans iCloud) : il va dans « other » et sort de « events ».
+-- Réglages du widget dans la préférence « widget » : { cals, label }. cals : calendriers montrés à part
+-- (cal_id, ou « nom:… » sans iCloud), ils vont dans « other » et sortent de « events ». cal, un seul
+-- calendrier, vient des réglages d'avant le schéma 31.
 create or replace function public.widget_today(p_token text, p_day date default current_date)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_user uuid;
   v_widget jsonb;
+  v_cals text[];
 begin
   v_user := public.use_token(p_token, 'widget');
   if v_user is null then
     raise exception 'Clé d''accès invalide' using errcode = '28000';
   end if;
   select p.data -> 'widget' into v_widget from public.prefs p where p.user_id = v_user;
+  if jsonb_typeof(v_widget -> 'cals') = 'array' then
+    v_cals := array(select jsonb_array_elements_text(v_widget -> 'cals'));
+  else
+    v_cals := array_remove(array[v_widget ->> 'cal'], null);
+  end if;
 
   return jsonb_build_object(
     'day', p_day,
@@ -568,21 +575,24 @@ begin
       where e.user_id = v_user and e.starts_at::date <= p_day and e.ends_at::date >= p_day
         -- une journée entière finit à minuit le lendemain
         and (e.ends_at > p_day or e.starts_at::date = p_day)
-        and coalesce(e.cal_id, 'nom:' || e.calendar) is distinct from (v_widget ->> 'cal')
+        and coalesce(e.cal_id, 'nom:' || e.calendar) <> all (v_cals)
         -- calendriers masqués dans l'agenda
         and not coalesce((select p.data -> 'agHide' ? coalesce(e.cal_id, 'nom:' || e.calendar) from public.prefs p where p.user_id = v_user), false)), '[]'::jsonb),
-    -- calendrier choisi dans le widget, même masqué dans l'agenda : aujourd'hui, et une semaine d'avance pour le hors ligne
+    -- calendriers choisis dans le widget, même masqués dans l'agenda : aujourd'hui, et une semaine d'avance
+    -- pour le hors ligne. color : la couleur du calendrier dans iCloud
     'other', coalesce((
       select jsonb_agg(jsonb_build_object(
         'title', o.title, 'start', to_char(o.starts_at, 'YYYY-MM-DD"T"HH24:MI'), 'end', to_char(o.ends_at, 'YYYY-MM-DD"T"HH24:MI'),
-        'allDay', o.all_day) order by o.starts_at)
+        'allDay', o.all_day, 'color', (
+          select c ->> 'color' from public.icloud_accounts a, jsonb_array_elements(a.calendars) c
+          where a.user_id = v_user and c ->> 'id' = o.cal_id limit 1)) order by o.starts_at)
       from (
-        select e.title, e.starts_at, e.ends_at, e.all_day
+        select e.title, e.starts_at, e.ends_at, e.all_day, e.cal_id
         from public.events e
-        where e.user_id = v_user and coalesce(e.cal_id, 'nom:' || e.calendar) = (v_widget ->> 'cal')
+        where e.user_id = v_user and coalesce(e.cal_id, 'nom:' || e.calendar) = any (v_cals)
           and e.starts_at < p_day + 8 and (e.ends_at > p_day or e.starts_at >= p_day)
         order by e.starts_at
-        limit 30) o), '[]'::jsonb),
+        limit 60) o), '[]'::jsonb),
     'widget', v_widget
   );
 end $$;
@@ -1044,7 +1054,7 @@ create trigger items_queue_notice after insert or update of meta, status on publ
 create or replace function public.brain_status() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'schema', 30, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
+    'schema', 31, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
     'vapid', c.public_key is not null,
     'url', c.project_url,
     'cron', exists (select 1 from cron.job where jobname = 'brain-reminders'),
