@@ -1,11 +1,12 @@
-import { esc, I, cap, pad, today, addDays, parseYmd, fmtDate, fmtDur, plural, FMT_LONG } from '../../core/util.js';
+import { esc, I, cap, pad, ymd, today, addDays, parseYmd, fmtDate, fmtDur, FMT_LONG } from '../../core/util.js';
 import { S } from '../../core/store.js';
 import { myAgendaItems, forMe, firstName } from '../../core/share.js';
 // Agenda : mes éléments et ceux qu'on m'a partagés directement
 const live = myAgendaItems;
 import { kindLabel } from '../../core/links.js';
 import { isSchedulable } from '../../core/modules.js';
-import { eventsOn, allDayOn, span } from './apple.js';
+import { eventsOn, allDayOn, span, calId, colorOf, isHidden } from './apple.js';
+import { calendarList } from './sheets.js';
 
 // ---------------------------------------------------------------------------
 // Agenda visuel : grille horaire d'un jour ou de plusieurs jours côte à côte
@@ -14,11 +15,14 @@ import { eventsOn, allDayOn, span } from './apple.js';
 export const PX_MIN = 0.8;              // 48 px par heure
 export const DEFAULT_DUR = 30;         // durée affichée d'un élément sans durée
 export const MIN_H = 22;               // hauteur minimale d'un bloc (px)
-const FMT_COL = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric' });
+const FMT_WD = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' });
+const FMT_MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'long' });
+const FREE = 90;                       // trou de la journée signalé comme libre, en minutes
 
 export const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 export const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
-const shown = i => i.status !== 'someday' && !(i.kind === 'work' && S.items.get(i.parent_id)?.status === 'trashed');
+// la ligne « Brain » de la liste des calendriers masque tous les éléments de l'app
+const shown = i => !isHidden('brain') && i.status !== 'someday' && !(i.kind === 'work' && S.items.get(i.parent_id)?.status === 'trashed');
 // Un créneau de travail porte le nom actuel de son projet
 const nameOf = i => (i.kind === 'work' && S.items.get(i.parent_id)?.title) || i.title;
 
@@ -34,16 +38,17 @@ const dueLate = (i, day) => i.kind === 'task' && i.due_date && i.due_date <= day
 
 // Éléments placés à une heure ce jour-là, et éléments du jour sans heure (tâches) ou à échéance
 export const timedOn = day => live().filter(i => i.scheduled_date === day && i.scheduled_time && shown(i));
-export const untimedOn = day => live().filter(i => isSchedulable(i) && i.scheduled_date === day && !i.scheduled_time && (i.status === 'active' || i.status === 'waiting'));
-export const dueOn = day => live().filter(i => i.kind === 'task' && i.due_date === day && i.scheduled_date !== day && i.status === 'active');
+export const untimedOn = day => live().filter(i => isSchedulable(i) && i.scheduled_date === day && !i.scheduled_time && shown(i) && (i.status === 'active' || i.status === 'waiting'));
+export const dueOn = day => live().filter(i => i.kind === 'task' && i.due_date === day && i.scheduled_date !== day && shown(i) && i.status === 'active');
 
 // Nombre de jours de la vue semaine selon la place restante (barre latérale et panneau de tâches déduits) :
 // 7 sur grand écran, 5 sur tablette, 3 sur téléphone
+const WIDE = 1280; // la colonne des calendriers s'affiche (même largeur dans styles.css)
 export const weekSpan = () => {
   const w = innerWidth;
   if (w < 700) return 3;
-  const room = w - (w >= 900 ? 260 : 0) - 270;
-  return room >= 800 ? 7 : 5;
+  const room = w - (w >= 900 ? 260 : 0) - 270 - (w >= WIDE ? 220 : 0);
+  return room >= 680 ? 7 : 5;
 };
 // Premier jour affiché : le lundi sur 7 jours, le jour choisi sur 3 jours
 export function weekStart(day, span) {
@@ -83,7 +88,7 @@ function range(days) {
   const fit = (s, e) => { a = Math.min(a, Math.floor(s / 60) * 60); b = Math.min(24 * 60, Math.max(b, Math.ceil(e / 60) * 60)); };
   for (const d of days) {
     for (const i of timedOn(d)) { const s = toMin(i.scheduled_time); fit(s, s + (i.duration_min || DEFAULT_DUR)); }
-    for (const e of eventsOn(d)) fit(...span(e));
+    for (const e of eventsOn(d)) fit(...span(e, d));
   }
   return [a, b];
 }
@@ -97,31 +102,33 @@ function block(i, a, compact) {
     (forMe(i) ? `<span class="ag-kind">${esc(firstName(i.user_id))}</span>` : '');
   const act = work && i.meta?.task && S.items.get(i.meta.task);
   const sub = act && act.status !== 'trashed' && act.parent_id === i.parent_id ? `<span class="ag-sub">↳ ${esc(act.title)}</span>` : '';
-  const check = `<span class="ag-act" role="button" data-act="toggle" data-id="${i.id}" aria-label="Terminer">${I.check}</span>`;
-  return `<button class="ag-ev ag-k-${esc(i.kind)} ${done ? 'done' : ''} ${i.focus ? 'top' : ''} ${h < 40 ? 'short' : ''} ${sub && h < 62 ? 'tight' : ''} ${dueLate(i, i.scheduled_date) ? 'due' : ''}" data-act="edit" data-id="${i.id}" data-drag
-      style="top:${(i._s - a) * PX_MIN + 1}px;height:${h}px;left:calc(${(i.col / i.n) * 100}% + 1px);width:calc(${100 / i.n}% - 2px)">
-    <span class="ag-time">${i.scheduled_time}${!compact && i.duration_min ? ` · ${fmtDur(i.duration_min)}` : ''}</span>
-    <span class="ag-title">${label}${esc(nameOf(i)) || '<i>Sans titre</i>'}</span>${sub}
-    ${work && !done ? `<span class="ag-acts">${check}</span>` : ''}
-    ${i.kind === 'task' && !done ? `<span class="ag-acts"><span class="ag-act ${i.timer_started_at ? 'on' : ''}" role="button" data-act="timer-toggle" data-id="${i.id}" aria-label="${i.timer_started_at ? 'Pause du chrono' : 'Lancer le chrono'}">${i.timer_started_at ? I.pause : I.play}</span><span class="ag-act" role="button" data-act="toggle" data-id="${i.id}" aria-label="Terminer">${I.check}</span></span>` : ''}
+  const task = i.kind === 'task', time = `${i.scheduled_time}${!compact && i.duration_min ? ` · ${fmtDur(i.duration_min)}` : ''}`;
+  // rond à cocher ; en semaine les colonnes sont trop étroites pour viser : il montre seulement que c'est une tâche
+  const ring = task || work ? `<span class="ag-ring ${done ? 'on' : ''}" ${compact || done ? 'aria-hidden="true"' : `role="button" data-act="toggle" data-id="${i.id}" aria-label="Terminer"`}></span>` : '';
+  const timer = task && !done ? `<span class="ag-acts"><span class="ag-act ${i.timer_started_at ? 'on' : ''}" role="button" data-act="timer-toggle" data-id="${i.id}" aria-label="${i.timer_started_at ? 'Pause du chrono' : 'Lancer le chrono'}">${i.timer_started_at ? I.pause : I.play}</span></span>` : '';
+  return `<button class="ag-ev ag-k-${esc(i.kind)} ${done ? 'done' : ''} ${i.focus ? 'top' : ''} ${h < 40 ? 'short' : ''} ${h < (sub ? 62 : 48) ? 'tight' : ''} ${dueLate(i, i.scheduled_date) ? 'due' : ''}" data-act="edit" data-id="${i.id}" data-drag aria-label="${esc(`${nameOf(i)}, ${time}`)}"
+      style="top:${(i._s - a) * PX_MIN + 1}px;height:${h}px;left:calc(${(i.col / i.n) * 100}% + 2px);width:calc(${100 / i.n}% - 4px)">
+    <span class="ag-title">${ring}${label}${esc(nameOf(i)) || '<i>Sans titre</i>'}</span>${sub}
+    <span class="ag-time">${time}</span>${timer}
     <span class="ag-rs" aria-hidden="true"></span>
   </button>`;
 }
 
-// Événement de Calendrier : gris, en lecture seule, il ouvre sa fiche
-function extBlock(x, a, compact) {
-  const h = Math.max(MIN_H, (x.e - x.s) * PX_MIN - 2);
-  return `<button class="ag-ev ext ${h < 40 ? 'short' : ''}" data-act="ag-event" data-eid="${esc(x.ev.id)}"
-      style="top:${(x.s - a) * PX_MIN + 1}px;height:${h}px;left:calc(${(x.col / x.n) * 100}% + 1px);width:calc(${100 / x.n}% - 2px)">
-    <span class="ag-time">${hhmm(x.s)}${!compact && x.ev.calendar ? ` · ${esc(x.ev.calendar)}` : ''}</span>
-    <span class="ag-title">${esc(x.ev.title) || '<i>Sans titre</i>'}</span>
+// Événement de Calendrier, à la couleur de son calendrier ; il se déplace s'il est modifiable et tient dans la journée
+function extBlock(x, a, day, compact) {
+  const e = x.ev, h = Math.max(MIN_H, (x.e - x.s) * PX_MIN - 2);
+  const whole = e.starts_at.slice(0, 10) === day && e.ends_at.slice(0, 10) === day, time = `${hhmm(x.s)}${!compact && e.location ? ` · ${e.location}` : ''}`;
+  return `<button class="ag-ev ext ${h < 40 ? 'short' : ''} ${h < 48 ? 'tight' : ''}" data-act="ag-event" data-eid="${esc(e.id)}" ${e.editable && whole ? 'data-drag' : ''} aria-label="${esc(`${e.title}, ${hhmm(x.s)}, ${e.calendar}`)}"
+      style="--c:${colorOf(calId(e))};top:${(x.s - a) * PX_MIN + 1}px;height:${h}px;left:calc(${(x.col / x.n) * 100}% + 2px);width:calc(${100 / x.n}% - 4px)">
+    <span class="ag-title">${esc(e.title) || '<i>Sans titre</i>'}</span>
+    <span class="ag-time">${esc(time)}</span>${e.editable && whole ? '<span class="ag-rs" aria-hidden="true"></span>' : ''}
   </button>`;
 }
 
 // Une colonne de jour : cases de 30 min cliquables, blocs, ligne de l'heure actuelle
 function column(day, a, b, compact) {
   const own = timedOn(day).map(i => Object.assign(Object.create(i), { _s: toMin(i.scheduled_time), s: toMin(i.scheduled_time), e: toMin(i.scheduled_time) + (i.duration_min || DEFAULT_DUR) }));
-  const ext = eventsOn(day).map(ev => { const [s, e] = span(ev); return { ev, s, e }; });
+  const ext = eventsOn(day).map(ev => { const [s, e] = span(ev, day); return { ev, s, e }; });
   const evs = layout([...own, ...ext].sort((x, y) => x.s - y.s || y.e - x.e));
   let cells = '';
   for (let m = a; m < b; m += 30) cells += `<div class="ag-cell ${m % 60 ? 'half' : ''}" data-act="ag-slot" data-d="${day}" data-t="${hhmm(m)}" style="top:${(m - a) * PX_MIN}px" aria-label="Placer à ${hhmm(m)}"></div>`;
@@ -130,7 +137,7 @@ function column(day, a, b, compact) {
     const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
     if (m >= a && m <= b) now = `<div class="ag-now" style="top:${(m - a) * PX_MIN}px"></div>`;
   }
-  return `<div class="ag-col ${day === today() ? 'is-today' : ''}" data-day="${day}" data-a="${a}" style="height:${(b - a) * PX_MIN}px">${cells}${evs.map(i => (i.ev ? extBlock(i, a, compact) : block(i, a, compact))).join('')}${now}</div>`;
+  return `<div class="ag-col ${day === today() ? 'is-today' : ''}" data-day="${day}" data-a="${a}" style="height:${(b - a) * PX_MIN}px">${cells}${evs.map(i => (i.ev ? extBlock(i, a, day, compact) : block(i, a, compact))).join('')}${now}</div>`;
 }
 
 function gutter(a, b) {
@@ -140,7 +147,7 @@ function gutter(a, b) {
 }
 
 const chipOf = (i, extra = '') => `<button class="ag-chip ${i.focus ? 'top' : ''} ${extra ? 'due' : ''}" data-act="edit" data-id="${i.id}">${extra}${esc(nameOf(i)) || '<i>Sans titre</i>'}</button>`;
-const extChip = e => `<button class="ag-chip ext" data-act="ag-event" data-eid="${esc(e.id)}">${esc(e.title) || '<i>Sans titre</i>'}</button>`;
+const extChip = e => `<button class="ag-chip ext" style="--c:${colorOf(calId(e))}" data-act="ag-event" data-eid="${esc(e.id)}">${esc(e.title) || '<i>Sans titre</i>'}</button>`;
 
 // Panneau de tâches à glisser dans la grille (tablette et ordinateur, masqué sur téléphone par le CSS)
 const planned = () => live().filter(i => isSchedulable(i) && i.status === 'active' && !i.scheduled_time);
@@ -166,12 +173,48 @@ function panel(day) {
     <div class="ag-side-sub">Prochaines actions</div>${bar}${keys.length ? keys.map(k => `<div class="ag-side-sub ag-grp">${esc(k)} <small>${groups[k].length}</small></div>${groups[k].map(card).join('')}`).join('') : '<div class="muted small">Aucune action sans date.</div>'}</aside>`;
 }
 
-function nav(label, sub) {
-  return `<div class="daynav">
-    <button class="icon-btn" data-act="ag-day" data-d="-1" aria-label="Précédent">${I.left}</button>
-    <button class="daylabel" data-act="ag-day" data-d="0">${label}${sub ? `<small>${sub}</small>` : ''}</button>
-    <button class="icon-btn" data-act="ag-day" data-d="1" aria-label="Suivant">${I.right}</button>
-  </div>`;
+// ---------------------------------------------------------------------------
+// Cadre commun : flèches et choix de la vue, calendriers à gauche, tâches à droite
+// ---------------------------------------------------------------------------
+const VIEWS = [['agenda', 'Jour'], ['week', 'Semaine'], ['month', 'Mois']];
+const monthName = day => cap(FMT_MONTH.format(parseYmd(day))) + (day.slice(0, 4) === today().slice(0, 4) ? '' : ` ${day.slice(0, 4)}`);
+export const monthStart = day => day.slice(0, 8) + '01';
+const mondayOf = day => weekStart(day, 7);
+const monthDays = day => {
+  const first = mondayOf(monthStart(day)), d = parseYmd(monthStart(day));
+  const last = ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)), out = [];
+  for (let x = first; x <= last || out.length % 7; x = addDays(x, 1)) out.push(x);
+  return out;
+};
+
+function frame(view, { title, days, html, side }) {
+  const day = S.ui.agDay, wk = days.length === 7 ? days : [];
+  const bar = `<div class="ag-bar"><button class="icon-btn" data-act="ag-day" data-d="-1" aria-label="Précédent">${I.left}</button>
+    <div class="seg full" role="tablist">${VIEWS.map(([v, l]) => `<button class="${v === view ? 'on' : ''}" role="tab" aria-selected="${v === view}" data-act="ag-view" data-v="${v}">${l}</button>`).join('')}</div>
+    <button class="icon-btn" data-act="ag-day" data-d="1" aria-label="Suivant">${I.right}</button></div>`;
+  const mini = `<div class="ag-mini"><b>${cap(FMT_MONTH.format(parseYmd(day)))} ${day.slice(0, 4)}</b><div>${monthDays(day).map(x => `<button class="${x === today() ? 'now' : ''} ${wk.includes(x) || (days.length === 1 && x === day) ? 'wk' : ''} ${x.slice(0, 7) === day.slice(0, 7) ? '' : 'out'}" data-act="ag-pick" data-d="${x}" aria-label="${FMT_LONG.format(parseYmd(x))}">${+x.slice(8)}</button>`).join('')}</div></div>`;
+  return {
+    title,
+    right: `${days.includes(today()) ? '' : '<button class="link ag-today" data-act="ag-day" data-d="0">Aujourd’hui</button>'}<button class="icon-btn ag-cals-btn" data-act="ag-cals" aria-label="Calendriers affichés">${I.sliders}</button>`,
+    html: `<div class="ag-layout"><aside class="ag-left" aria-label="Calendriers">${mini}${calendarList()}</aside><div class="ag-main">${bar}${html}</div>${panel(side)}</div>`,
+    fab: 'slot'
+  };
+}
+
+// Jours en colonnes : en-têtes, bande « toute la journée », grille horaire
+function grid(days) {
+  const one = days.length === 1, [a, b] = range(days);
+  const heads = days.map(d => `<button class="ag-head ${d === today() ? 'is-today' : ''}" data-act="ag-open" data-d="${d}" aria-label="${FMT_LONG.format(parseYmd(d))}">${FMT_WD.format(parseYmd(d)).replace('.', '')}<b>${+d.slice(8)}</b></button>`).join('');
+  const cell = d => {
+    // à partir de 700 px, le panneau de droite liste déjà les tâches du jour sans heure
+    const un = one && innerWidth >= 700 ? [] : untimedOn(d);
+    const chips = [...allDayOn(d).map(extChip), ...dueOn(d).map(i => chipOf(i, one ? '<span class="ag-due">Échéance</span>' : ' ')), ...(one ? un.map(i => chipOf(i)) : [])];
+    const max = one ? 99 : 3, more = Math.max(0, chips.length - max);
+    return `<div class="ag-all">${chips.slice(0, max).join('')}${more ? `<button class="ag-more" data-act="ag-open" data-d="${d}">+ ${more}</button>` : ''}${!one && un.length ? `<button class="ag-more" data-act="ag-open" data-d="${d}">${un.length} sans h.</button>` : ''}</div>`;
+  };
+  const cells = days.map(cell), any = days.some(d => allDayOn(d).length || dueOn(d).length || untimedOn(d).length);
+  return `<div class="ag-heads" style="--ag-n:${days.length}"><span class="ag-wk">S${weekNum(days[0])}</span>${heads}${any ? `<span></span>${cells.join('')}` : ''}</div>
+    <div class="ag-grid ${one ? 'one' : 'multi'}" style="--ag-n:${days.length}">${gutter(a, b)}<div class="ag-cols">${days.map(d => column(d, a, b, !one)).join('')}</div></div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -181,41 +224,47 @@ export const views = {};
 
 views.agenda = () => {
   const day = S.ui.agDay;
-  const [a, b] = range([day]);
-  const timed = timedOn(day), untimed = untimedOn(day), due = dueOn(day), ext = eventsOn(day), allDay = allDayOn(day);
-  const total = timed.filter(i => i.status !== 'done').reduce((s, i) => s + (i.duration_min || DEFAULT_DUR), 0);
-  // À partir de 700 px le panneau de droite liste déjà les tâches prévues ce jour sans heure : pas de doublon dans la bande
-  const inBand = innerWidth >= 700 ? [] : untimed;
-  let band = '';
-  if (inBand.length || due.length || allDay.length) band = `<div class="ag-band"><div class="ag-band-title">${inBand.length ? 'Sans heure' : 'Échéances et journée entière'}</div>
-    <div class="ag-chips">${allDay.map(extChip).join('')}${inBand.map(i => chipOf(i)).join('')}${due.map(i => chipOf(i, '<span class="ag-due">Échéance</span>')).join('')}</div></div>`;
-  return {
-    title: 'Agenda',
-    html: `<div class="ag-layout"><div class="ag-main">` + nav(cap(FMT_LONG.format(parseYmd(day))), `S${weekNum(day)}${day === today() ? '' : ` · ${fmtDate(day)}`}`) +
-      `<div class="summary">${plural(timed.length, 'créneau', 'créneaux')}${total ? ` · ${fmtDur(total)} occupées` : ''}${untimed.length ? ` · ${untimed.length} sans heure` : ''}${ext.length + allDay.length ? ` · ${plural(ext.length + allDay.length, 'événement', 'événements')} Calendrier` : ''}</div>
-      ${band}
-      <div class="ag-grid one">${gutter(a, b)}<div class="ag-cols">${column(day, a, b, false)}</div></div></div>${panel(day)}</div>`,
-    fab: 'slot'
-  };
+  return frame('agenda', { title: monthName(day), days: [day], html: grid([day]), side: day });
 };
 
 views.week = () => {
-  const span = weekSpan();
-  const start = weekStart(S.ui.agDay, span);
-  const days = Array.from({ length: span }, (_, k) => addDays(start, k));
-  const [a, b] = range(days);
-  const fmtShort = d => FMT_COL.format(parseYmd(d)).replace('.', '');
-  const heads = days.map(d => {
-    const n = untimedOn(d).length, all = allDayOn(d), nd = dueOn(d).length;
-    const sub = all.length ? esc(all[0].title) + (all.length > 1 ? ` +${all.length - 1}` : '') : n ? `${n} sans heure` : '';
-    return `<button class="ag-head ${d === today() ? 'is-today' : ''}" data-act="ag-open" data-d="${d}">${fmtShort(d)}${sub ? `<small class="${all.length ? 'ext' : ''}">${sub}</small>` : ''}${nd ? `<small class="due">${nd} éch.</small>` : ''}</button>`;
-  }).join('');
-  const label = `${fmtShort(days[0])} – ${fmtShort(days[span - 1])}`;
-  return {
-    title: 'Semaine',
-    html: `<div class="ag-layout"><div class="ag-main">` + nav(cap(label), `Semaine ${weekNum(days[0])}${days.includes(today()) ? '' : ` · ${fmtDate(days[0])}`}`) +
-      `<div class="ag-grid multi" style="--ag-n:${span}"><div class="ag-gutter-head"></div><div class="ag-heads">${heads}</div>
-        ${gutter(a, b)}<div class="ag-cols">${days.map(d => column(d, a, b, true)).join('')}</div></div></div>${panel(null)}</div>`,
-    fab: 'slot'
-  };
+  const n = weekSpan(), start = weekStart(S.ui.agDay, n), days = Array.from({ length: n }, (_, k) => addDays(start, k));
+  return frame('week', { title: monthName(days[0]), days, html: grid(days), side: null });
 };
+
+// Mois : points de couleur par jour, puis la journée choisie en liste avec ses moments libres
+views.month = () => {
+  const day = S.ui.agDay, days = monthDays(day);
+  const dots = d => {
+    const own = [...timedOn(d), ...untimedOn(d), ...dueOn(d)].length ? ['var(--accent)'] : [];
+    return [...new Set([...own, ...allDayOn(d).concat(eventsOn(d)).map(e => colorOf(calId(e)))])].slice(0, 4).map(c => `<i style="--c:${c}"></i>`).join('');
+  };
+  const cells = days.map(d => `<button class="${d === today() ? 'now' : ''} ${d === day ? 'sel' : ''} ${d.slice(0, 7) === day.slice(0, 7) ? '' : 'out'}" data-act="ag-pick" data-d="${d}" aria-label="${FMT_LONG.format(parseYmd(d))}" ${d === day ? 'aria-current="date"' : ''}><b>${+d.slice(8)}</b><span>${dots(d)}</span></button>`).join('');
+  return frame('month', {
+    title: monthName(day), days, side: day,
+    html: `<div class="ag-month">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<em>${x}</em>`).join('')}${cells}</div>${dayList(day)}`
+  });
+};
+
+function dayList(day) {
+  const rows = [
+    ...allDayOn(day).map(ev => ({ s: -2, ev })),
+    ...dueOn(day).map(i => ({ s: -1, i, note: 'Échéance' })),
+    ...untimedOn(day).map(i => ({ s: -1, i })),
+    ...eventsOn(day).map(ev => { const [s, e] = span(ev, day); return { s, e, ev }; }),
+    ...timedOn(day).map(i => { const s = toMin(i.scheduled_time); return { s, e: Math.min(24 * 60, s + (i.duration_min || DEFAULT_DUR)), i }; })
+  ].sort((x, y) => x.s - y.s);
+  let end = 0, html = '';
+  for (const r of rows) {
+    if (end && r.s - end >= FREE) html += `<button class="ag-free" data-act="ag-slot" data-d="${day}" data-t="${hhmm(end)}">${hhmm(end)} à ${hhmm(r.s)}, libre</button>`;
+    if (r.e) end = Math.max(end, r.e);
+    const time = r.e ? `<time>${hhmm(r.s)}<small>${r.e === 1440 ? '00:00' : hhmm(r.e)}</small></time>` : `<time><small>${r.ev ? 'Jour' : ''}</small></time>`;
+    if (r.ev) html += `<button class="ag-li" style="--c:${colorOf(calId(r.ev))}" data-act="ag-event" data-eid="${esc(r.ev.id)}">${time}<i class="ag-li-bar"></i><span>${esc(r.ev.title) || '<i>Sans titre</i>'}<small>${[r.ev.calendar, r.ev.location].filter(Boolean).map(esc).join(' · ')}</small></span></button>`;
+    else {
+      const i = r.i, done = i.status === 'done', act = (i.kind === 'task' || i.kind === 'work') && !done;
+      const note = [r.note, i.kind === 'task' ? S.items.get(i.parent_id)?.title || 'Brain' : i.kind === 'work' ? 'Projet' : kindLabel(i.kind), forMe(i) ? firstName(i.user_id) : ''].filter(Boolean).map(esc).join(' · ');
+      html += `<button class="ag-li ${done ? 'done' : ''} ${r.note || dueLate(i, day) ? 'due' : ''}" data-act="edit" data-id="${i.id}">${time}<span class="ag-ring ${done ? 'on' : ''}" ${act ? `role="button" data-act="toggle" data-id="${i.id}" aria-label="Terminer"` : 'aria-hidden="true"'}></span><span>${esc(nameOf(i)) || '<i>Sans titre</i>'}<small>${note}</small></span></button>`;
+    }
+  }
+  return `<h2 class="ag-list-title">${cap(FMT_LONG.format(parseYmd(day)))}</h2>${html || `<button class="ag-free first" data-act="ag-slot" data-d="${day}" data-t="09:00">Journée libre</button>`}`;
+}

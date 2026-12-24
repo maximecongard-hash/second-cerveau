@@ -399,6 +399,61 @@ create policy "events_owner_read" on public.events
   for select to authenticated
   using (user_id = auth.uid());
 
+-- Calendriers iCloud, lus et écrits par la fonction brain (route icloud).
+-- Repères de l'événement chez iCloud ; vides pour ceux du raccourci
+alter table public.events add column if not exists cal_id     text;
+alter table public.events add column if not exists notes      text not null default '';
+alter table public.events add column if not exists href       text;
+alter table public.events add column if not exists etag       text;
+alter table public.events add column if not exists occurrence timestamptz; -- date d'une série
+alter table public.events add column if not exists editable   boolean not null default false;
+create index if not exists events_cal_idx on public.events (user_id, cal_id);
+
+-- Compte iCloud. Aucune règle RLS : seule la clé de service (la fonction brain) lit cette table.
+-- secret : mot de passe d'app chiffré, la clé n'est pas dans la base
+create table if not exists public.icloud_accounts (
+  user_id    uuid primary key references auth.users(id) on delete cascade,
+  email      text not null,
+  secret     text not null,
+  home       text not null,
+  tz         text not null default 'Europe/Paris',
+  calendars  jsonb not null default '[]',
+  synced_at  timestamptz,
+  error      text,
+  created_at timestamptz not null default now()
+);
+alter table public.icloud_accounts enable row level security;
+
+-- Remplace d'un coup la copie d'un calendrier
+create or replace function public.icloud_store(p_user uuid, p_cal text, p_name text, p_rows jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.events where user_id = p_user and cal_id = p_cal;
+  insert into public.events (user_id, cal_id, calendar, title, location, notes, starts_at, ends_at, all_day, href, etag, occurrence, editable)
+  select p_user, p_cal, p_name, r.title, r.location, r.notes, r.starts_at, r.ends_at, r.all_day, r.href, r.etag, r.occurrence, r.editable
+  from jsonb_to_recordset(p_rows) as r(title text, location text, notes text, starts_at timestamp, ends_at timestamp,
+    all_day boolean, href text, etag text, occurrence timestamptz, editable boolean);
+end $$;
+
+-- Oublie les calendriers disparus, et la copie faite par l'ancien raccourci
+create or replace function public.icloud_keep(p_user uuid, p_cals text[])
+returns void language sql security definer set search_path = public as $$
+  delete from public.events where user_id = p_user and (cal_id is null or cal_id <> all (p_cals));
+$$;
+
+-- Toutes les 15 minutes : relit les calendriers, pour le widget
+select cron.unschedule('brain-icloud') where exists (select 1 from cron.job where jobname = 'brain-icloud');
+select cron.schedule('brain-icloud', '*/15 * * * *', $$
+  select net.http_post(
+    url := c.project_url || '/functions/v1/brain/icloud',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', c.cron_secret),
+    body := '{"action":"cron"}'::jsonb,
+    timeout_milliseconds := 60000
+  )
+  from public.push_config c
+  where c.id = 1 and c.project_url is not null and exists (select 1 from public.icloud_accounts where error is null);
+$$);
+
 -- Porte « agenda ». p_lines : un événement par enregistrement, séparés par ␞, champs séparés par une tabulation :
 --   calendrier, début, fin, journée entière, titre, lieu   (dates au format 2026-11-02T09:30)
 -- Remplace les événements à partir du premier début reçu, ignore le calendrier « Brain »
@@ -412,6 +467,11 @@ begin
   v_user := public.use_token(p_token, 'agenda');
   if v_user is null then
     raise exception 'Clé d''accès invalide' using errcode = '28000';
+  end if;
+
+  -- iCloud connecté : le raccourci n'a plus rien à envoyer
+  if exists (select 1 from public.icloud_accounts where user_id = v_user) then
+    return 0;
   end if;
 
   with recs as (
@@ -490,7 +550,11 @@ begin
         'title', e.title, 'start', to_char(e.starts_at, 'HH24:MI'), 'end', to_char(e.ends_at, 'HH24:MI'),
         'allDay', e.all_day, 'calendar', e.calendar) order by e.all_day desc, e.starts_at)
       from public.events e
-      where e.user_id = v_user and e.starts_at::date <= p_day and e.ends_at::date >= p_day), '[]'::jsonb)
+      where e.user_id = v_user and e.starts_at::date <= p_day and e.ends_at::date >= p_day
+        -- une journée entière finit à minuit le lendemain
+        and (e.ends_at > p_day or e.starts_at::date = p_day)
+        -- calendriers masqués dans l'agenda
+        and not coalesce((select p.data -> 'agHide' ? coalesce(e.cal_id, 'nom:' || e.calendar) from public.prefs p where p.user_id = v_user), false)), '[]'::jsonb)
   );
 end $$;
 
@@ -951,7 +1015,7 @@ create trigger items_queue_notice after insert or update of meta, status on publ
 create or replace function public.brain_status() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'schema', 28, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
+    'schema', 29, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
     'vapid', c.public_key is not null,
     'url', c.project_url,
     'cron', exists (select 1 from cron.job where jobname = 'brain-reminders'),
@@ -1003,7 +1067,8 @@ begin
   -- internes : jamais appelées depuis l'API
   foreach f in array array[
     'use_token(text, text)', 'brain_purge()', 'handle_new_user()', 'log_item_event()',
-    'touch_updated_at()', 'rearm_reminder()', 'keep_item_owner()', 'set_completed_by()', 'touch_related()', 'queue_notice()'
+    'touch_updated_at()', 'rearm_reminder()', 'keep_item_owner()', 'set_completed_by()', 'touch_related()', 'queue_notice()',
+    'icloud_store(uuid, text, text, jsonb)', 'icloud_keep(uuid, text[])'
   ] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;

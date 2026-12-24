@@ -1,11 +1,13 @@
 import { S, patch } from '../../core/store.js';
 import { setField, render, toast } from '../../core/ui.js';
-import { fmtDur } from '../../core/util.js';
+import { fmtDur, addDays } from '../../core/util.js';
 import { PX_MIN, DEFAULT_DUR, MIN_H, toMin, hhmm } from './views.js';
+import { eventById, moveEvent, span } from './apple.js';
 
 // ---------------------------------------------------------------------------
 // Glisser-déposer dans la grille, aux pointeurs (souris, doigt, stylet) :
 //   une tâche du panneau ou un créneau de la grille (data-drag) se déplace sur un jour et une heure,
+//   un événement iCloud modifiable se déplace et s'allonge de la même façon,
 //   la poignée du bas d'un créneau (.ag-rs) change sa durée, le panneau retire l'heure.
 // Souris : le glissement démarre après quelques pixels. Doigt : appui long, pour garder le défilement.
 // ---------------------------------------------------------------------------
@@ -23,12 +25,13 @@ document.addEventListener('pointerdown', e => {
   if (st || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('.ag-act')) return;
   const rs = e.target.closest('.ag-rs');
   const el = rs ? rs.closest('[data-drag]') : e.target.closest('[data-drag]');
-  const it = el && S.items.get(el.dataset.id);
+  const ev = el?.dataset.eid ? eventById(el.dataset.eid) : null, day = ev?.starts_at.slice(0, 10);
+  const it = ev ? { id: ev.id, title: ev.title, duration_min: span(ev, day)[1] - span(ev, day)[0], scheduled_time: ev.starts_at.slice(11, 16) } : el && S.items.get(el.dataset.id);
   if (!it) return;
   const touch = e.pointerType !== 'mouse';
   const rect = el.getBoundingClientRect();
   st = {
-    mode: rs ? 'resize' : 'move', id: it.id, el, pid: e.pointerId, touch,
+    mode: rs ? 'resize' : 'move', id: it.id, ev: !!ev, day, title: it.title, el, pid: e.pointerId, touch,
     x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY,
     block: el.classList.contains('ag-ev'), grab: el.classList.contains('ag-ev') ? e.clientY - rect.top : 10,
     dur: it.duration_min || DEFAULT_DUR, start: it.scheduled_time ? toMin(it.scheduled_time) : null,
@@ -46,7 +49,7 @@ function begin() {
   if (st.mode === 'move') {
     const g = st.ghost = document.createElement('div');
     g.className = 'ag-ghost';
-    g.textContent = S.items.get(st.id)?.title || '';
+    g.textContent = st.title || '';
     document.body.append(g);
   }
   navigator.vibrate?.(8);
@@ -131,6 +134,13 @@ function finish(apply) {
   clearDrop();
   noClick = true;
   setTimeout(() => { noClick = false; }, 60);
+  if (s.ev) {
+    const t = s.mode === 'resize' ? { day: s.day, start: s.start } : s.target, dur = s.mode === 'resize' ? s.newDur : s.dur;
+    if (!apply || !t || !dur || t.unplan || (t.day === s.day && t.start === s.start && dur === s.dur)) return render();
+    const at = m => (m >= 1440 ? `${addDays(t.day, 1)}T${hhmm(m - 1440)}` : `${t.day}T${hhmm(m)}`);
+    moveEvent(s.id, at(t.start), at(t.start + dur));
+    return;
+  }
   const it = S.items.get(s.id);
   if (!it) return;
   if (s.mode === 'resize') {

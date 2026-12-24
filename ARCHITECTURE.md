@@ -238,10 +238,12 @@ Capture, tri, actions, projets, journée et revues.
 
 ### 6.2 Agenda (`agenda`)
 
-Grille horaire, jour et semaine. **Ne possède aucun `kind`** : il montre tout élément daté avec une heure et écrit par `setField()`.
+Jour et semaine en grille horaire, mois en points de couleur avec la journée en liste. **Ne possède aucun `kind`** : il montre tout élément daté et écrit par `setField()`. Les événements de Calendrier restent à part, dans la table `events`.
 
-- **Vues** : `agenda`, `week` (7, 5 ou 3 jours selon la largeur).
-- **Fichiers** : `views.js` (grille, chevauchements, panneau des tâches à placer), `dnd.js` (glisser et redimensionner), `apple.js` (événements de Calendrier, lien d'abonnement).
+- **Vues** : `agenda` (jour), `week` (7, 5 ou 3 jours selon la largeur), `month`, `icloud` (connexion, ouverte depuis les Réglages).
+- **Fichiers** : `views.js` (grille, mois, panneaux), `sheets.js` (calendriers affichés, aperçu, création et modification), `dnd.js` (glisser et redimensionner, tâches et événements), `apple.js` (événements, couleurs, lien d'abonnement), `icloud.js` (compte iCloud, appels à la fonction `brain`).
+- **Préférences** : `agHide` (calendriers masqués, `brain` pour les éléments de l'app ; le widget les masque aussi, sauf `brain`), `agCal` (où va un nouvel événement), `agApple` (tout afficher ou non).
+- **Écrire un événement** : `writeEvent()` ou `moveEvent()`. iCloud d'abord, puis la table est relue : les identifiants changent, `findAgain()` retrouve l'événement. Il faut du réseau.
 
 ### 6.3 Notes (`notes`)
 
@@ -323,6 +325,7 @@ Un compte à part pour Claude. Désigné dans `agent_grants` (par le SQL Editor 
 | `profiles`, `shares`, `agent_grants` | comptes, partages, compte agent |
 | `capture_tokens`, `calendar_tokens` | clés des raccourcis et du widget, liens d'abonnement |
 | `events` | copie des événements de Calendrier |
+| `icloud_accounts` | compte iCloud, mot de passe d'app chiffré, liste des calendriers ; aucune règle RLS |
 | `activity_inbox` | fichiers de la montre en attente d'import |
 | `push_subscriptions`, `push_config`, `notices` | appareils abonnés, clés d'envoi, avis à envoyer |
 | `item_events` | historique des projets, rempli par trigger |
@@ -347,6 +350,7 @@ Fixer `updated_at`, réarmer un rappel déplacé, garder le propriétaire, noter
 ### Tâches planifiées (`pg_cron`)
 
 - `brain-reminders`, chaque minute : appelle `brain/reminders`.
+- `brain-icloud`, toutes les 15 minutes : appelle `brain/icloud` pour relire les calendriers.
 - `brain-purge`, chaque nuit : efface la corbeille de plus de 30 jours.
 
 ### Fonction `brain`
@@ -357,6 +361,7 @@ Une seule Edge Function, « Verify JWT » désactivé : chaque route vérifie el
 |---|---|---|
 | `ping` | fonction en place ? | aucun |
 | `calendrier?token=` | flux ICS | jeton |
+| `icloud` | calendriers iCloud (CalDAV) : `connect`, `status`, `sync`, `create`, `update`, `delete`, `disconnect` ; `cron` | compte connecté, ou secret du cron |
 | `reminders` | rappels, fins de créneau, avis ; ou essai | secret du cron, ou compte connecté |
 | `add-user` | créer un compte | administrateur |
 
@@ -364,13 +369,14 @@ Une seule Edge Function, « Verify JWT » désactivé : chaque route vérifie el
 
 - **Raccourcis iOS** : Capturer, Capturer photo, Importer séance, Agenda Apple. La capture est gardée sur l'iPhone puis envoyée ; sans réseau, elle repart à la capture suivante. La clé d'accès est demandée à l'installation, jamais dans les fichiers.
 - **Widget Scriptable** : lit `widget_today`. Son code se copie depuis Réglages > iPhone et Calendrier : le changer ici ne met pas à jour celui de l'iPhone.
-- **Calendrier Apple**, en lecture seule dans les deux sens : Brain vers Calendrier par abonnement ICS ; Calendrier vers Brain par le raccourci « Agenda Apple », qui remplace la copie dans `events`.
+- **Calendrier Apple** : Calendrier vers Brain par iCloud (CalDAV), en lecture et en écriture ; sans connexion, le raccourci « Agenda Apple » remplit `events` en lecture seule. Brain vers Calendrier par abonnement ICS. Un événement avec des invités ne se modifie pas depuis Brain, et l'heure d'une série entière non plus. Essais sans réseau : `node scripts/test-icloud.mjs`.
 - **Notifications** : Web Push sans service tiers. Il faut l'app installée sur l'écran d'accueil. Un toucher ouvre `#/open/<id>`.
 - **Fond d'écran** : `seriousness()` note la semaine de 0 à 100 (tâches, échéances, sport) ; le décor change avec la note. Prefs `scene` (`anim`, `still`, `off`) et `decor`.
 
 ## 10. Sécurité
 
 - Chaque table a ses règles d'accès (RLS) : c'est la base qui protège les données, pas l'app.
+- Le mot de passe d'app iCloud est chiffré (AES-GCM) avec une clé tirée de `service_role`, absente de la base ; il ne part que vers `*.icloud.com`. Changer `service_role` oblige à reconnecter iCloud.
 - La clé `service_role` n'existe que dans la fonction `brain`. `config.js` et `widget/Brain.js` ne contiennent que la clé publique.
 - Sans compte (`anon`), seules les fonctions derrière une clé ou un jeton sont ouvertes : `capture`, `capture_activity`, `sync_events`, `widget_today`, `calendar_feed`, `capture_token_valid`, plus le dépôt de fichiers dans `inbox/<clé>/`. Ne pas élargir.
 - `is_admin` et `agent_grants` ne s'accordent que dans le SQL Editor.
