@@ -33,7 +33,7 @@ export function taskRow(t, o = {}) {
   const heat = done ? '' : pp >= 4 ? 'rp2' : pp >= 2 ? 'rp1' : '';
   return `<div class="row task ${done ? 'done' : ''} ${heat}" data-act="edit" data-id="${t.id}">
     <button class="check" data-act="toggle" data-id="${t.id}" aria-label="${done ? 'Rouvrir' : 'Terminer'}"></button>
-    <div class="row-main"><div class="row-title"><span class="rt">${esc(t.title) || '<i>Sans titre</i>'}</span></div>${itemDateHtml(t, o.sec)}${meta.length ? `<div class="row-meta">${meta.join('')}</div>` : ''}</div>
+    <div class="row-main"><div class="row-title"><span class="rt">${esc(t.title) || '<i>Sans titre</i>'}</span></div>${o.noDate ? '' : itemDateHtml(t, o.sec)}${meta.length ? `<div class="row-meta">${meta.join('')}</div>` : ''}</div>
     ${o.extra || ''}${done || !hasTimer(t) ? '' : timerBtn(t)}
   </div>`;
 }
@@ -72,5 +72,4 @@ export function anyRow(it) {
   const label = { inbox: 'Inbox', area: 'Domaine' }[it.kind];
   return `<div class="row" data-act="edit" data-id="${it.id}"><div class="row-main"><div class="row-title">${esc(it.title) || '<i>Sans titre</i>'}</div>${itemDateHtml(it)}<div class="row-meta"><span>${label}</span></div></div></div>`;
 }
-export const planBtn = t => (t.scheduled_date === S.ui.day ? '' : `<button class="plan-btn" data-act="plan" data-id="${t.id}" aria-label="Prévoir aujourd'hui">${I.sun}</button>`);
 

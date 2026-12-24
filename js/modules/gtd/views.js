@@ -1,195 +1,27 @@
-import { esc, I, empty, sec, chip, today, ymd, parseYmd, addDays, daysBetween, cap, domain, plural, fmtDate, fmtDur, fmtAgo, FMT_LONG } from '../../core/util.js';
-import { S, live, liveAll, ofKind, ofKindAll, byTitle, canEdit, isMine } from '../../core/store.js';
-import { viewOwner, isEnabled, fromModules } from '../../core/modules.js';
-import { inboxItems, areas, projectsBy, nextActions, hasNextAction, topOf, sortTasks, timeStats, worksOn } from './model.js';
-import { sectionTree } from './frise.js';
+import { esc, empty, sec, today, ymd, parseYmd, addDays, cap, plural, fmtDate, fmtDur } from '../../core/util.js';
+import { S, live, ofKind, ofKindAll } from '../../core/store.js';
+import { fromModules } from '../../core/modules.js';
+import { inboxItems, areas, projectsBy, hasNextAction, topOf, timeStats } from './model.js';
 import { clarifyView } from './trier.js';
 import { projectView, projectList } from './project.js';
-import { taskRow, starBtn, projectRow, planBtn, workRow } from './rows.js';
+import { homeView, lookView, todoView, datedView, waitingView, somedayView, looseView, page } from './home.js';
+import { taskRow, projectRow } from './rows.js';
 import { itemRow } from '../../core/links.js';
-import { sharedWithMe, shareMeta, personName, firstName, received, forMe, unseenAssigned, assignedToMe, assignedByMe, assigneeOf } from '../../core/share.js';
+import { sharedWithMe, received } from '../../core/share.js';
 
 // ---------------------------------------------------------------------------
 // Vues GTD (adresses inchangées : #/inbox, #/today, #/project/<id>…)
 // ---------------------------------------------------------------------------
 export const views = {};
 
-// Actions qu'on vient de me confier, sans date : en tête de l'Inbox, une section par personne, jusqu'à « Vu »
-function assignedBlock() {
-  const list = unseenAssigned().sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const by = [...new Set(list.map(t => t.user_id))];
-  const seen = t => `<button class="chip" data-act="assign-seen" data-id="${t.id}">Vu</button>`;
-  return by.map(u => {
-    const ts = list.filter(t => t.user_id === u);
-    return sec(`Confiées par ${esc(firstName(u))} · ${ts.length}`, `<div class="list">${ts.map(t => taskRow(t, { extra: seen(t), note: true })).join('')}</div>`);
-  }).join('') + (list.length ? `<div class="muted small pad">« Vu » les range dans Actions › Reçues.</div>` : '');
-}
-views.inbox = () => {
-  S.ui.clarN = 0;
-  const list = inboxItems();
-  const mine = assignedBlock();
-  const html = mine + (list.length
-    ? `<a class="btn primary block" href="#/clarify">Trier l'Inbox (${list.length})</a>
-       <div class="list">${list.map(it => `<div class="row" data-act="clarify-one" data-id="${it.id}">
-          <div class="row-main"><div class="row-title">${esc(it.title) || '<i>Sans titre</i>'}</div>
-          <div class="row-meta">${it.url ? `<span>${esc(domain(it.url))}</span>` : ''}${it.source === 'shortcut' ? '<span>Raccourci</span>' : ''}<span>${fmtAgo(it.created_at)}</span></div></div>
-          ${it.image_path ? `<img class="thumb" data-img="${esc(it.image_path)}" alt="">` : ''}
-        </div>`).join('')}</div>`
-    : mine ? '' : empty('Inbox vide', 'Capture une idée avec le raccourci iPhone ou le bouton +.'));
-  return { title: 'Inbox', html, fab: 'capture' };
-};
-
+views.today = homeView;
+views.inbox = lookView;
+views.actions = todoView;
+views.dated = datedView;
+views.waiting = waitingView;
+views.someday = somedayView;
+views.loose = looseView;
 views.clarify = clarifyView;
-
-views.today = () => {
-  const day = S.ui.day, t0 = today(), isToday = day === t0;
-  // mes tâches et celles qu'on m'a partagées directement (comme dans l'Agenda)
-  const ts = [...ofKind('task'), ...received('task').filter(forMe)];
-  const late = isToday ? ts.filter(t => t.status === 'active' && t.scheduled_date && t.scheduled_date < day).sort(sortTasks) : [];
-  const due = isToday ? ts.filter(t => t.status === 'active' && t.due_date && t.due_date <= day && t.scheduled_date !== day && !(t.scheduled_date && t.scheduled_date < day)).sort(sortTasks) : [];
-  const planned = ts.filter(t => t.scheduled_date === day && (t.status === 'active' || t.status === 'waiting'));
-  const top = topOf(day).filter(t => t.status !== 'someday');
-  const timed = planned.filter(t => t.scheduled_time && !t.focus).sort((a, b) => a.scheduled_time.localeCompare(b.scheduled_time));
-  const untimed = planned.filter(t => !t.scheduled_time && !t.focus).sort((a, b) => (a.day_order ?? 1e15) - (b.day_order ?? 1e15) || a.created_at.localeCompare(b.created_at));
-  const doneDay = ts.filter(t => t.status === 'done' && !(t.focus && t.scheduled_date === day) && (t.scheduled_date === day || (t.completed_at && ymd(new Date(t.completed_at)) === day)));
-  const total = planned.reduce((s, t) => s + (t.duration_min || 0), 0);
-
-  let html = `<div class="daynav">
-      <button class="icon-btn" data-act="day" data-d="-1" aria-label="Jour précédent">${I.left}</button>
-      <button class="daylabel" data-act="day" data-d="0">${cap(FMT_LONG.format(parseYmd(day)))}${isToday ? '' : `<small>${fmtDate(day)}</small>`}</button>
-      <button class="icon-btn" data-act="day" data-d="1" aria-label="Jour suivant">${I.right}</button>
-    </div>
-    <div class="summary">${plural(planned.length, 'tâche', 'tâches')}${total ? ` · ${fmtDur(total)} estimées` : ''}${doneDay.length ? ` · ${doneDay.length} faite${doneDay.length > 1 ? 's' : ''}` : ''}</div>`;
-
-  const inboxN = inboxItems().length;
-  if (isToday && inboxN) html += `<a class="banner" href="#/clarify">${plural(inboxN, 'élément', 'éléments')} dans l'Inbox à trier</a>`;
-  const lr = S.prefs.lastReview;
-  if (isToday && (!lr || daysBetween(lr, t0) >= 7)) html += `<a class="banner soft" href="#/review">${lr ? `Revue hebdo (dernière ${fmtAgo(parseYmd(lr).toISOString())})` : 'Première revue hebdo à faire'}</a>`;
-  if (isToday && new Date().getHours() >= 17 && S.prefs.lastEvening !== t0) html += `<a class="banner evening" href="#/evening">${I.moon} Revue du soir · 5 min</a>`;
-
-  const topDone = top.filter(t => t.status === 'done').length;
-  html += sec(`Top 3${top.length ? ` <small>${topDone}/${top.length}</small>` : ''}`,
-    top.length ? `<div class="top3">${top.map(t => taskRow(t, { showTime: true, extra: starBtn(t, day) })).join('')}</div>`
-      : `<div class="muted pad small">Les 3 tâches qui feront de ${isToday ? 'cette journée' : 'ce jour'} une réussite. Touche l’étoile d’une tâche.</div>`);
-  if (late.length) html += sec('En retard', late.map(t => taskRow(t, { showSched: true })).join(''), `<button class="link" data-act="carry">Tout mettre aujourd'hui</button>`);
-  if (due.length) html += sec('Échéances', due.map(t => taskRow(t, { extra: planBtn(t) })).join(''));
-  // module Agenda actif : lien vers la grille du même jour
-  const ag = viewOwner('agenda');
-  const agLink = ag && isEnabled(ag) ? `<a class="link" href="#/agenda" data-act="ag-open" data-d="${day}">Voir la grille</a>` : '';
-  if (timed.length) html += sec('Agenda', `<div class="timeline">${timed.map(t => `<div class="slot"><div class="slot-time">${t.scheduled_time}</div>${taskRow(t, { extra: starBtn(t, day) })}</div>`).join('')}</div>`, agLink);
-
-  // créneaux de travail sur un projet : ceux du jour, et ceux restés ouverts avant aujourd'hui
-  const works = worksOn(w => (w.scheduled_date === day && (w.status === 'active' || w.status === 'done')) || (isToday && w.status === 'active' && w.scheduled_date < day))
-    .sort((a, b) => (a.scheduled_date + (a.scheduled_time || '')).localeCompare(b.scheduled_date + (b.scheduled_time || '')));
-  if (works.length) html += sec('Travail sur projet', works.map(w => workRow(w, { showDate: w.scheduled_date !== day })).join(''));
-
-  // sections des autres modules actifs (séances de sport…)
-  html += fromModules('todayRows', day).join('');
-
-  const reorderBtn = untimed.length > 1 ? `<button class="link" data-act="reorder">${S.ui.reorder ? 'OK' : 'Réordonner'}</button>` : '';
-  const rows = untimed.map((t, i) => taskRow(t, {
-    extra: !S.ui.reorder ? starBtn(t, day) : `<div class="reorder"><button class="icon-btn" data-act="move" data-dir="-1" data-id="${t.id}" ${i === 0 ? 'disabled' : ''} aria-label="Monter">${I.up}</button><button class="icon-btn" data-act="move" data-dir="1" data-id="${t.id}" ${i === untimed.length - 1 ? 'disabled' : ''} aria-label="Descendre">${I.down}</button></div>`
-  })).join('');
-  html += sec('À faire', (rows || `<div class="muted pad">Rien de prévu. Choisis parmi tes prochaines actions.</div>`) +
-    `<form class="inline-add" data-form="add-day"><input id="add-day" placeholder="+ Ajouter une tâche pour ce jour" enterkeyhint="done" autocomplete="off"></form>
-     <button class="btn block" data-act="pick-open">Choisir dans mes prochaines actions</button>`, reorderBtn);
-
-  if (doneDay.length) html += `<details class="done-sec"><summary>${plural(doneDay.length, 'tâche terminée', 'tâches terminées')}</summary>${doneDay.map(t => taskRow(t)).join('')}</details>`;
-  return { title: isToday ? "Aujourd'hui" : fmtDate(day), html, fab: 'today' };
-};
-
-// Page Actions : quatre onglets. Une action datée (prévue ou échéance) est dans « Agenda », plus dans « À faire »
-const ACT_TABS = [['todo', 'À faire'], ['received', 'Reçues'], ['agenda', 'Agenda'], ['delegated', 'Délégué'], ['someday', 'Un jour']];
-// Onglet « Reçues » : les actions ouvertes qu'on m'a partagées (seules ou par un projet, un domaine, un lien)
-const receivedTasks = () => received('task').filter(t => t.status !== 'done');
-const dated = t => !!(t.scheduled_date || t.due_date);
-const firstDate = t => [t.scheduled_date, t.due_date].filter(Boolean).sort()[0];
-const byAge = (a, b) => a.created_at.localeCompare(b.created_at);
-const projOf = t => { const p = t.parent_id && S.items.get(t.parent_id); return p && p.status !== 'trashed' ? p : null; };
-// Ce que j'ai confié à quelqu'un se suit dans « Délégué », plus dans « À faire » ni « Agenda »
-const givenAway = t => !!assigneeOf(t) && assigneeOf(t) !== S.user?.id && assigneeOf(t) !== S.uid;
-const actList = tab => (tab === 'received' ? receivedTasks()
-  : tab === 'delegated' ? [...ofKind('task').filter(t => t.status === 'waiting' && !givenAway(t)), ...assignedByMe()]
-  : tab === 'someday' ? ofKind('task').filter(t => t.status === 'someday')
-  : nextActions().filter(t => !givenAway(t) && dated(t) === (tab === 'agenda')));
-// Regroupe en sections, dans l'ordre des clés données ; les groupes vides sont omis
-function grouped(list, keys, keyOf, row) {
-  return keys.map(k => [k, list.filter(t => keyOf(t) === k)]).filter(([, ts]) => ts.length)
-    .map(([k, ts]) => sec(`${esc(k)} · ${ts.length}`, `<div class="list">${ts.map(row).join('')}</div>`)).join('');
-}
-// Un projet : les actions sans section, puis l'arbre des sections qui en contiennent
-function projectGroup(p, list, row) {
-  const tree = sectionTree(p.id), ids = new Set(tree.map(s => s.id));
-  const secOf = t => (ids.has(t.meta?.sec) ? t.meta.sec : null);
-  const subtree = i => { let j = i + 1; while (j < tree.length && tree[j].depth > tree[i].depth) j++; return tree.slice(i, j); };
-  const body = list.filter(t => !secOf(t)).map(row).join('') + tree.map((s, i) => {
-    if (!subtree(i).some(x => list.some(t => secOf(t) === x.id))) return '';
-    return `<div class="act-sec" style="margin-left:${s.depth * 14}px">${esc(s.title) || '<i>Sans titre</i>'}</div>` + list.filter(t => secOf(t) === s.id).map(row).join('');
-  }).join('');
-  return sec(`${esc(p.title)} · ${list.length}`, `<div class="list">${body}</div>`);
-}
-views.actions = () => {
-  const ctx = S.ui.ctx, tab = S.ui.tab, t0 = today();
-  const all = actList(tab);
-  let list = all;
-  if (ctx === 'none') list = list.filter(t => !t.contexts.length);
-  else if (ctx !== 'all') list = list.filter(t => t.contexts.includes(ctx));
-  list = list.sort(byAge);
-  const count = c => all.filter(t => t.contexts.includes(c)).length;
-  const ctxs = [...new Set([...S.prefs.contexts, ...all.flatMap(t => t.contexts)])];
-  const nRec = tab === 'received' ? all.length : receivedTasks().length;
-  const tabs = `<div class="seg full">${ACT_TABS.filter(([v]) => v !== 'received' || nRec || tab === v)
-    .map(([v, l]) => `<button class="${tab === v ? 'on' : ''}" data-act="act-tab" data-v="${v}">${l}${v === 'received' && nRec ? ` <small class="seg-n">${nRec}</small>` : ''}</button>`).join('')}</div>`;
-  const chips = `<div class="chips scroll">${chip('Toutes', ctx === 'all', 'ctx-filter', 'all', ` <small>${all.length}</small>`)}${ctxs.map(c => chip(esc(c), ctx === c, 'ctx-filter', c, ` <small>${count(c)}</small>`)).join('')}${chip('Sans contexte', ctx === 'none', 'ctx-filter', 'none')}</div>`;
-  const planToday = t => (t.status !== 'active' || givenAway(t) ? '' : t.scheduled_date === t0 ? '<span class="today-tag">Auj.</span>' : `<button class="plan-btn" data-act="plan-today" data-id="${t.id}" aria-label="Prévoir aujourd'hui">${I.sun}</button>`);
-  const row = (t, o = {}) => taskRow(t, { showSched: t.scheduled_date !== t0, extra: planToday(t), ...o });
-  const rows = ts => (ts.length ? `<div class="list">${ts.map(t => row(t)).join('')}</div>` : '');
-  let groupBar = '', body = '';
-  if (tab === 'received') {
-    // groupées par projet ; les actions partagées seules d'abord
-    // confiées à moi d'abord, puis le reste groupé par projet
-    const mineA = list.filter(t => t.meta?.assignee === (S.user?.id || S.uid));
-    const rest = list.filter(t => !mineA.includes(t));
-    const loose = rest.filter(t => !projOf(t));
-    const projs = [...new Set(rest.map(projOf).filter(Boolean))].sort(byTitle);
-    // pas de bouton « Aujourd'hui » : prévoir une action reçue changerait sa date pour tout le monde
-    const rrow = (t, o = {}) => taskRow(t, { showSched: true, ...o });
-    body = (mineA.length ? sec(`Confiées à moi · ${mineA.length}`, `<div class="list">${mineA.map(t => rrow(t, { note: true })).join('')}</div>`) : '') +
-      (loose.length ? sec(`Sans projet · ${loose.length}`, `<div class="list">${loose.map(t => rrow(t)).join('')}</div>`) : '') +
-      projs.map(p => projectGroup(p, rest.filter(t => t.parent_id === p.id), t => rrow(t, { noProject: true }))).join('');
-  } else if (tab === 'delegated') {
-    const given = list.filter(givenAway), wait = list.filter(t => !givenAway(t));
-    body = (given.length ? sec(`Confiées · ${given.length}`, rows(given)) : '') + (wait.length ? sec(`En attente · ${wait.length}`, rows(wait)) : '');
-  } else if (tab === 'agenda') {
-    const week = addDays(t0, 7);
-    const sorted = [...list].sort((a, b) => firstDate(a).localeCompare(firstDate(b)) || (a.scheduled_time || '').localeCompare(b.scheduled_time || ''));
-    body = grouped(sorted, ['En retard', "Aujourd'hui", 'Cette semaine', 'Plus tard'],
-      t => { const d = firstDate(t); return d < t0 ? 'En retard' : d === t0 ? "Aujourd'hui" : d <= week ? 'Cette semaine' : 'Plus tard'; }, row);
-  } else if (tab !== 'todo') body = rows(list);
-  else {
-    const grp = S.ui.group;
-    groupBar = `<div class="chips scroll"><span class="muted small chips-label">Grouper</span>${[['none', 'Par défaut'], ['project', 'Projet'], ['date', 'Date']].map(([v, l]) => chip(l, grp === v, 'group-set', v)).join('')}</div>`;
-    if (grp === 'project') {
-      const loose = list.filter(t => !projOf(t));
-      const projs = [...new Set(list.map(projOf).filter(Boolean))].sort(byTitle);
-      body = (loose.length ? sec(`Sans projet · ${loose.length}`, rows(loose)) : '') +
-        projs.map(p => projectGroup(p, list.filter(t => t.parent_id === p.id), t => row(t, { noProject: true }))).join('');
-    } else if (grp === 'date') {
-      // date d'ajout : depuis lundi, puis le reste du mois, puis avant
-      const monday = addDays(t0, -((parseYmd(t0).getDay() + 6) % 7));
-      body = grouped(list, ['Cette semaine', 'Ce mois-ci', 'Plus ancien'],
-        t => { const d = ymd(new Date(t.created_at)); return d >= monday ? 'Cette semaine' : d.slice(0, 7) === t0.slice(0, 7) ? 'Ce mois-ci' : 'Plus ancien'; }, row);
-    } else body = rows([...list.filter(t => !projOf(t)), ...list.filter(projOf)]);
-  }
-  const none = {
-    todo: ['Aucune action ici', 'Trie ton Inbox ou ajoute une action avec +.'],
-    received: ['Rien de reçu', 'Les actions qu’on te partage arriveront ici.'],
-    agenda: ['Rien de daté', 'Les actions avec une date prévue ou une échéance arrivent ici.'],
-    delegated: ['Rien en attente', 'Ce que tu as confié ou délégué apparaîtra ici.'],
-    someday: ['Liste vide', 'Les actions « un jour » arriveront ici.']
-  }[tab];
-  return { title: 'Actions', html: tabs + (tab === 'received' ? '' : chips) + groupBar + (body || empty(...none)), fab: 'task' };
-};
 
 views.projects = () => {
   const act = projectsBy('active');
@@ -209,24 +41,10 @@ views.projects = () => {
   const some = projectsBy('someday'), done = projectsBy('done');
   if (some.length) html += `<details class="done-sec"><summary>Un jour / peut-être (${some.length})</summary>${projectList(some)}</details>`;
   if (done.length) html += `<details class="done-sec"><summary>Terminés (${done.length})</summary>${projectList(done)}</details>`;
-  return { title: 'Projets', html, fab: 'project' };
+  return page('Tous les projets', html, { fab: ['project', 'Nouveau projet'] });
 };
 
 views.project = projectView;
-
-views.waiting = () => {
-  const list = ofKind('task').filter(t => t.status === 'waiting').sort((a, b) => a.created_at.localeCompare(b.created_at));
-  return { title: 'En attente', html: list.length ? `<div class="list">${list.map(t => taskRow(t, { extra: `<span class="muted small">${fmtAgo(t.created_at)}</span>` })).join('')}</div>` : empty('Rien en attente', 'Ce que tu as délégué ou attends de quelqu’un apparaîtra ici.') };
-};
-
-views.someday = () => {
-  const list = live().filter(i => i.status === 'someday' && (i.kind === 'task' || i.kind === 'project')).sort(byTitle);
-  const act = it => `<button class="link" data-act="activate" data-id="${it.id}">Activer</button>`;
-  return {
-    title: 'Un jour / peut-être',
-    html: list.length ? `<div class="list">${list.map(it => it.kind === 'task' ? taskRow(it, { extra: act(it) }) : `<div class="row-wrap">${projectRow(it)}${act(it)}</div>`).join('')}</div>` : empty('Liste vide', 'Les envies et idées « plus tard » arriveront ici.')
-  };
-};
 
 // Récap d'activité : les 7 derniers jours (tâches terminées, temps chronométré, séances) et les projets du moment
 views.recap = () => {
@@ -245,12 +63,12 @@ views.recap = () => {
   const dayName = d => cap(new Intl.DateTimeFormat('fr-FR', { weekday: 'short' }).format(parseYmd(d)).replace('.', ''));
   const chart = `<div class="act-bars">${per.map(x => `<div class="act-bar ${x.d === t0 ? 'today' : ''}"><span class="act-n">${x.n || ''}</span><i style="height:${Math.round(x.n / max * 100)}%"></i><small>${dayName(x.d)}</small></div>`).join('')}</div>`;
   return {
-    title: 'Récap',
+    title: 'Récap', compact: true, up: '#/today',
     html: `<div class="muted small pad">Les 7 derniers jours, jusqu'à aujourd'hui.</div>
       <div class="ev-summary">${stat(nTasks, plural(nTasks, 'tâche faite', 'tâches faites').replace(/^\d+ /, ''))}${stat(totalSec ? fmtSec(totalSec) : '0', 'chronométrées')}${stat(logs.length, logs.length > 1 ? 'séances' : 'séance')}</div>` +
       sec('Tâches terminées par jour', chart) +
       sec('Projets les plus avancés', projs.length ? `<div class="list">${projs.map(([k, n]) => `<div class="row"><div class="row-main"><div class="row-title">${esc(k)}</div></div><span class="muted small">${plural(n, 'tâche', 'tâches')}</span></div>`).join('')}</div>` : `<div class="muted pad">Aucune tâche terminée cette semaine.</div>`) +
-      (late ? sec('À surveiller', `<div class="muted pad">${plural(late, 'tâche en retard', 'tâches en retard')}. <a href="#/actions">Voir les actions</a></div>`) : '')
+      (late ? sec('À surveiller', `<div class="muted pad">${plural(late, 'tâche en retard', 'tâches en retard')}. <a href="#/today">Voir</a></div>`) : '')
   };
 };
 
@@ -259,7 +77,7 @@ views.logbook = () => {
   const groups = new Map();
   for (const it of list) { const d = ymd(new Date(it.completed_at)); if (!groups.has(d)) groups.set(d, []); groups.get(d).push(it); }
   const html = [...groups].map(([d, its]) => sec(cap(fmtDate(d)), its.map(it => it.kind === 'project' ? projectRow(it) : taskRow(it)).join(''))).join('');
-  return { title: 'Terminé', html: html || empty('Rien de terminé pour l’instant') };
+  return { title: 'Terminé', compact: true, up: '#/today', html: html || empty('Rien de terminé pour l’instant') };
 };
 
 function timeDesc() {
@@ -277,8 +95,8 @@ views.review = () => {
   const lateN = ofKind('task').filter(t => t.status === 'active' && ((t.scheduled_date && t.scheduled_date < today()) || (t.due_date && t.due_date < today()))).length;
   const step = (k, title, desc) => `<div class="step ${r.has(k) ? 'ok' : ''}"><button class="check" data-act="review-check" data-v="${k}" aria-label="Valider"></button><div class="row-main"><div class="row-title">${title}</div><div class="step-desc">${desc}</div></div></div>`;
   const steps = [
-    step('collect', 'Rassembler', 'Notes papier, mails, messages, idées en tête : tout dans l’Inbox.'),
-    step('inbox', 'Vider l’Inbox', `${plural(inboxItems().length, 'élément', 'éléments')} à trier. <a href="#/clarify">Trier</a>`),
+    step('collect', 'Rassembler', 'Notes papier, mails, messages, idées en tête : tout dans « À regarder ».'),
+    step('inbox', 'Vider « À regarder »', `${plural(inboxItems().length, 'élément', 'éléments')} à trier. <a href="#/clarify">Trier</a>`),
     step('late', 'Retards et échéances', `${plural(lateN, 'tâche', 'tâches')} en retard ou échue(s). <a href="#/today">Voir</a>`),
     step('time', 'Temps réel', timeDesc()),
     ...fromModules('reviewStep').map(s => step(s.key, s.title, s.desc)),
@@ -294,7 +112,7 @@ views.review = () => {
     step('ideas', 'Nouvelles idées', 'Une dernière minute pour capturer ce qui te vient.')
   ].join('');
   const last = S.prefs.lastReview ? `Dernière revue : ${fmtDate(S.prefs.lastReview).toLowerCase()}` : 'Première revue';
-  return { title: 'Revue hebdo', html: `<div class="muted small pad">${last}</div><div class="list">${steps}</div><button class="btn primary block" data-act="review-done">Revue terminée</button>` };
+  return { title: 'Revue hebdo', compact: true, up: '#/today', html: `<div class="muted small pad">${last}</div><div class="list">${steps}</div><button class="btn primary block" data-act="review-done">Revue terminée</button>` };
 };
 
 views.evening = () => {
@@ -317,10 +135,10 @@ views.evening = () => {
       <div><b>${open.length}</b><span>restante${open.length > 1 ? 's' : ''}</span></div></div>`;
   html += sec('1. Ce qui reste', open.length ? open.map(card).join('') + (open.length > 1 ? `<button class="btn block" data-act="ev-all">Tout reporter à demain</button>` : '')
     : '<div class="muted pad">Tout est traité ✓</div>');
-  html += sec('2. Inbox', inboxN ? `<a class="btn block" href="#/clarify">Trier ${plural(inboxN, 'élément', 'éléments')}</a>` : '<div class="muted pad">Inbox vide ✓</div>');
+  html += sec('2. À regarder', inboxN ? `<a class="btn block" href="#/clarify">Trier ${plural(inboxN, 'élément', 'éléments')}</a>` : '<div class="muted pad">Rien à trier ✓</div>');
   html += sec('3. Demain', `<div class="muted pad small">${plural(ofKind('task').filter(t => t.scheduled_date === addDays(t0, 1) && t.status === 'active').length, 'tâche prévue', 'tâches prévues')}. Choisis ton Top 3 dès maintenant pour démarrer vite.</div>
     <button class="btn block" data-act="plan-tomorrow">Préparer demain</button>`);
   html += fromModules('eveningHtml').join('');
   html += `<button class="btn primary block" data-act="evening-done">Revue du soir terminée</button>`;
-  return { title: 'Revue du soir', html };
+  return { title: 'Revue du soir', compact: true, up: '#/today', html };
 };

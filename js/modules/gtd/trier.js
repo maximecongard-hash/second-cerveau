@@ -30,7 +30,7 @@ export function openNew(preset = {}) {
   render();
   $('#clar-title').focus(); // dans le toucher : sinon l'iPhone n'ouvre pas le clavier
 }
-const VIEW_NAMES = { inbox: 'Inbox', today: "Aujourd'hui", actions: 'Actions' };
+const VIEW_NAMES = { inbox: 'À regarder', actions: 'À faire', dated: 'Datées', waiting: 'En attente', someday: 'Un jour', loose: 'Sans projet' };
 
 const CLAR_KINDS = { task: 'Action', project: 'Projet', note: 'Note', bookmark: 'Signet' };
 function clarSummary(d) {
@@ -67,7 +67,7 @@ export function clarifyView(arg) {
       ${it.image_path ? `<img class="cap-img" data-img="${esc(it.image_path)}" alt="">` : ''}`;
   return {
     title: isNew ? 'Noter' : 'Trier',
-    back: d.from ? [d.from, d.back || 'Inbox'] : ['#/inbox', 'Inbox'],
+    back: d.from ? [d.from, d.back || 'Retour'] : ['#/inbox', 'À regarder'],
     html: `<div class="clarify">
       <div class="card">${card}</div>
       <div class="seg full clar-kind">${kinds.map(([v, l]) => `<button class="${d.kind === v ? 'on' : ''}" data-act="clar-set" data-k="kind" data-v="${v}" aria-pressed="${d.kind === v}">${l}</button>`).join('')}</div>
@@ -79,7 +79,7 @@ export function clarifyView(arg) {
       <div class="clar-foot">
         <div class="clar-sum">${esc(clarSummary(d))}</div>
         <button class="btn primary block" data-act="clar" data-v="save" data-id="${id}">Ranger</button>
-        <div class="clar-more">${isNew ? act('keep', 'Laisser dans l’Inbox') + act('cancel', 'Annuler') : act('done', 'Déjà fait') + act('trash', 'Supprimer', 'danger')}</div>
+        <div class="clar-more">${isNew ? act('keep', 'Trier plus tard') + act('cancel', 'Annuler') : act('done', 'Déjà fait') + act('trash', 'Supprimer', 'danger')}</div>
       </div>
     </div>`
   };
@@ -167,7 +167,7 @@ async function clar(id, v) {
     if (v === 'save') { S.ui.clar = d; clarify(it.id, 'save'); return; }
     S.ui.clar = null;
     leave(d.from);
-    toast('Ajouté à l’Inbox');
+    toast('Ajouté à « À regarder »');
   } finally { busy = false; }
 }
 function clarify(id, v) {

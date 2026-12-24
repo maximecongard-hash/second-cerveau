@@ -51,7 +51,7 @@ Une barre latérale (fixe sur grand écran, ouverte par ☰ sur iPhone) donne ac
 
 | Module | Ce qu'il fait |
 |---|---|
-| **Organisation** | **Inbox** et tri, **Aujourd'hui** (Top 3, revue du soir), **Actions** par contexte, **Projets** par domaine, revue hebdo. Une tâche peut avoir échéance, date, heure et durée, contexte, énergie, répétition (dont « le 25 de chaque mois », « 1er samedi du mois »), rappel et chronomètre |
+| **Organisation** | une seule page : **la journée** (Top 3, avancement), **À regarder** (idées à trier, actions confiées), actions **datées**, une tuile par **projet**, revues du soir et de la semaine. Une tâche peut avoir échéance, date, heure et durée, contexte, énergie, répétition (dont « le 25 de chaque mois », « 1er samedi du mois »), rappel et chronomètre |
 | **Agenda** | jour, semaine et mois. Toute tâche avec une heure devient un bloc. Touche un créneau vide pour y placer une tâche. Sur grand écran : glisser-déposer depuis le panneau « À placer », à grouper et trier. Tes calendriers iCloud s'ajoutent, chacun à sa couleur : affiche, crée, modifie |
 | **Notes** | notes en Markdown, signets (à lire / lus), épinglés, liés aux tâches et aux projets |
 | **Sport** (désactivé par défaut) | séances de course, vélo, natation, rando, renfo et mobilité ; modèles et semaines types ; mode direct (chrono, minuteur de repos) ; historique et progression |
@@ -243,8 +243,8 @@ Dans **Sport** > **Historique**, bouton **Importer des séances**. Dans l'app CO
 ## 8. Au quotidien
 
 - **Dans la journée** : capture tout (bouton Action, Siri, partage). Pas besoin de trier.
-- **Le soir** : Inbox > **Trier**, puis la **revue du soir** dans Aujourd'hui.
-- **Le matin ou la veille** : Aujourd'hui > **Choisir dans mes prochaines actions** pour fixer le Top 3. Ajoute une heure aux tâches qui doivent tomber à un moment précis : elles passent dans l'Agenda.
+- **Le soir** : **À regarder** > **Trier**, puis **⋯** > **Revue du soir**.
+- **Le matin ou la veille** : **Choisir**, puis toucher le soleil des actions à faire ; l'étoile fixe le Top 3. Ajoute une heure aux tâches qui doivent tomber à un moment précis : elles passent dans l'Agenda.
 - **Chaque semaine** : **⋯** > **Revue hebdo**.
 
 Un élément supprimé reste 30 jours dans **Réglages** > **Données** > **Corbeille**, puis il est effacé.

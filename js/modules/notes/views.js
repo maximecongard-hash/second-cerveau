@@ -87,7 +87,7 @@ export function bookmarksList() {
   const shared = got.length ? sec(`Partagés avec moi · ${got.length}`, got.sort(byPin).map(bookmarkRow).join('')) : '';
   if (list.length || shared) return list.map(bookmarkRow).join('') + shared;
   return q || S.ui.bmTag ? empty('Aucun signet trouvé')
-    : S.ui.bmFilter === 'todo' ? empty('Rien à lire', 'Partage une page vers Brain, puis choisis « Signet » au tri de l’Inbox.')
+    : S.ui.bmFilter === 'todo' ? empty('Rien à lire', 'Partage une page vers Brain, puis choisis « Signet » au tri.')
     : empty('Aucun signet');
 }
 

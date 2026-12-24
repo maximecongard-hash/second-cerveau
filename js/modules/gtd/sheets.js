@@ -1,20 +1,19 @@
-import { $, esc, I, chip, pickChip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, domain, nowIso, empty, createdTag } from '../../core/util.js';
+import { $, esc, I, chip, pickChip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, domain, nowIso, createdTag } from '../../core/util.js';
 import { S, meId, isMine, NULLABLE, newItem, saveItem, patch, ofKind, ofKindAll, byTitle } from '../../core/store.js';
 import { uploadImage } from '../../core/images.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast, sheetHead, sheetBack } from '../../core/ui.js';
 import { linksBlock } from '../../core/links.js';
 import { shareBlock, firstName, assigneeOf } from '../../core/share.js';
 import { kindOwner } from '../../core/modules.js';
-import { spentSec, fmtClock, areas, nextActions, nextOrder, sortTasks, spawnNext, recOptions, recText, slotEnd, recDraftFor, workName, workTask, WEEK_DAYS, NTH, toLocalInput, fromLocalInput, lateDate } from './model.js';
+import { spentSec, fmtClock, areas, nextOrder, sortTasks, spawnNext, recOptions, recText, slotEnd, recDraftFor, workName, workTask, WEEK_DAYS, NTH, toLocalInput, fromLocalInput, lateDate } from './model.js';
 import { loadEvents, historyHTML } from './history.js';
 import { pushHint } from '../../core/push.js';
 import { sectionOptions, setMeta, sectionEditor, logEditor, sectionsOf } from './frise.js';
 
 // ---------------------------------------------------------------------------
-// Feuilles GTD : éditeur, capture rapide, sélection des tâches du jour
+// Feuilles GTD : éditeur, capture rapide
 // ---------------------------------------------------------------------------
 let capPreset = null;
-export let pickSel = new Set();
 
 function projectOptions(cur) {
   const ps = ofKind('project').filter(p => ['active', 'someday', 'clarify'].includes(p.status) || p.id === cur).sort(byTitle);
@@ -191,6 +190,7 @@ function tabRanger(it) {
 function tabFaire(it) {
   const ctxs = [...new Set([...S.prefs.contexts, ...(it.contexts || [])])];
   return ef('Top 3', `<button class="chip ${it.focus ? 'on' : ''}" data-act="focus-ed" aria-pressed="${!!it.focus}">${I.star} ${it.focus ? `n° ${it.focus} · ${fmtDate(it.scheduled_date).toLowerCase()}` : `Ajouter (${fmtDate(it.scheduled_date || today()).toLowerCase()})`}</button>`)
+    + (it.parent_id && S.items.get(it.parent_id)?.kind === 'project' ? ef('Dans le projet', `<button class="chip ${it.meta?.next ? 'on' : ''}" data-act="proj-next" data-id="${it.id}" aria-pressed="${!!it.meta?.next}">À suivre</button>`) : '')
     + ef('Énergie', [['low', 'Faible'], ['medium', 'Moyenne'], ['high', 'Forte']].map(([v, l]) => setChip('energy', v, l, it.energy === v)).join(''))
     + (ctxs.length ? ef('Contexte', ctxs.map(c => chip(esc(c), (it.contexts || []).includes(c), 'ctx', c)).join('')) : '');
 }
@@ -327,21 +327,6 @@ export async function saveCapture() {
   const { label, ...fields } = capPreset || {};
   saveItem(newItem({ kind: 'inbox', ...parseCapture(text, file ? 'Photo' : ''), image_path, ...fields }));
   closeSheet();
-  toast(fields.kind === 'task' ? 'Tâche ajoutée' : 'Ajouté à l’Inbox');
+  toast(fields.kind === 'task' ? 'Tâche ajoutée' : 'Ajouté à « À regarder »');
 }
 
-export function openPicker() {
-  SH.mode = 'picker';
-  pickSel = new Set();
-  renderPicker();
-  showSheet();
-}
-export function renderPicker() {
-  const day = S.ui.day;
-  const list = nextActions().filter(t => t.scheduled_date !== day).sort(sortTasks);
-  sheet.innerHTML = `${sheetHead('Pour ' + fmtDate(day).toLowerCase(), { cancel: true, ok: 'Ajouter' + (pickSel.size ? ` (${pickSel.size})` : ''), okAct: 'pick-save' })}
-    ${list.length ? `<div class="list">${list.map(t => `<div class="row pick ${pickSel.has(t.id) ? 'on' : ''}" data-act="pick" data-id="${t.id}">
-      <span class="check ${pickSel.has(t.id) ? 'on' : ''}"></span>
-      <div class="row-main"><div class="row-title">${esc(t.title)}</div><div class="row-meta">${t.parent_id && S.items.get(t.parent_id) ? `<span class="m-proj">${esc(S.items.get(t.parent_id).title)}</span>` : ''}${t.contexts.map(c => `<span class="m-ctx">${esc(c)}</span>`).join('')}${t.duration_min ? `<span>${fmtDur(t.duration_min)}</span>` : ''}${t.scheduled_date ? `<span>Prévu ${fmtDate(t.scheduled_date).toLowerCase()}</span>` : ''}${t.due_date ? `<span class="m-due">Échéance ${fmtDate(t.due_date).toLowerCase()}</span>` : ''}</div></div>
-    </div>`).join('')}</div>` : empty('Aucune prochaine action disponible')}`;
-}

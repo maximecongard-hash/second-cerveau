@@ -70,9 +70,10 @@ export function render() {
   if (viewOwner(r.name)) S.ui.mod = mod.id;
   const key = r.name + '/' + (r.arg || '');
   const v = VIEWS[r.name](r.arg);
-  const enter = !!v.back && !!lastRouteKey && key !== lastRouteKey;
-  if (enter && !lastRouteKey.startsWith(v.back[0].slice(2) + '/')) backTo = null;
-  else if (enter && lastRouteKey === v.back[0].slice(2) + '/') backTo = { key: lastRouteKey, y: window.scrollY };
+  const parent = v.up || v.back?.[0]; // page à retour : bouton à gauche (back : [adresse, libellé]) ou flèche dans l'en-tête compact (up)
+  const enter = !!parent && !!lastRouteKey && key !== lastRouteKey;
+  if (enter && !lastRouteKey.startsWith(parent.slice(2) + '/')) backTo = null;
+  else if (enter && lastRouteKey === parent.slice(2) + '/') backTo = { key: lastRouteKey, y: window.scrollY };
   const keep = key === lastRouteKey ? window.scrollY : backTo?.key === key && lastRouteKey.startsWith(key) ? backTo.y : 0;
   const focusId = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : null;
   const tabs = viewOwner(r.name) && mod.tabs.length > 1 ? mod.tabs : [];
@@ -84,12 +85,12 @@ export function render() {
   const rowsY = [...app.querySelectorAll('[data-keepy]')].map(e => [e.dataset.keepy, e.scrollTop]);
   app.innerHTML = `${sidebar(r, mod)}
     <div class="page ${tabs.length ? '' : 'no-tabs'} ${enter ? 'enter' : ''}">
-      ${v.back ? `<header class="top sub"><a class="top-back" href="${v.back[0]}">${I.left}${esc(v.back[1])}</a>${v.title ? `<h1>${esc(v.title)}</h1>` : '<span></span>'}${v.right || ''}</header>` : `<header class="top"><button class="icon-btn side-btn" data-act="side-open" aria-label="Modules">${I.burger}</button><h1>${esc(v.title)}</h1><div class="top-actions">${v.right || ''}
+      ${v.back ? `<header class="top sub"><a class="top-back" href="${v.back[0]}">${I.left}${esc(v.back[1])}</a>${v.title ? `<h1>${esc(v.title)}</h1>` : '<span></span>'}${v.right || ''}</header>` : `<header class="top ${v.compact ? 'compact' : ''}">${v.up ? `<a class="icon-btn" href="${v.up}" aria-label="Retour">${I.left}</a>` : `<button class="icon-btn side-btn" data-act="side-open" aria-label="Modules">${I.burger}</button>`}${v.compact ? `<div class="top-t"><h1>${esc(v.title)}</h1>${v.sub ? `<div class="top-s">${v.sub}</div>` : ''}</div>` : `<h1>${esc(v.title)}</h1>`}<div class="top-actions">${v.right || ''}
         <span class="sync ${syncClass()}" title="${esc(syncLabel())}"></span>
         <a class="icon-btn" href="#/search" aria-label="Rechercher">${I.search}</a>
-        <button class="icon-btn" data-act="menu" aria-label="Menu">${I.menu}</button></div></header>`}
+        ${v.menu || `<button class="icon-btn" data-act="menu" aria-label="Menu">${I.menu}</button>`}</div></header>`}
       <main id="main">${v.html}</main>
-      ${v.fab ? `<button class="fab" data-act="fab" data-v="${esc(v.fab)}" aria-label="Ajouter">${I.plus}</button>` : ''}
+      ${v.fab && v.fabLabel ? `<div class="foot-bar"><button class="btn primary" data-act="fab" data-v="${esc(v.fab)}">${I.plus}${esc(v.fabLabel)}</button></div>` : v.fab ? `<button class="fab" data-act="fab" data-v="${esc(v.fab)}" aria-label="Ajouter">${I.plus}</button>` : ''}
       ${tabs.length ? `<nav class="tabs">${tabs.map(([k, l, ic, badge]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${ic}<span>${l}</span>${badgeHtml(badge?.(), 'badge')}</a>`).join('')}</nav>` : ''}
     </div>`;
   const fresh = app.querySelector('.side-head img');

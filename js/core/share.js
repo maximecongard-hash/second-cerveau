@@ -33,7 +33,7 @@ export const received = kind => liveAll().filter(i => !isMine(i) && (!kind || i.
 // « Vu » est une préférence du compte qui reçoit (assignSeen), rien n'est écrit sur l'action d'autrui.
 export const assigneeOf = it => (it?.kind === 'task' && it.meta?.assignee) || null;
 export const assignedToMe = () => received('task').filter(t => t.meta?.assignee === meId() && t.status !== 'done');
-// Nouvelles et sans date : en tête de l'Inbox, avec pastille, jusqu'à « Vu » (une action datée va dans l'Agenda)
+// Nouvelles et sans date : dans « À regarder », avec pastille, jusqu'à « Vu » (une action datée va dans l'Agenda)
 export const unseenAssigned = () => assignedToMe().filter(t => !t.scheduled_date && !(S.prefs.assignSeen || []).includes(t.id));
 export const assignedByMe = () => liveAll().filter(t => isMine(t) && assigneeOf(t) && assigneeOf(t) !== meId() && t.status !== 'done');
 
@@ -190,7 +190,7 @@ Object.assign(ACTS, {
     closeSheet();
     persist();
     toast('Partage quitté');
-    if (location.hash.startsWith('#/project/')) location.hash = '#/projects';
+    if (location.hash.startsWith('#/project/')) location.hash = '#/today';
   }
 });
 // ---------------------------------------------------------------------------
@@ -216,7 +216,7 @@ function assignSheet(id) {
       <div class="sub-title pad">Un mot (facultatif)</div>
       <div class="pad"><textarea class="notes-input" id="assign-note" rows="2" placeholder="Ce qu’il faut savoir">${esc(S.ui.assignNote ?? it?.meta?.assign_note ?? '')}</textarea></div>
       <div class="pad"><button class="btn primary block" data-act="assign-save" ${pick === cur && !cur ? 'disabled' : ''}>${pick ? `Confier à ${esc(name)}` : cur ? 'Reprendre l’action' : 'Confier'}</button>
-      <div class="muted small">${pick ? `${esc(name)} reçoit une notification sur son iPhone. Avec une date, l’action va dans son Agenda ; sans date, en tête de son Inbox.` : ''}</div></div>`
+      <div class="muted small">${pick ? `${esc(name)} reçoit une notification sur son iPhone. Avec une date, l’action va dans son Agenda ; sans date, dans « À regarder ».` : ''}</div></div>`
       : '<div class="muted small pad">Aucun autre compte à qui confier une action.</div>'}`;
 }
 const fmtWhen = it => (it.scheduled_time ? `le ${it.scheduled_date.split('-').reverse().slice(0, 2).join('/')} à ${it.scheduled_time}` : `le ${it.scheduled_date.split('-').reverse().slice(0, 2).join('/')}`);
@@ -264,7 +264,7 @@ Object.assign(ACTS, {
     assignDone(id);
     toast(pick ? `Confiée à ${firstName(pick)}` : 'Action reprise');
   },
-  // Côté de la personne qui reçoit : sortie de l'Inbox, reste dans Actions › Reçues
+  // Côté de la personne qui reçoit : sortie de « À regarder », reste dans son projet et dans « À faire »
   'assign-seen': el => {
     const seen = new Set(S.prefs.assignSeen || []);
     seen.add(el.dataset.id);
