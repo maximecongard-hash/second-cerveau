@@ -165,6 +165,7 @@ export const acts = {
     S.ui.reorder = false;
     render();
   },
+  'day-set': el => { S.ui.day = el.dataset.v; S.ui.reorder = false; render(); },
   reorder: () => { S.ui.reorder = !S.ui.reorder; render(); },
   move: el => { if (moveInDay(el.dataset.id, +el.dataset.dir)) queueRender(); },
   carry: () => {
@@ -182,6 +183,7 @@ export const acts = {
     patch(t.id, { status: 'active', scheduled_date: day, day_order: nextOrder(day), ...(t.scheduled_date ? { scheduled_time: null, focus: null } : {}) });
     toast(day === today() ? 'Ajoutée à ta journée' : `Ajoutée ${fmtDate(day).toLowerCase()}`, () => patch(t.id, prev));
   },
+  'gh-ctx': el => { S.ui.ghCtx = el.dataset.v; S.ui.ghOpen = undefined; render(); },
   'gh-open': el => { S.ui.ghOpen = el.getAttribute('aria-expanded') === 'true' ? '' : el.dataset.v; render(); },
   focus: el => toggleFocus(el.dataset.id, S.items.get(el.dataset.id)?.scheduled_date === S.ui.day || route().name === 'today' ? S.ui.day : today()),
   'focus-ed': () => {

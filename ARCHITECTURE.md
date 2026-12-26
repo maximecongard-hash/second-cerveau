@@ -114,7 +114,7 @@ Les fichiers des modules sont décrits au [chapitre 6](#6-modules).
 
 ### Afficher
 
-- Route par hash `#/vue/argument`. Une vue est une fonction qui renvoie `{ title, html }`, avec au besoin `back` ou `up` (retour), `right`, `menu` (à la place de ⋯), `compact` et `sub` (en-tête avec sous-ligne), `fab` et `fabLabel` (barre d'ajout en bas) ; vue inconnue ou module éteint : accueil du premier module actif.
+- Route par hash `#/vue/argument`. Une vue est une fonction qui renvoie `{ title, html }`, avec au besoin `back` ou `up` (retour), `right`, `menu` (à la place de ⋯), `compact` et `sub` (en-tête avec sous-ligne), `fab`, `fabLabel` et `fabExtra` (barre d'ajout en bas, et un bouton à sa gauche) ; vue inconnue ou module éteint : accueil du premier module actif.
 - `queueRender()` regroupe les rendus. Le HTML est reconstruit à chaque fois : ne rien garder dans le DOM.
 - Texte de l'utilisateur : toujours `esc()`, ou `md()` pour le Markdown.
 
@@ -228,6 +228,7 @@ Capture, tri, actions, projets, journée et revues.
 - **Deux colonnes** à partir de 1100 px (`isWide`) : la journée reste à gauche, ce qu'on ouvre remplace la colonne de droite. On redessine seulement quand la largeur change de camp.
 - **Listes** (`LISTS`, `openTasks`) : une action ouverte est dans la journée, « À faire » (sans date), « Datées », « En attente » (avec ce que j'ai confié) ou « Un jour ». « À regarder » (`inbox`) réunit l'Inbox et les actions qu'on vient de me confier.
 - **Soleil** (`sun`) : met l'action dans la journée affichée (`S.ui.day`, aujourd'hui ou le jour qu'on prépare). L'annulation remet aussi `meta`, pour ne pas compter un report.
+- **Changer de jour** (`weekNav`) : la semaine de `S.ui.day`, en haut de la carte ; « Aujourd'hui » n'apparaît que sur un autre jour.
 - **Couleur d'un projet** (`projColor`) : tirée de son identifiant, sans réglage ni enregistrement.
 - **Tous les projets** (`projectList`, dans `project.js`, menu ⋯) : une ligne par projet, un bloc par domaine. La prochaine action (`nextOf`) est la première de « À suivre », sinon la plus ancienne.
 - **Page d'un projet** (`project.js`) : onglets Actions, Notes et Journal. « Tout » range les actions en blocs : « À suivre » (datées, ou marquées par `meta.next`), sans section, puis un bloc par section. Au-delà de trois sections, des pastilles filtrent : la liste devient simple, sous-sections comprises. Onglet, filtre et blocs dépliés sont dans `S.ui` (`projTab`, `projSec`, `projFold`, `projShut`), par projet.
