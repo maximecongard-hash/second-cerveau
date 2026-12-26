@@ -7,6 +7,7 @@ import { uploadImage } from '../../core/images.js';
 import { inboxItems, nextOrder, spentSec, fmtClock } from './model.js';
 import { ef, projectChoices, parseCapture } from './sheets.js';
 import { subsOf } from './frise.js';
+import { page, card as fullCard } from './home.js';
 
 // ---------------------------------------------------------------------------
 // Trier : ranger un élément de l'Inbox, ou en noter un nouveau (bouton +) sur la même page.
@@ -46,7 +47,7 @@ export function clarifyView(arg) {
   const list = inboxItems(), isNew = arg === NEW;
   if (isNew && S.ui.clar?.id !== NEW) S.ui.clar = { ...blank(), id: NEW, from: '#/inbox', title: '' };
   const redo = arg && S.ui.clar?.redo && S.ui.clar.id === arg ? S.items.get(arg) : null;
-  if (!isNew && !redo && !list.length) { S.ui.clarN = 0; return { title: 'Trier', html: empty('Tout est trié', '<a class="btn primary" href="#/today">Planifier ma journée</a>') }; }
+  if (!isNew && !redo && !list.length) { S.ui.clarN = 0; return page('Trier', fullCard(empty('Tout est trié', '<a class="btn primary" href="#/today">Planifier ma journée</a>'))); }
   const it = isNew ? null : redo || list.find(i => i.id === arg) || list[0];
   const d = isNew ? S.ui.clar : clarDraft(it), n = S.ui.clarN || 0, id = it?.id || NEW;
   const c = (k, v, label, on = (d[k] || '') === v) => `<button class="chip ${on ? 'on' : ''}" data-act="clar-set" data-k="${k}" data-v="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
