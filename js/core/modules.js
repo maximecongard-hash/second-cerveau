@@ -14,6 +14,7 @@ import { S, DEFAULT_PREFS } from './state.js';
 //   kinds                          types d'éléments dont il gère l'éditeur et l'affichage
 //   kindLabel                      { kind: libellé } affiché dans les liens (« Tâche », « Note »…)
 //   editor(it), setField(id, f, v) éditeur des éléments de ses kinds
+//   colorOf(it)                    couleur d'un élément (projet), pour les autres modules
 //   row(it), searchable(it)        ligne de résultat de recherche
 //   prefs, ui                      valeurs par défaut ajoutées à S.prefs et S.ui
 //   badge(), menu(), settings()    pastille, entrées du menu ⋯, contenu du groupe du module dans les réglages

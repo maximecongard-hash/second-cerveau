@@ -6,7 +6,7 @@ import { unseenAssigned } from '../../core/share.js';
 import { refreshEndAt, fmtClock, spentSec, DEFAULT_AREAS, inboxItems, areas, migrateAreas } from './model.js';
 import { anyRow } from './rows.js';
 import { views } from './views.js';
-import { isWide } from './home.js';
+import { isWide, projColor } from './home.js';
 import { editorHTML, setField } from './sheets.js';
 import { acts, forms, fab, onChange, onInput, newWork } from './actions.js';
 
@@ -93,6 +93,7 @@ registerModule({
   ownTrash: ['task'],
   setField,
   row: anyRow,
+  colorOf: projColor,
   searchable: it => !['area', 'section', 'plog', 'work'].includes(it.kind),
   settings,
   tint: 1,

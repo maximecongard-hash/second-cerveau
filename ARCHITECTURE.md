@@ -249,8 +249,9 @@ Jour et semaine en grille horaire, mois en points de couleur avec la journée en
 
 - **Vues** : `agenda` (jour), `week` (7, 5 ou 3 jours selon la largeur), `month`, `icloud` (connexion, ouverte depuis les Réglages).
 - **Grand écran** (1280 px et plus, `isWide()`) : page fixe. Les heures des réglages remplissent la hauteur (`fitScale()` recalcule `PX_MIN`), le mois montre le nom des événements (`bigMonth()`), et chaque colonne défile seule ; `data-keepy` garde sa position d'un rendu à l'autre. Les hauteurs fixes sont écrites à la fois dans `views.js` et `styles.css`.
-- **Fichiers** : `views.js` (grille, mois, panneaux), `sheets.js` (calendriers affichés, aperçu, création et modification), `dnd.js` (glisser et redimensionner, tâches et événements), `apple.js` (événements, couleurs, anciens abonnements), `icloud.js` (compte iCloud, appels à la fonction `brain`).
-- **Préférences** : `agHide` (calendriers masqués, `brain` pour les éléments de l'app ; le widget les masque aussi, sauf `brain`), `agCal` (où va un nouvel événement), `agApple` (tout afficher ou non), `agGroup` et `agSort` (panneau « À placer »).
+- **Fichiers** : `views.js` (grille, mois, cadre), `panel.js` (colonne « À placer » : tiroirs par projet, recherche, filtre, tri), `sheets.js` (calendriers affichés, aperçu, création et modification), `dnd.js` (glisser et redimensionner, tâches et événements), `apple.js` (événements, couleurs, anciens abonnements), `icloud.js` (compte iCloud, appels à la fonction `brain`).
+- **Préférences** : `agHide` (calendriers masqués, `brain` pour les éléments de l'app ; le widget les masque aussi, sauf `brain`), `agCal` (où va un nouvel événement), `agApple` (tout afficher ou non), `agSort` (tri de « À placer »).
+- **Glisser** : dans la grille, un jour et une heure. Sur un élément `data-drop` (bande « jour », bloc du jour), le jour sans heure ; avec `data-keep` (mois, mini-mois), l'heure existante est gardée. Dans « À placer », la date et l'heure sont retirées.
 - **Écrire un événement** : `writeEvent()` ou `moveEvent()`. iCloud d'abord, puis la table est relue : les identifiants changent, `findAgain()` retrouve l'événement. Il faut du réseau.
 
 ### 6.3 Notes (`notes`)
