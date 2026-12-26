@@ -1,6 +1,7 @@
 import { esc, I, today, fmtDate, fmtDur, plural, itemDateHtml } from '../../core/util.js';
 import { S, meId, ofKindAll, linkedIds } from '../../core/store.js';
 import { shareMeta, firstName, assignMeta } from '../../core/share.js';
+import { projIcon } from './look.js';
 import { hasNextAction, spentSec, fmtClock, workName, workTask } from './model.js';
 
 // ---------------------------------------------------------------------------
@@ -48,7 +49,7 @@ export function projectRow(p) {
   const warn = p.status === 'active' && !hasNextAction(p);
   const toReview = p.review_date && p.review_date <= today() && p.status !== 'done';
   return `<a class="row" href="#/project/${p.id}">
-    <div class="row-icon proj ${p.status}">${I.folder}</div>
+    <div class="row-icon proj ${p.status}">${projIcon(p)}</div>
     <div class="row-main"><div class="row-title">${esc(p.title) || '<i>Sans titre</i>'}</div>${itemDateHtml(p)}
     <div class="row-meta"><span>${plural(n, 'action', 'actions')}</span>${shareMeta(p)}${warn ? '<span class="warn">Pas de prochaine action</span>' : ''}${toReview ? '<span class="warn">À revoir</span>' : ''}</div>
     ${p.outcome ? `<div class="row-snippet">${esc(p.outcome)}</div>` : ''}</div>

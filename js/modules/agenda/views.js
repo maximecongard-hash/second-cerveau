@@ -4,7 +4,7 @@ import { myAgendaItems, forMe, firstName } from '../../core/share.js';
 // Agenda : mes éléments et ceux qu'on m'a partagés directement
 const live = myAgendaItems;
 import { kindLabel } from '../../core/links.js';
-import { isSchedulable } from '../../core/modules.js';
+import { isSchedulable, kindOwner } from '../../core/modules.js';
 import { eventsOn, allDayOn, span, calId, colorOf, isHidden } from './apple.js';
 import { calendarList } from './sheets.js';
 import { panel } from './panel.js';
@@ -27,6 +27,12 @@ export const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const shown = i => !isHidden('brain') && i.status !== 'someday' && !(i.kind === 'work' && S.items.get(i.parent_id)?.status === 'trashed');
 // Un créneau de travail porte le nom actuel de son projet
 export const nameOf = i => (i.kind === 'work' && S.items.get(i.parent_id)?.title) || i.title;
+
+// Projet d'un élément, sa couleur et son icône ('' sans projet)
+export const projectOf = i => { const p = S.items.get(i.parent_id); return p?.kind === 'project' && p.status !== 'trashed' ? p : null; };
+export const lookOf = p => { const m = p && kindOwner('project'); return { color: m?.colorOf?.(p) || '', icon: m?.iconOf?.(p) || '' }; };
+// Classe, couleur et icône d'un bloc ou d'une pastille
+const inProj = i => { const { color, icon } = lookOf(projectOf(i)); return { color, cls: color ? 'proj' : '', css: color ? `--c:${color};` : '', icon: icon && `<span class="ag-pi" aria-hidden="true">${icon}</span>` }; };
 
 // Numéro de semaine ISO (le jeudi de la semaine décide de l'année)
 export function weekNum(day) {
@@ -107,8 +113,8 @@ function block(i, a, compact) {
   const done = i.status === 'done';
   const dur = i.duration_min || DEFAULT_DUR;
   const h = Math.max(MIN_H, dur * PX_MIN - 2);
-  const work = i.kind === 'work';
-  const label = (i.kind === 'task' ? '' : `<span class="ag-kind">${work ? 'Projet' : esc(kindLabel(i.kind))}</span>`) +
+  const work = i.kind === 'work', pj = inProj(i);
+  const label = (i.kind === 'task' || (work && pj.icon) ? '' : `<span class="ag-kind">${work ? 'Projet' : esc(kindLabel(i.kind))}</span>`) +
     (forMe(i) ? `<span class="ag-kind">${esc(firstName(i.user_id))}</span>` : '');
   const act = work && i.meta?.task && S.items.get(i.meta.task);
   const sub = act && act.status !== 'trashed' && act.parent_id === i.parent_id ? `<span class="ag-sub">↳ ${esc(act.title)}</span>` : '';
@@ -116,9 +122,9 @@ function block(i, a, compact) {
   // rond à cocher ; en semaine les colonnes sont trop étroites pour viser : il montre seulement que c'est une tâche
   const ring = task || work ? `<span class="ag-ring ${done ? 'on' : ''}" ${compact || done ? 'aria-hidden="true"' : `role="button" data-act="toggle" data-id="${i.id}" aria-label="Terminer"`}></span>` : '';
   const timer = task && !done ? `<span class="ag-acts"><span class="ag-act ${i.timer_started_at ? 'on' : ''}" role="button" data-act="timer-toggle" data-id="${i.id}" aria-label="${i.timer_started_at ? 'Pause du chrono' : 'Lancer le chrono'}">${i.timer_started_at ? I.pause : I.play}</span></span>` : '';
-  return `<button class="ag-ev ag-k-${esc(i.kind)} ${done ? 'done' : ''} ${i.focus ? 'top' : ''} ${h < 40 ? 'short' : ''} ${h < (sub ? 62 : compact ? TIGHT : 48) ? 'tight' : ''} ${dueLate(i, i.scheduled_date) ? 'due' : ''}" data-act="edit" data-id="${i.id}" data-drag aria-label="${esc(`${nameOf(i)}, ${time}`)}"
-      style="${lines(h - (sub ? 16 : 0), h < TIGHT)}top:${(i._s - a) * PX_MIN + 1}px;height:${h}px;left:calc(${(i.col / i.n) * 100}% + 2px);width:calc(${100 / i.n}% - 4px)">
-    <span class="ag-title">${ring}${label}${esc(nameOf(i)) || '<i>Sans titre</i>'}</span>${sub}
+  return `<button class="ag-ev ag-k-${esc(i.kind)} ${pj.cls} ${done ? 'done' : ''} ${i.focus ? 'top' : ''} ${h < 40 ? 'short' : ''} ${h < (sub ? 62 : compact ? TIGHT : 48) ? 'tight' : ''} ${dueLate(i, i.scheduled_date) ? 'due' : ''}" data-act="edit" data-id="${i.id}" data-drag aria-label="${esc(`${nameOf(i)}, ${time}`)}"
+      style="${pj.css}${lines(h - (sub ? 16 : 0), h < TIGHT)}top:${(i._s - a) * PX_MIN + 1}px;height:${h}px;left:calc(${(i.col / i.n) * 100}% + 2px);width:calc(${100 / i.n}% - 4px)">
+    <span class="ag-title">${ring}${pj.icon}${label}<span class="ag-name">${esc(nameOf(i)) || '<i>Sans titre</i>'}</span></span>${sub}
     <span class="ag-time">${time}</span>${timer}
     <span class="ag-rs" aria-hidden="true"></span>
   </button>`;
@@ -156,7 +162,7 @@ function gutter(a, b) {
   return `<div class="ag-gutter" style="height:${(b - a) * PX_MIN}px">${h}</div>`;
 }
 
-const chipOf = (i, extra = '') => `<button class="ag-chip ${i.focus ? 'top' : ''} ${extra ? 'due' : ''}" data-act="edit" data-id="${i.id}" data-drag>${extra}${esc(nameOf(i)) || '<i>Sans titre</i>'}</button>`;
+const chipOf = (i, extra = '') => { const pj = inProj(i); return `<button class="ag-chip ${pj.cls} ${i.focus ? 'top' : ''} ${extra ? 'due' : ''}" style="${pj.css}" data-act="edit" data-id="${i.id}" data-drag>${extra}${pj.icon}<span class="ag-name">${esc(nameOf(i)) || '<i>Sans titre</i>'}</span></button>`; };
 const extChip = e => `<button class="ag-chip ext" style="--c:${colorOf(calId(e))}" data-act="ag-event" data-eid="${esc(e.id)}">${esc(e.title) || '<i>Sans titre</i>'}</button>`;
 
 // ---------------------------------------------------------------------------
@@ -249,7 +255,7 @@ views.month = () => {
   const day = S.ui.agDay, days = monthDays(day);
   if (isWide()) return frame('month', { days, side: null, html: bigMonth(day, days) });
   const dots = d => {
-    const own = [...timedOn(d), ...untimedOn(d), ...dueOn(d)].length ? ['var(--accent)'] : [];
+    const own = [...timedOn(d), ...untimedOn(d), ...dueOn(d)].map(i => inProj(i).color || 'var(--muted)');
     return [...new Set([...own, ...allDayOn(d).concat(eventsOn(d)).map(e => colorOf(calId(e)))])].slice(0, 4).map(c => `<i style="--c:${c}"></i>`).join('');
   };
   const cells = days.map(d => `<button class="${d === today() ? 'now' : ''} ${d === day ? 'sel' : ''} ${d.slice(0, 7) === day.slice(0, 7) ? '' : 'out'}" data-act="ag-pick" data-d="${d}" aria-label="${FMT_LONG.format(parseYmd(d))}" ${d === day ? 'aria-current="date"' : ''}><b>${+d.slice(8)}</b><span>${dots(d)}</span></button>`).join('');
@@ -262,7 +268,7 @@ views.month = () => {
 // Mois sur grand écran : le nom des événements dans chaque case, autant que la hauteur le permet
 function bigMonth(day, days) {
   const weeks = days.length / 7, fit = Math.max(1, Math.floor(((innerHeight - 124) / weeks - 40) / 26));
-  const chip = (i, t) => `<button class="ag-chip own ${i.status === 'done' ? 'done' : ''} ${i.focus ? 'top' : ''}" data-act="edit" data-id="${i.id}" ${i.status === 'done' ? '' : 'data-drag'}>${t ? `${t} ` : ''}${esc(nameOf(i)) || '<i>Sans titre</i>'}</button>`;
+  const chip = (i, t) => { const pj = inProj(i); return `<button class="ag-chip own ${pj.cls} ${i.status === 'done' ? 'done' : ''} ${i.focus ? 'top' : ''}" style="${pj.css}" data-act="edit" data-id="${i.id}" ${i.status === 'done' ? '' : 'data-drag'}>${pj.icon}<span class="ag-name">${t ? `<span class="ag-t">${t} </span>` : ''}${esc(nameOf(i)) || '<i>Sans titre</i>'}</span></button>`; };
   const cell = d => {
     const timed = [
       ...eventsOn(d).map(e => { const s = span(e, d)[0]; return [s, `<button class="ag-chip ext" style="--c:${colorOf(calId(e))}" data-act="ag-event" data-eid="${esc(e.id)}">${hhmm(s)} ${esc(e.title) || '<i>Sans titre</i>'}</button>`]; }),
@@ -291,8 +297,9 @@ function dayList(day) {
     if (r.ev) html += `<button class="ag-li" style="--c:${colorOf(calId(r.ev))}" data-act="ag-event" data-eid="${esc(r.ev.id)}">${time}<i class="ag-li-bar"></i><span>${esc(r.ev.title) || '<i>Sans titre</i>'}<small>${[r.ev.calendar, r.ev.location].filter(Boolean).map(esc).join(' · ')}</small></span></button>`;
     else {
       const i = r.i, done = i.status === 'done', act = (i.kind === 'task' || i.kind === 'work') && !done;
+      const { color, icon } = lookOf(projectOf(i)), badge = icon && `<i class="pj-ic" style="--c:${color}" aria-hidden="true">${icon}</i>`;
       const note = [r.note, i.kind === 'task' ? S.items.get(i.parent_id)?.title || 'Brain' : i.kind === 'work' ? 'Projet' : kindLabel(i.kind), forMe(i) ? firstName(i.user_id) : ''].filter(Boolean).map(esc).join(' · ');
-      html += `<button class="ag-li ${done ? 'done' : ''} ${r.note || dueLate(i, day) ? 'due' : ''}" data-act="edit" data-id="${i.id}">${time}<span class="ag-ring ${done ? 'on' : ''}" ${act ? `role="button" data-act="toggle" data-id="${i.id}" aria-label="Terminer"` : 'aria-hidden="true"'}></span><span>${esc(nameOf(i)) || '<i>Sans titre</i>'}<small>${note}</small></span></button>`;
+      html += `<button class="ag-li ${done ? 'done' : ''} ${r.note || dueLate(i, day) ? 'due' : ''}" data-act="edit" data-id="${i.id}">${time}<span class="ag-ring ${done ? 'on' : ''}" ${act ? `role="button" data-act="toggle" data-id="${i.id}" aria-label="Terminer"` : 'aria-hidden="true"'}></span><span>${esc(nameOf(i)) || '<i>Sans titre</i>'}<small>${note}</small></span>${badge}</button>`;
     }
   }
   return `<h2 class="ag-list-title">${cap(FMT_LONG.format(parseYmd(day)))}</h2>${html || `<button class="ag-free first" data-act="ag-slot" data-d="${day}" data-t="09:00">Journée libre</button>`}`;

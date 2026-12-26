@@ -4,6 +4,7 @@ import { SH, render, queueRender, route, openEditor, renderEditor, setField, clo
 import { complete, moveInDay, evening, remindPreset, nextOrder, toggleFocus, timerStart, timerPause, timerReset, refreshEndAt, recRuleOf, openTaskOf, finishWork, lateDate } from './model.js';
 import { loadEvents } from './history.js';
 import { setMeta } from './frise.js';
+import { lookActs } from './look.js';
 import { openNew, clarActs, clarForms, clarInput, clarFile } from './trier.js';
 import { openProjectMenu, openSectionMenu, openProjectAdd, moreLogs, detachNote } from './project.js';
 import { createAndEdit, openCapture, saveCapture, openWorkEnd, openDoneDate, openAdd } from './sheets.js';
@@ -149,6 +150,7 @@ export const acts = {
   'timer-pause': () => { timerPause(SH.editingId); renderEditor(); },
   'timer-reset': () => { timerReset(SH.editingId); renderEditor(); },
   'new-note': el => createAndEdit({ kind: 'note', parent_id: el.dataset.id }),
+  ...lookActs,
   ...clarActs,
   'next-done': el => { SH.onClose = null; closeSheet(); toggle(el.dataset.id); },
   'ed-tab': el => {

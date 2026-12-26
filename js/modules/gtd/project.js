@@ -8,6 +8,7 @@ import { sectionsOf, sectionTree, secOf, branchOf, logsOf, logDate, typeLabel, T
 import { historyHTML } from './history.js';
 import { taskRow } from './rows.js';
 import { nextOf } from './model.js';
+import { projIcon } from './look.js';
 import { page, card, ring as progress, projColor, sunBtn } from './home.js';
 
 // ---------------------------------------------------------------------------
@@ -155,7 +156,7 @@ export function projectView(id) {
     p.due_date ? `<span class="m-due ${p.due_date < today() && p.status !== 'done' ? 'late' : ''}">Échéance ${fmtShort(p.due_date)}</span>` : '',
     p.review_date ? `<span class="${p.review_date <= today() ? 'warn' : ''}">Revue ${fmtShort(p.review_date)}</span>` : '', shareMeta(p), ro ? '<span>Lecture seule</span>' : ''].filter(Boolean).join('');
   const about = `${p.outcome ? `<div class="outcome"><span>Résultat attendu</span>${esc(p.outcome)}</div>` : ''}${p.body ? `<div class="md">${md(p.body)}</div>` : ''}`;
-  let html = `<div class="gh-band" style="background:${projColor(p)}">${progress(open, done)}<div><b>${open ? plural(open, 'action à faire', 'actions à faire') : 'Rien à faire'}</b><span>${done ? plural(done, 'terminée', 'terminées') : 'Rien de terminé pour le moment'}</span></div></div>
+  let html = `<div class="gh-band" style="background:${projColor(p)}">${progress(open, done)}<div><b>${open ? plural(open, 'action à faire', 'actions à faire') : 'Rien à faire'}</b><span>${done ? plural(done, 'terminée', 'terminées') : 'Rien de terminé pour le moment'}</span></div><span class="gh-band-ic" aria-hidden="true">${projIcon(p)}</span></div>
     ${about ? `<div class="gh-card gh-about">${about}</div>` : ''}`;
   if (!isMine(p)) html += `<div class="banner soft">Projet de ${esc(personName(p.user_id))}</div>`;
   if (p.status === 'clarify') html += `<div class="banner warn">À clarifier : précise le résultat attendu et la prochaine action, puis passe le projet en Actif. <button class="link" data-act="proj-activate" data-id="${id}">Activer</button></div>`;

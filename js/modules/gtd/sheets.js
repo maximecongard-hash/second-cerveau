@@ -6,6 +6,7 @@ import { linksBlock } from '../../core/links.js';
 import { shareBlock, firstName, assigneeOf } from '../../core/share.js';
 import { kindOwner } from '../../core/modules.js';
 import { spentSec, fmtClock, areas, nextOrder, sortTasks, spawnNext, recOptions, recText, slotEnd, recDraftFor, workName, workTask, WEEK_DAYS, NTH, toLocalInput, fromLocalInput, lateDate } from './model.js';
+import { lookPicker } from './look.js';
 import { loadEvents, historyHTML } from './history.js';
 import { pushHint } from '../../core/push.js';
 import { sectionOptions, setMeta, sectionEditor, logEditor, sectionsOf } from './frise.js';
@@ -53,6 +54,7 @@ export function editorHTML(it) {
     return head + title('Nom du projet (résultat voulu)') +
       `<textarea class="outcome-input" data-f="outcome" rows="2" placeholder="Résultat attendu : à quoi ressemble « terminé » ?">${esc(it.outcome || '')}</textarea>
       <textarea class="notes-input" data-f="body" rows="3" placeholder="Notes, idées (markdown)">${esc(it.body)}</textarea>${media(it)}
+      ${lookPicker(it)}
       <div class="fields">
         ${fRow('Statut', seg('status', it.status, [['clarify', 'À clarifier'], ['active', 'Actif'], ['someday', 'Un jour'], ['done', 'Terminé']]))}
         ${fRow('Domaine', sel('parent_id', it.parent_id, [['', 'Aucun'], ...areas().map(a => [a.id, a.title])]))}

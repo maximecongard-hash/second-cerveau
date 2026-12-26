@@ -1,9 +1,9 @@
 import { esc, I, cap, today, parseYmd, fmtShort, fmtDur, FMT_LONG } from '../../core/util.js';
 import { S, savePrefs } from '../../core/store.js';
 import { myAgendaItems } from '../../core/share.js';
-import { isSchedulable, kindOwner } from '../../core/modules.js';
+import { isSchedulable } from '../../core/modules.js';
 import { render } from '../../core/ui.js';
-import { nameOf, untimedOn } from './views.js';
+import { nameOf, untimedOn, projectOf, lookOf } from './views.js';
 
 // ---------------------------------------------------------------------------
 // Colonne « À placer » (tablette et ordinateur, masquée sur téléphone par le CSS) :
@@ -18,7 +18,6 @@ const DATES = [['late', 'En retard'], ['due', 'Avec échéance'], ['none', 'Sans
 const ui = { open: new Set(['']), more: new Set(), find: '', filterOpen: false, on: { dom: new Set(), ctx: new Set(), date: new Set() } };
 
 const parent = i => S.items.get(i.parent_id);
-const projectOf = i => (parent(i)?.kind === 'project' && parent(i).status !== 'trashed' ? parent(i) : null);
 const domainOf = i => { const p = projectOf(i), a = p ? S.items.get(p.parent_id) : parent(i); return a?.kind === 'area' ? a.title : NO_DOMAIN; };
 // Date passée : jour prévu manqué, ou échéance dépassée
 const missed = i => (i.kind === 'task' && i.scheduled_date && i.scheduled_date < today() ? i.scheduled_date : '');
@@ -62,8 +61,8 @@ function drawers(all, list) {
   const forced = !!filters() || !!ui.find.trim(); // filtre ou recherche : tous les tiroirs sont ouverts
   return keys.map(k => {
     const ts = groups.get(k).sort(compare), on = forced || ui.open.has(k), max = ui.more.has(k) || ts.length <= MAX + 1 ? ts.length : MAX;
-    const color = k ? kindOwner('project')?.colorOf?.(S.items.get(k)) || 'var(--accent)' : 'var(--muted)';
-    return `<button class="ag-dr" data-act="ag-drawer" data-v="${k}" aria-expanded="${on}" ${forced ? 'disabled' : ''}><i style="--c:${color}"></i><span>${k ? esc(title(k)) : 'Sans projet'}</span><em>${ts.length}</em>${I.right}</button>`
+    const { color, icon } = lookOf(k && S.items.get(k));
+    return `<button class="ag-dr" data-act="ag-drawer" data-v="${k}" aria-expanded="${on}" ${forced ? 'disabled' : ''}><i class="pj-ic" style="--c:${color || 'var(--cover-6)'}" aria-hidden="true">${icon || I.list}</i><span>${k ? esc(title(k)) : 'Sans projet'}</span><em>${ts.length}</em>${I.right}</button>`
       + (on ? `<div class="ag-dr-in">${ts.slice(0, max).map(row).join('')}${max < ts.length ? `<button class="link" data-act="ag-more-tasks" data-v="${k}">Voir les ${ts.length - max} autres</button>` : ''}</div>` : '');
   }).join('');
 }
