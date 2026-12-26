@@ -1,5 +1,5 @@
 // Brain : widget Scriptable « Ma liste »
-// Grand : ma journée en haut ; dessous, mes prochaines tâches et la journée des calendriers choisis (ceux d'un proche).
+// Grand : la séance de sport du jour, ma journée ; dessous, mes prochaines tâches et la journée des calendriers choisis (ceux d'un proche).
 // Moyen : ma journée à gauche, ces calendriers à droite.
 // Tout se règle dans Brain (Réglages > iPhone), qui remplit aussi les quatre lignes ci-dessous quand on copie le code.
 
@@ -21,7 +21,7 @@ const dyn = (l, d) => Color.dynamic(new Color(l), new Color(d));
 const C = {
   bg: dyn('#fafaf7', '#1a1e27'), text: dyn('#1a2132', '#e6e7e1'), muted: dyn('#676d7e', '#8d93a3'), line: dyn('#d9dbd4', '#2a2f3a'),
   accent: dyn('#2c4c9e', '#93a9e6'), onAccent: dyn('#fafaf7', '#12151c'), soft: dyn('#e2e7f3', '#2b3348'), danger: dyn('#a9463a', '#e08a7c'),
-  ok: dyn('#4f7a5a', '#8fb197'), warn: dyn('#9a6438', '#d9a55a'), other: dyn('#6e5fa0', '#afa2da')
+  sport: dyn('#3b6146', '#a9cdb2'), onSport: dyn('#e1ecdf', '#26352b'), warn: dyn('#9a6438', '#d9a55a'), other: dyn('#6e5fa0', '#afa2da')
 };
 
 // ---------------------------------------------------------------------------
@@ -97,11 +97,11 @@ const LATE_DAYS = 3; // un retard plus ancien n'est plus montré ; il reste dans
 function mine(d, now) {
   const at = minutes(now), rows = [];
   for (const t of d.tasks) {
-    if (t.done) continue;
+    if (t.done || t.sport) continue;
     const s = t.time ? toMin(t.time) : null;
     // une tâche dont l'heure est passée reste là : elle n'est pas faite
     const over = s !== null && s + (t.duration || 30) < at;
-    rows.push({ title: t.title, s, when: s === null ? null : hm(s), right: s !== null ? hm(s) : t.duration ? dur(t.duration) : null, tone: over ? C.warn : t.sport ? C.ok : C.accent });
+    rows.push({ title: t.title, s, when: s === null ? null : hm(s), right: s !== null ? hm(s) : t.duration ? dur(t.duration) : null, tone: over ? C.warn : C.accent });
   }
   for (const e of d.events || []) {
     if (e.allDay) rows.push({ title: e.title, s: -1, when: 'journée', right: 'journée', tone: C.muted });
@@ -109,10 +109,13 @@ function mine(d, now) {
   }
   const rank = r => (r.s === null ? 1e4 : r.s);
   rows.sort((a, b) => rank(a) - rank(b)); // tri stable : l'ordre choisi dans Brain reste
-  const late = (d.late || []).filter(t => t.date >= addDays(d.day, -LATE_DAYS))
+  const late = (d.late || []).filter(t => !t.sport && t.date >= addDays(d.day, -LATE_DAYS))
     .map(t => ({ title: t.title, when: lateLabel(t.date), right: lateLabel(t.date), tone: C.warn }));
-  const next = (d.upcoming || []).map(t => ({ title: t.title, when: nextLabel(t.date, d.day) + (t.time ? `, ${hm(toMin(t.time))}` : ''), tone: C.muted }));
-  return { today: [...rows, ...late], next };
+  const next = (d.upcoming || []).filter(t => !t.sport).map(t => ({ title: t.title, when: nextLabel(t.date, d.day) + (t.time ? `, ${hm(toMin(t.time))}` : ''), tone: C.muted }));
+  // le sport à part : la séance du jour, faite ou non ; ni les manquées, ni les prochaines
+  const sport = d.tasks.filter(t => t.sport).sort((a, b) => !!a.done - !!b.done)
+    .map(t => ({ title: t.title, done: t.done, right: t.done ? 'fait' : t.time ? hm(toMin(t.time)) : t.duration ? dur(t.duration) : null }));
+  return { today: [...rows, ...late], next, sport };
 }
 
 // Les calendriers choisis : ce qui reste aujourd'hui. À partir de deux, un point donne la couleur du calendrier.
@@ -180,8 +183,8 @@ function row(col, r, w) {
 const cut = (rows, n) => (rows.length <= n ? rows : [...rows.slice(0, n - 1), { title: `+ ${rows.length - n + 1}`, quiet: true }]);
 
 // Élément de colonne : le titre, et dessous l'heure ou le jour
-const tall = r => (r.when ? 33 : LINE);
-function item(col, r, w) {
+const gap = r => (r.when ? 4 : 1), tall = r => (r.when ? 29 : 17);
+function item(col, r, w, last) {
   const line = col.addStack();
   line.size = new Size(w, 17);
   line.centerAlignContent();
@@ -197,12 +200,12 @@ function item(col, r, w) {
     txt(under, r.when, 10, r.tone === C.warn ? C.warn : C.muted, 'mono');
     under.addSpacer();
   }
-  col.addSpacer(r.when ? 4 : 1);
+  if (!last) col.addSpacer(gap(r));
 }
 // Les premiers éléments qui tiennent dans h
 function fit(rows, h) {
-  let n = 0, used = 0;
-  while (n < rows.length && (used += tall(rows[n])) <= h) n++;
+  let n = 0;
+  for (let used = 0; n < rows.length && used + tall(rows[n]) <= h; n++) used += tall(rows[n]) + gap(rows[n]);
   return rows.slice(0, Math.max(1, n));
 }
 
@@ -229,9 +232,35 @@ function columns(w, W, left, right, h) {
     txt(head, c.name, 10, c.tone, 'mono');
     head.addSpacer();
     if (c.of > rows.length) txt(head, `+ ${c.of - rows.length}`, 10, C.muted, 'mono');
-    rows.forEach(r => item(col, r, cw));
+    rows.forEach((r, k) => item(col, r, cw, k === rows.length - 1));
     col.addSpacer();
   });
+}
+
+// Bandeau de la séance du jour. Rend la hauteur prise ; une seconde séance le même jour est comptée au bout.
+function band(w, W, sport, h) {
+  if (!sport.length) return 0;
+  const [r] = sport, b = w.addStack();
+  b.size = new Size(W, h);
+  b.centerAlignContent();
+  b.spacing = 6;
+  b.backgroundColor = C.onSport;
+  b.cornerRadius = 7;
+  b.setPadding(0, 8, 0, 8);
+  // le coureur n'existe pas avant iOS 16
+  const icon = SFSymbol.named(r.done ? 'checkmark' : 'figure.run');
+  if (icon) {
+    const i = b.addImage(icon.image);
+    i.imageSize = new Size(13, 13);
+    i.tintColor = C.sport;
+  } else dot(b, C.sport);
+  txt(b, r.title || 'Séance', h > 22 ? 13 : 12, C.sport);
+  b.addSpacer();
+  // en petit, la place va au titre
+  const right = [W > 200 && r.right, sport.length > 1 ? `+ ${sport.length - 1}` : null].filter(Boolean).join(' ');
+  if (right) stamp(b, right, C.sport);
+  w.addSpacer(4);
+  return h + 4;
 }
 
 function pill(head, s, url, back, color) {
@@ -288,9 +317,12 @@ function render(family, state) {
   txt(head, date[0].toUpperCase() + date.slice(1), 16, C.text, 'title').minimumScaleFactor = 0.7;
   head.addSpacer();
 
+  // La séance a son bandeau : la liste parle du reste
+  const none = d.tasks.some(t => t.done && !t.sport) ? 'Tout est fait' : me.sport.length ? 'Rien d’autre' : 'Rien de prévu';
   if (small) { // un seul toucher possible : la liste, sans bouton
     w.addSpacer(4);
-    fit(me.today.length ? me.today : [{ title: 'Rien de prévu', quiet: true }], 86).forEach(r => item(w, r, 124));
+    const top = band(w, 130, me.sport, 20);
+    fit(me.today.length ? me.today : [{ title: none, quiet: true }], 86 - top).forEach(r => item(w, r, 124));
     w.addSpacer();
     footer(w, state.error ? null : d, state, family);
     return w;
@@ -303,10 +335,9 @@ function render(family, state) {
 
   const { W, H } = room(family), own = d.widget || {};
   const or = (rows, s) => (rows.length ? rows : [{ title: s, quiet: true }]);
-  const none = d.tasks.some(t => t.done) ? 'Tout est fait' : 'Rien de prévu';
   const theirs = others(d, now);
   const right = { name: own.label || 'Agenda', tone: C.other, of: theirs.length, rows: or(theirs, chosen(d).length ? 'Rien aujourd’hui' : 'À choisir') };
-  const free = H - 24 - 5 - 14 - 13 - 4; // en-tête, espace, noms des colonnes, pied
+  const free = H - 24 - 5 - 14 - 13 - 4 - band(w, W, me.sport, large ? 26 : 20); // en-tête, espace, noms des colonnes, pied, bandeau
 
   if (large) {
     // Le bas garde deux éléments, et prend la place que la journée laisse
