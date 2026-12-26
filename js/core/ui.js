@@ -90,7 +90,7 @@ export function render() {
         <a class="icon-btn" href="#/search" aria-label="Rechercher">${I.search}</a>
         ${v.menu || `<button class="icon-btn" data-act="menu" aria-label="Menu">${I.menu}</button>`}</div></header>`}
       <main id="main">${v.html}</main>
-      ${v.fab && v.fabLabel ? `<div class="foot-bar"><button class="btn primary" data-act="fab" data-v="${esc(v.fab)}">${I.plus}${esc(v.fabLabel)}</button></div>` : v.fab ? `<button class="fab" data-act="fab" data-v="${esc(v.fab)}" aria-label="Ajouter">${I.plus}</button>` : ''}
+      ${v.fab && v.fabLabel ? `<div class="foot-bar">${v.fabExtra || ''}<button class="btn primary" data-act="fab" data-v="${esc(v.fab)}">${I.plus}${esc(v.fabLabel)}</button></div>` : v.fab ? `<button class="fab" data-act="fab" data-v="${esc(v.fab)}" aria-label="Ajouter">${I.plus}</button>` : ''}
       ${tabs.length ? `<nav class="tabs">${tabs.map(([k, l, ic, badge]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${ic}<span>${l}</span>${badgeHtml(badge?.(), 'badge')}</a>`).join('')}</nav>` : ''}
     </div>`;
   const fresh = app.querySelector('.side-head img');

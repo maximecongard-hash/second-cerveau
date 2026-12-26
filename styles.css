@@ -1378,7 +1378,6 @@ button.row .row-main { text-align: left; }
 .top.compact h1 { font-size: 26px; line-height: 1.15; }
 .top-s { margin-top: 1px; font-size: 14px; color: color-mix(in srgb, var(--text) 80%, transparent); }
 .top-s .row-meta { margin: 0; font-size: inherit; color: inherit; }
-.top-s .link { font-size: 14px; }
 .top.compact .sync:not(.busy, .off, .err) { display: none; }
 main:has(> .gh) { padding: 6px 12px 16px; }
 body.scene main:has(> .gh) { background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; margin-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 16px); }
@@ -1392,6 +1391,12 @@ body:has(.foot-bar) #toast { bottom: calc(var(--tabs-h) + env(safe-area-inset-bo
 /* « Suivant » reste à la place exacte de « Ranger », même quand la page derrière a sa barre */
 body:has(.clarify), body:has(.next-foot) { --tabs-h: 0px; }
 @media (min-width: 900px) { .foot-bar { left: 260px; } .top.compact h1 { font-size: 34px; } }
+.gh-back { background: var(--accent-soft); border: 0; color: var(--accent); }
+.gh-back svg { width: 20px; height: 20px; }
+.foot-bar:has(.gh-back) { display: flex; justify-content: center; gap: 10px; }
+.foot-bar .gh-back { flex: none; width: auto; margin: 0; padding: 0 16px 0 12px; }
+.foot-bar .gh-back + .btn { flex: 1; width: auto; margin: 0; padding: 0 8px; white-space: nowrap; }
+.top .gh-back { min-height: 42px; margin-right: 8px; padding: 0 16px 0 12px; border-radius: 21px; }
 .gh-note { min-height: 42px; margin-right: 6px; padding: 0 18px 0 13px; border-radius: 21px; }
 
 .gh-card { margin-bottom: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
@@ -1416,8 +1421,6 @@ body:has(.clarify), body:has(.next-foot) { --tabs-h: 0px; }
 .gh .row-wrap { padding-right: 16px; }
 .gh .done-sec { margin: 0; padding: 0 0 6px; border-top: 1px solid var(--line); }
 .gh .done-sec summary { min-height: 44px; padding: 12px 16px 6px; }
-.gh .inline-add { margin: 0; border-top: 1px solid var(--line); }
-.gh .inline-add input { min-height: 50px; padding: 0 16px; border: 0; background: none; }
 .gh-sun { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 .gh-sun svg { width: 29px; height: 29px; stroke-width: 1.8; }
 .gh-sun:active { background: var(--accent); color: var(--on-accent); }
@@ -1429,11 +1432,31 @@ body:has(.clarify), body:has(.next-foot) { --tabs-h: 0px; }
 .gh-day-h { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
 .gh-day-h > div { flex: 1; min-width: 0; }
 .gh-day-h h2 { margin: 0; font: 400 23px/1.15 var(--f-display); }
+.gh-day-h h2 { display: flex; align-items: center; gap: 2px; }
+.gh-ag { flex: none; display: grid; place-items: center; width: 40px; height: 44px; margin: -10px 0; color: var(--accent); }
+.gh-ag svg { width: 20px; height: 20px; }
+.gh-wk { display: flex; align-items: center; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+.gh-wk .icon-btn { flex: none; width: 34px; height: 54px; color: var(--muted); }
+.gh-d { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 58px; border-radius: 12px; }
+.gh-d small { font: 500 11px var(--f-mono); color: var(--muted); }
+.gh-d b { font: 400 20px/1 var(--f-display); font-variant-numeric: lining-nums; }
+.gh-d i { width: 5px; height: 5px; border-radius: 50%; }
+.gh-d i.on { background: var(--accent); }
+.gh-d.now b, .gh-d.now small { font-weight: 600; color: var(--accent); }
+.gh-d.on { background: var(--text); }
+.gh-d.on b, .gh-d.on small { color: var(--bg); }
+.gh-d.on i.on { background: var(--bg); }
+/* ajout rapide : un bloc à part, sous la liste */
+.gh-add { display: flex; align-items: center; gap: 8px; margin: 10px 12px 12px; padding: 0 14px; border-radius: 12px; background: var(--surface-2); }
+.gh-add svg { flex: none; width: 19px; height: 19px; color: var(--accent); }
+.gh-add input { flex: 1; min-width: 0; min-height: 46px; padding: 0; border: 0; background: none; }
+.gh .row > .link { flex: none; min-height: 44px; font-size: 14.5px; }
 .gh-day-h small { font-size: 14px; color: var(--muted); }
 .gh-day-h .chip { min-height: 40px; padding: 0 16px; }
 .gh-ring { flex: none; width: 42px; height: 42px; stroke: var(--line); stroke-width: 3.2; }
 .gh-ring.big { width: 58px; height: 58px; }
 .gh-ring.big .on { stroke: var(--ok); }
+@media (max-width: 389px) { .gh-day-h { gap: 9px; padding: 14px 12px; } .gh-ring.big { width: 50px; height: 50px; } .gh-ag { width: 36px; } .gh-day-h .chip { padding: 0 13px; } .foot-bar .gh-back { padding: 0 12px 0 9px; } }
 .gh-links { display: flex; gap: 20px; padding: 0 16px; border-top: 1px solid var(--line); }
 .gh-links .link { min-height: 44px; font-size: 14.5px; }
 /* sections des autres modules (séance de sport…) */
