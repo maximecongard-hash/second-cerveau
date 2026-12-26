@@ -1,6 +1,7 @@
 import { S, patch } from '../../core/store.js';
 import { setField, render, toast } from '../../core/ui.js';
-import { fmtDur, addDays } from '../../core/util.js';
+import { fmtDur, fmtDate, addDays } from '../../core/util.js';
+import { isSchedulable } from '../../core/modules.js';
 import { PX_MIN, DEFAULT_DUR, MIN_H, toMin, hhmm } from './views.js';
 import { eventById, moveEvent, span } from './apple.js';
 
@@ -8,7 +9,8 @@ import { eventById, moveEvent, span } from './apple.js';
 // Glisser-déposer dans la grille, aux pointeurs (souris, doigt, stylet) :
 //   une tâche du panneau ou un créneau de la grille (data-drag) se déplace sur un jour et une heure,
 //   un événement iCloud modifiable se déplace et s'allonge de la même façon,
-//   la poignée du bas d'un créneau (.ag-rs) change sa durée, le panneau retire l'heure.
+//   une tâche déposée sur un jour (data-drop) y est prévue sans heure ; avec data-keep, elle garde celle qu'elle avait,
+//   la poignée du bas d'un créneau (.ag-rs) change sa durée, le panneau « À placer » retire la date et l'heure.
 // Souris : le glissement démarre après quelques pixels. Doigt : appui long, pour garder le défilement.
 // ---------------------------------------------------------------------------
 const SNAP = 15;     // minutes
@@ -95,7 +97,7 @@ function tick() {
 
 function clearDrop() {
   document.querySelector('.ag-drop')?.remove();
-  document.querySelector('.ag-side.over')?.classList.remove('over');
+  document.querySelectorAll('.ag-over').forEach(e => e.classList.remove('ag-over'));
 }
 
 function update() {
@@ -122,10 +124,18 @@ function update() {
     d.style.cssText = `top:${(start - a) * PX_MIN}px;height:${Math.max(MIN_H, st.dur * PX_MIN)}px`;
     d.textContent = hhmm(start);
     col.append(d);
-  } else if (hit?.closest('.ag-side') && S.items.get(st.id)?.scheduled_time) {
+    return;
+  }
+  st.target = null;
+  const it = st.ev ? null : S.items.get(st.id), drop = hit?.closest('[data-drop]'), list = hit?.closest('.ag-side');
+  if (!it || !isSchedulable(it)) return;
+  if (drop) {
+    st.target = { day: drop.dataset.drop, time: 'keep' in drop.dataset ? it.scheduled_time : null };
+    drop.classList.add('ag-over');
+  } else if (list && it.kind !== 'work' && it.scheduled_date && !st.el.closest('.ag-side-list')) {
     st.target = { unplan: true };
-    hit.closest('.ag-side').classList.add('over');
-  } else st.target = null;
+    list.classList.add('ag-over');
+  }
 }
 
 function finish(apply) {
@@ -160,8 +170,16 @@ function finish(apply) {
   if (!apply || !t) return;
   const prev = { scheduled_date: it.scheduled_date, scheduled_time: it.scheduled_time, day_order: it.day_order, focus: it.focus };
   if (t.unplan) {
-    setField(s.id, 'scheduled_time', '', false);
-    toast('Heure retirée', () => patch(s.id, prev));
+    setField(s.id, 'scheduled_date', '', false);
+    if (S.items.get(s.id).scheduled_time) setField(s.id, 'scheduled_time', '', false);
+    toast('Remise dans « À placer »', () => patch(s.id, prev));
+    return;
+  }
+  if ('time' in t) {
+    if (it.scheduled_date === t.day && (it.scheduled_time || null) === (t.time || null)) return;
+    if (it.scheduled_date !== t.day) setField(s.id, 'scheduled_date', t.day, false);
+    if ((it.scheduled_time || null) !== (t.time || null)) setField(s.id, 'scheduled_time', t.time || '', false);
+    toast(`Prévu ${fmtDate(t.day).toLowerCase()}`, () => patch(s.id, prev));
     return;
   }
   const time = hhmm(t.start);

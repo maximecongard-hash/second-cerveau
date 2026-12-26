@@ -3,6 +3,7 @@ import { S, patch, savePrefs } from '../../core/store.js';
 import { registerModule, enabledModules } from '../../core/modules.js';
 import { closeSheet, setField, route, render, queueRender, toast } from '../../core/ui.js';
 import { views, weekSpan, isWide } from './views.js';
+import { panelActs, onInput, onPanelChange } from './panel.js';
 import './dnd.js';
 import { appleActs, appleSettings, calendarAccess, calendars, loadEvents } from './apple.js';
 import { icloudPage, icloudActs, icloudForms } from './icloud.js';
@@ -50,14 +51,14 @@ const acts = {
     closeSheet();
     m.createAt(el.dataset.v, day, t);
   },
-  ...sheetActs, ...appleActs, ...icloudActs(reload)
+  ...panelActs, ...sheetActs, ...appleActs, ...icloudActs(reload)
 };
 
 const forms = { ...sheetForms, ...icloudForms(reload) };
 
 function onChange(t) {
   if (onSheetChange(t)) return true;
-  if (t.dataset.agside) { S.prefs[t.dataset.agside] = t.value; savePrefs(); render(); return true; }
+  if (onPanelChange(t)) return true;
   if (t.dataset.agpref) {
     const v = +t.value, k = t.dataset.agpref;
     if (k === 'agStart' && v >= S.prefs.agEnd) S.prefs.agEnd = Math.min(24, v + 1);
@@ -99,7 +100,7 @@ registerModule({
   views: { ...views, icloud: () => ({ title: 'Calendriers iCloud', back: ['#/settings/mod-agenda', 'Agenda'], html: icloudPage() }) },
   acts, forms,
   fab: () => openNew(S.ui.agDay, defaultTime(S.ui.agDay)),
-  prefs: { agStart: 7, agEnd: 22, agApple: true, agHide: [], agCal: null, agGroup: 'due', agSort: 'due' },
+  prefs: { agStart: 7, agEnd: 22, agApple: true, agHide: [], agCal: null, agSort: 'due' },
   ui: { agDay: today() },
   settings,
   settingsMeta: () => `${S.prefs.agStart} h – ${S.prefs.agEnd} h`,
@@ -107,7 +108,7 @@ registerModule({
   tint: 2,
   accessSettings: calendarAccess,
   calendars,
-  onChange,
+  onInput, onChange,
   // après chaque synchro : relit les événements de Calendrier (au plus toutes les 5 minutes)
   afterSync: () => { loadEvents(); return false; },
   onResume: () => {
