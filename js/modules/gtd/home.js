@@ -3,6 +3,7 @@ import { S, meId, ofKind, ofKindAll, liveAll, canEdit, isMine, byTitle } from '.
 import { fromModules, viewOwner, isEnabled, isSchedulable } from '../../core/modules.js';
 import { received, forMe, myAgendaItems, unseenAssigned, assignedByMe, assigneeOf, firstName } from '../../core/share.js';
 import { inboxItems, projectsBy, nextActions, nextOf, sortTasks, somedayItems, worksOn } from './model.js';
+import { chosenColor, projIcon, projBadge } from './look.js';
 import { taskRow, starBtn, projectRow, workRow } from './rows.js';
 
 // ---------------------------------------------------------------------------
@@ -39,9 +40,11 @@ const looseTasks = () => openTasks().filter(t => !projOf(t)).sort((a, b) => (fir
 
 // Projets affichés : les miens (actifs ou à clarifier) et ceux qu'on m'a partagés
 const shownProjects = () => [...projectsBy('active'), ...projectsBy('clarify'), ...received('project').filter(p => ['active', 'clarify'].includes(p.status))].sort(byTitle);
-// Couleur d'un projet : tirée de son identifiant, décalée si un projet plus ancien l'a déjà prise
+// Couleur d'un projet : choisie dans sa fiche, sinon tirée de son identifiant, décalée si un projet plus ancien l'a déjà prise
 const COLORS = 5;
 export function projColor(p) {
+  const mine = chosenColor(p);
+  if (mine) return mine;
   const taken = new Map();
   for (const x of [...new Set([...shownProjects(), p])].sort(byAge)) {
     let c = [...x.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % COLORS;
@@ -72,18 +75,18 @@ const row = (t, o = {}) => taskRow(t, { noDate: !dated(t), extra: sunBtn(t), ...
 const counter = k => { const [label, icon, c, list] = LISTS[k]; return `<a class="gh-c" href="#/${k}"><span class="gh-ic" style="background:var(--cover-${c})">${icon}</span><b>${list().length}</b><span>${label}</span></a>`; };
 const line = (href, label, n = '') => `<a class="gh-line" href="${href}"><span>${label}</span>${n === '' ? '' : `<small>${n}</small>`}${I.right}</a>`;
 
-function tile(href, color, title, n, sub) {
-  return `<a class="gh-p" href="${href}" style="background:${color}"><span><b>${title}</b><i>${n}</i></span><small>${sub}</small></a>`;
+function tile(href, color, icon, title, n, sub) {
+  return `<a class="gh-p" href="${href}" style="background:${color}"><span>${icon}<i>${n}</i></span><span class="gh-p-t"><b>${title}</b><small>${sub}</small></span></a>`;
 }
 function projectTile(p) {
   const open = ofKindAll('task').filter(t => t.parent_id === p.id && t.status === 'active'), next = nextOf(open);
   const flag = p.status === 'clarify' ? 'À clarifier' : p.review_date && p.review_date <= today() ? 'À revoir' : !isMine(p) ? `De ${esc(firstName(p.user_id))}` : '';
-  return tile(`#/project/${p.id}`, projColor(p), esc(p.title) || 'Sans titre', open.length, [flag, next ? esc(next.title) : flag ? '' : 'Rien à faire'].filter(Boolean).join(' · '));
+  return tile(`#/project/${p.id}`, projColor(p), projIcon(p), esc(p.title) || 'Sans titre', open.length, [flag, next ? esc(next.title) : flag ? '' : 'Rien à faire'].filter(Boolean).join(' · '));
 }
 function projectTiles() {
   const loose = looseTasks();
   return `<div class="gh-h"><h2>Projets</h2><button data-act="fab" data-v="project">${I.plus}Nouveau</button></div>
-    <div class="gh-ps">${shownProjects().map(projectTile).join('')}${tile('#/loose', 'var(--cover-6)', 'Sans projet', loose.length, loose.length ? esc(loose[0].title) : 'Rien à faire')}</div>`;
+    <div class="gh-ps">${shownProjects().map(projectTile).join('')}${tile('#/loose', 'var(--cover-6)', I.list, 'Sans projet', loose.length, loose.length ? esc(loose[0].title) : 'Rien à faire')}</div>`;
 }
 // Revues : seulement quand c'est le moment
 function reviewLines() {
@@ -214,7 +217,7 @@ export function todoView() {
   const cur = (S.ui.ghOpen === '' || groups.some(([p]) => (p?.id || '-') === S.ui.ghOpen) ? S.ui.ghOpen : null) ?? (groups[0]?.[0]?.id || '-');
   const html = groups.map(([p, ts]) => {
     const k = p?.id || '-', on = cur === k;
-    return `<button class="gh-g" data-act="gh-open" data-v="${k}" aria-expanded="${on}"><i style="background:${p ? projColor(p) : 'var(--cover-6)'}"></i><span><b>${p ? esc(p.title) || 'Sans titre' : 'Sans projet'}</b>${on ? '' : `<small>${esc(ts[0].title)}</small>`}</span><em>${ts.length}</em>${I.right}</button>
+    return `<button class="gh-g" data-act="gh-open" data-v="${k}" aria-expanded="${on}">${p ? projBadge(p) : `<i class="pj-ic" style="--c:var(--cover-6)" aria-hidden="true">${I.list}</i>`}<span><b>${p ? esc(p.title) || 'Sans titre' : 'Sans projet'}</b>${on ? '' : `<small>${esc(ts[0].title)}</small>`}</span><em>${ts.length}</em>${I.right}</button>
       ${on ? `<div class="gh-in-g">${ts.map(t => row(t, { noProject: true })).join('')}</div>` : ''}`;
   }).join('');
   return page('À faire', bar + card(html || none('Aucune action sans date. Note quelque chose pour commencer.')), { sub: list.length ? sunHint() : '' });

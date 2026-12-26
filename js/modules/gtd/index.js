@@ -7,6 +7,7 @@ import { refreshEndAt, fmtClock, spentSec, DEFAULT_AREAS, inboxItems, areas, mig
 import { anyRow } from './rows.js';
 import { views } from './views.js';
 import { isWide, projColor } from './home.js';
+import { projIcon } from './look.js';
 import { editorHTML, setField } from './sheets.js';
 import { acts, forms, fab, onChange, onInput, newWork } from './actions.js';
 
@@ -94,6 +95,7 @@ registerModule({
   setField,
   row: anyRow,
   colorOf: projColor,
+  iconOf: projIcon,
   searchable: it => !['area', 'section', 'plog', 'work'].includes(it.kind),
   settings,
   tint: 1,

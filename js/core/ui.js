@@ -163,7 +163,7 @@ export function renderEditor() {
   const foot = flow ? SH.flow.foot(it) : m.keepKinds?.includes(it.kind) || m.ownTrash?.includes(it.kind) ? '' : `<div class="sheet-foot"><button class="btn danger block" data-act="trash" data-id="${it.id}">Supprimer</button></div>`;
   sheet.innerHTML = m.editor(it) + foot;
   // partage en lecture seule : champs et boutons de modification désactivés
-  if (!canEdit(it)) sheet.querySelectorAll('input, textarea, select, .seg button, button.chip, .ed-foot button, [data-act="trash"], [data-act="kind"], form button').forEach(el => { el.disabled = true; });
+  if (!canEdit(it)) sheet.querySelectorAll('input, textarea, select, .seg button, .pj-look button, button.chip, .ed-foot button, [data-act="trash"], [data-act="kind"], form button').forEach(el => { el.disabled = true; });
   sheet.scrollTop = st;
   hydrateImages(sheet);
 }

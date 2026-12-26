@@ -164,7 +164,7 @@ Chaînes locales `YYYY-MM-DD` avec `today()`, `ymd()`, `addDays()`, `parseYmd()`
 |---|---|---|---|
 | `inbox` | gtd | capture à trier | |
 | `task` | gtd | action | `sec` (section), `next` (à suivre), `postponed` (reports), `assignee`, `assign_note`, `assign_share` |
-| `project`, `area` | gtd | projet, domaine | |
+| `project`, `area` | gtd | projet, domaine | projet : `color`, `icon` |
 | `section` | gtd | section d'un projet | `sup` (section parente) |
 | `plog` | gtd | entrée de frise, récit dans `body` | `types[]` (`feature`, `code`, `fix`, `design`), `date`, `version` |
 | `work` | gtd | temps de travail sur un projet | `task` (action, facultative) |
@@ -223,13 +223,13 @@ Chaque module est un dossier `js/modules/<id>/`, déclaré par `registerModule({
 Capture, tri, actions, projets, journée et revues.
 
 - **Vues** : `inbox`, `clarify`, `today` (accueil), `actions` (« À faire »), `dated`, `waiting`, `someday`, `loose` (sans projet), `projects`, `project`, `evening`, `review`, `recap`, `logbook`.
-- **Fichiers** : `model.js` (sélecteurs, répétitions, chrono, travail sur projet), `home.js` (accueil et listes), `views.js` (revues, récap, tous les projets), `rows.js` (lignes), `sheets.js` (fiches), `trier.js` (page Trier et sa suite), `actions.js` (clics), `project.js` (page d'un projet et ses menus), `frise.js` (sections et entrées du journal), `history.js` (historique d'un projet).
+- **Fichiers** : `model.js` (sélecteurs, répétitions, chrono, travail sur projet), `home.js` (accueil et listes), `look.js` (couleur et icône d'un projet), `views.js` (revues, récap, tous les projets), `rows.js` (lignes), `sheets.js` (fiches), `trier.js` (page Trier et sa suite), `actions.js` (clics), `project.js` (page d'un projet et ses menus), `frise.js` (sections et entrées du journal), `history.js` (historique d'un projet).
 - **Accueil « mosaïque »** (`home.js`) : pas d'onglets, tout s'ouvre depuis `today`. La journée, les compteurs, une tuile par projet. `page()` met en forme toute liste ou page de projet.
 - **Deux colonnes** à partir de 1100 px (`isWide`) : la journée reste à gauche, ce qu'on ouvre remplace la colonne de droite. On redessine seulement quand la largeur change de camp.
 - **Listes** (`LISTS`, `openTasks`) : une action ouverte est dans la journée, « À faire » (sans date), « Datées », « En attente » (avec ce que j'ai confié) ou « Un jour ». « À regarder » (`inbox`) réunit l'Inbox et les actions qu'on vient de me confier.
 - **Soleil** (`sun`) : met l'action dans la journée affichée (`S.ui.day`, aujourd'hui ou le jour qu'on prépare). L'annulation remet aussi `meta`, pour ne pas compter un report.
 - **Changer de jour** (`weekNav`) : la semaine de `S.ui.day`, en haut de la carte ; « Aujourd'hui » n'apparaît que sur un autre jour.
-- **Couleur d'un projet** (`projColor`) : tirée de son identifiant, sans réglage ni enregistrement.
+- **Couleur et icône d’un projet** (`look.js`) : choisies dans sa fiche, dans `meta.color` (numéro de `--cover-N`) et `meta.icon`. Sans choix : couleur tirée de l'identifiant (`projColor`) et dossier. Les autres modules passent par `colorOf` et `iconOf`.
 - **Tous les projets** (`projectList`, dans `project.js`, menu ⋯) : une ligne par projet, un bloc par domaine. La prochaine action (`nextOf`) est la première de « À suivre », sinon la plus ancienne.
 - **Page d'un projet** (`project.js`) : onglets Actions, Notes et Journal. « Tout » range les actions en blocs : « À suivre » (datées, ou marquées par `meta.next`), sans section, puis un bloc par section. Au-delà de trois sections, des pastilles filtrent : la liste devient simple, sous-sections comprises. Onglet, filtre et blocs dépliés sont dans `S.ui` (`projTab`, `projSec`, `projFold`, `projShut`), par projet.
 - **Trier** (`clarify`, dans `trier.js`) : les choix restent dans un brouillon (`S.ui.clar`) ; « Ranger » les applique d'un coup, avec annulation. Projet, section et sous-section se créent sur place (`createPlace`), tout de suite et non au moment de ranger.
@@ -245,7 +245,7 @@ Capture, tri, actions, projets, journée et revues.
 
 ### 6.2 Agenda (`agenda`)
 
-Jour et semaine en grille horaire, mois en points de couleur avec la journée en liste. **Ne possède aucun `kind`** : il montre tout élément daté et écrit par `setField()`. Les événements de Calendrier restent à part, dans la table `events`.
+Jour et semaine en grille horaire, mois en points de couleur avec la journée en liste. Un élément d'un projet est un bloc plein à la couleur du projet, avec son icône (`inProj`). **Ne possède aucun `kind`** : il montre tout élément daté et écrit par `setField()`. Les événements de Calendrier restent à part, dans la table `events`.
 
 - **Vues** : `agenda` (jour), `week` (7, 5 ou 3 jours selon la largeur), `month`, `icloud` (connexion, ouverte depuis les Réglages).
 - **Grand écran** (1280 px et plus, `isWide()`) : page fixe. Les heures des réglages remplissent la hauteur (`fitScale()` recalcule `PX_MIN`), le mois montre le nom des événements (`bigMonth()`), et chaque colonne défile seule ; `data-keepy` garde sa position d'un rendu à l'autre. Les hauteurs fixes sont écrites à la fois dans `views.js` et `styles.css`.
