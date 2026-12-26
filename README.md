@@ -191,8 +191,9 @@ Une fois l'idée reçue, le raccourci efface sa copie gardée. iOS demande alors
 
 ### Widget Scriptable « Ma liste »
 
-- **Grand** : ta journée en haut (avec ou sans heure, puis en orange les retards de trois jours au plus ; les plus anciens restent dans Brain) ; dessous, tes prochaines tâches à gauche et la journée des calendriers choisis, par exemple ceux d'un proche, à droite.
-- **Moyen** : ta journée à gauche, ces calendriers à droite. **Petit** : ta journée seule.
+- **Grand** : la séance de sport du jour dans un bandeau vert, puis ta journée (avec ou sans heure, puis en orange les retards de trois jours au plus ; les plus anciens restent dans Brain) ; dessous, tes prochaines tâches à gauche et la journée des calendriers choisis, par exemple ceux d'un proche, à droite.
+- **Moyen** : ta journée à gauche, ces calendriers à droite. **Petit** : ta journée seule. Les deux ont aussi le bandeau de la séance.
+- Du sport, seule la séance du jour est montrée, faite ou non ; les séances manquées et à venir restent dans Brain.
 - En haut, le nombre d'éléments de l'**Inbox** (un toucher l'ouvre) et **+ Noter**, qui lance le raccourci Capturer. Le reste ouvre Brain dans Safari, où il faut se connecter une fois : iOS ne permet pas d'ouvrir une app web depuis un widget. On ne peut pas cocher depuis le widget.
 - Dans les colonnes, le jour ou l'heure est sous le titre. « + 2 » à côté d'un nom : deux éléments de plus, faute de place.
 - En bas, l'heure des données. Sans réseau ou si Brain ne répond pas, la dernière journée reçue reste affichée.
