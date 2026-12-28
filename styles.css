@@ -1247,6 +1247,13 @@ body.ag-dragging, body.ag-dragging * { cursor: grabbing !important; -webkit-user
 .pj-icons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .pj-icons button { display: grid; place-items: center; height: 44px; border-radius: 10px; background: var(--surface-2); }
 .pj-icons .on { background: var(--c); color: var(--cover-fg); }
+.pj-th { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; border-bottom: 1px solid var(--line); text-align: left; }
+.pj-th span { flex: 1; font-weight: 500; }
+.pj-th i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--c); color: var(--cover-fg); }
+.pj-th i svg { width: 17px; height: 17px; }
+.pj-th > svg { width: 18px; height: 18px; color: var(--muted); }
+.pj-th[aria-expanded="true"] > svg { transform: rotate(90deg); }
+.pj-th + .pj-icons { padding: 10px 0; }
 .ag-mini b { font: 500 17px var(--f-display); }
 .ag-mini div { display: grid; grid-template-columns: 24px repeat(7, 1fr); margin: 6px 0 14px; }
 .ag-mini button { font: 11px/24px var(--f-mono); text-align: center; }
