@@ -68,7 +68,7 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--bg); color: var(--text); }
+html, body { margin: 0; background: var(--bg); color: var(--text); overscroll-behavior-y: none; } /* pas de rebond en butée : l'en-tête ne descend pas */
 body {
   font: 16px/1.45 var(--f-ui);
   -webkit-font-smoothing: antialiased;
@@ -306,13 +306,12 @@ main {
 .clar-kind { margin: 0 0 14px; }
 .clar-kind button { min-height: 44px; font-size: 15px; }
 .clarify .chip:not(.on), .clar-kind button:not(.on) { background: var(--surface); }
-/* le bouton Ranger reste à la même place d'un élément à l'autre, et le message temporaire passe au-dessus */
-main:has(.clarify) { padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); }
-.clarify { display: flex; flex-direction: column; }
-@media (max-width: 899px) { .clarify { min-height: calc(100dvh - var(--tabs-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 66px); } }
-@media (min-width: 900px) { .clarify { min-height: calc(100dvh - env(safe-area-inset-top) - 77px); } }
+/* La barre de « Ranger » est hors de la page (v.foot), fixée en bas : elle ne suit pas le défilement. Le message temporaire passe au-dessus */
+.page:has(> .clar-foot) { --clar-h: 136px; }
+.page > main:has(.clarify), body.scene .page > main:has(.clarify) { box-sizing: border-box; min-height: calc(100dvh - env(safe-area-inset-top) - 61px); margin-bottom: 0; padding-bottom: calc(var(--clar-h) + env(safe-area-inset-bottom) + 12px); }
+@media (min-width: 900px) { .page > main:has(.clarify), body.scene .page > main:has(.clarify) { min-height: calc(100dvh - env(safe-area-inset-top) - 80px); border-bottom: 0; border-radius: 14px 14px 0 0; } }
 body:has(.clarify) #toast { bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 146px); }
-.clar-foot { position: sticky; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); z-index: 5; margin: auto -16px 0; padding: 10px 16px 4px; background: var(--bg); border-top: 1px solid var(--line); }
+.clar-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; max-width: 720px; margin: 0 auto; padding: 10px 16px calc(env(safe-area-inset-bottom) + 4px); background: var(--bg); border-top: 1px solid var(--line); }
 .clar-foot .btn { min-height: 48px; margin: 8px 0 0; }
 .clar-sum { text-align: center; font: 13px/1.4 var(--f-mono); color: var(--muted); }
 .clar-more { display: flex; justify-content: space-between; }
@@ -418,7 +417,7 @@ body:has(.clarify) #toast { bottom: calc(var(--tabs-h) + env(safe-area-inset-bot
 .backdrop { position: absolute; inset: 0; background: var(--scrim); opacity: 0; transition: opacity .2s; }
 #sheet {
   position: absolute; left: 0; right: 0; bottom: 0;
-  max-height: calc(100% - env(safe-area-inset-top) - 24px); overflow-y: auto; overscroll-behavior: contain;
+  max-height: calc(100% - env(safe-area-inset-top) - 24px); overflow-y: auto; overscroll-behavior: none;
   background: var(--surface); border-radius: 14px 14px 0 0;
   padding: 0 16px calc(env(safe-area-inset-bottom) + 24px);
   transform: translateY(100%); transition: transform .24s cubic-bezier(.3,.7,.2,1);
@@ -1475,7 +1474,7 @@ main:has(> .gh.duo) { max-width: 1240px; }
 body:has(.foot-bar) #toast { bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 14px); }
 /* « Suivant » reste à la place exacte de « Ranger », même quand la page derrière a sa barre */
 body:has(.clarify), body:has(.next-foot) { --tabs-h: 0px; }
-@media (min-width: 900px) { .foot-bar { left: 260px; } .top.compact h1 { font-size: 34px; } }
+@media (min-width: 900px) { .foot-bar, .clar-foot { left: 260px; } .top.compact h1 { font-size: 34px; } }
 .gh-back { background: var(--accent-soft); border: 0; color: var(--accent); }
 .gh-back svg { width: 20px; height: 20px; }
 .foot-bar:has(.gh-back) { display: flex; justify-content: center; gap: 10px; }
