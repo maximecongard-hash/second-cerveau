@@ -77,11 +77,11 @@ export function clarifyView(arg) {
         + c('when', 'waiting', 'En attente') + c('when', 'someday', 'Un jour'), d.when === 'waiting' ? text('waiting_for', 'Attendu de', 'Attendu de… (personne, organisme)') : '') : ''}
       ${d.kind === 'project' ? ef('Première action', '', text('next', 'Première action', 'Par quoi commencer ?')) : placeRows(d, c)}
       ${task && S.prefs.contexts.length ? ef('Contexte', S.prefs.contexts.map(x => c('contexts', x, x, d.contexts.includes(x))).join('')) : ''}
-      <div class="clar-foot">
-        <div class="clar-sum">${esc(clarSummary(d))}</div>
-        <button class="btn primary block" data-act="clar" data-v="save" data-id="${id}">Ranger</button>
-        <div class="clar-more">${isNew ? act('keep', 'Trier plus tard') + act('cancel', 'Annuler') : act('done', 'Déjà fait') + act('trash', 'Supprimer', 'danger')}</div>
-      </div>
+    </div>`,
+    foot: `<div class="clar-foot">
+      <div class="clar-sum">${esc(clarSummary(d))}</div>
+      <button class="btn primary block" data-act="clar" data-v="save" data-id="${id}">Ranger</button>
+      <div class="clar-more">${isNew ? act('keep', 'Trier plus tard') + act('cancel', 'Annuler') : act('done', 'Déjà fait') + act('trash', 'Supprimer', 'danger')}</div>
     </div>`
   };
 }

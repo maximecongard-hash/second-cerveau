@@ -114,7 +114,7 @@ Les fichiers des modules sont décrits au [chapitre 6](#6-modules).
 
 ### Afficher
 
-- Route par hash `#/vue/argument`. Une vue est une fonction qui renvoie `{ title, html }`, avec au besoin `back` ou `up` (retour), `right`, `menu` (à la place de ⋯), `compact` et `sub` (en-tête avec sous-ligne), `fab`, `fabLabel` et `fabExtra` (barre d'ajout en bas, et un bouton à sa gauche) ; vue inconnue ou module éteint : accueil du premier module actif.
+- Route par hash `#/vue/argument`. Une vue est une fonction qui renvoie `{ title, html }`, avec au besoin `back` ou `up` (retour), `right`, `menu` (à la place de ⋯), `compact` et `sub` (en-tête avec sous-ligne), `foot` (barre fixe en bas, hors de `main`), `fab`, `fabLabel` et `fabExtra` (barre d'ajout en bas, et un bouton à sa gauche) ; vue inconnue ou module éteint : accueil du premier module actif.
 - `queueRender()` regroupe les rendus. Le HTML est reconstruit à chaque fois : ne rien garder dans le DOM.
 - Texte de l'utilisateur : toujours `esc()`, ou `md()` pour le Markdown.
 
