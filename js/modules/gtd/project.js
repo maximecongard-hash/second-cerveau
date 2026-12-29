@@ -2,7 +2,7 @@ import { esc, I, sec, chip, empty, md, today, cap, plural, fmtDate, fmtShort } f
 import { S, liveAll, ofKindAll, canEdit, isMine, linked, linkedIds, patch, unlink } from '../../core/store.js';
 import { kindOwner } from '../../core/modules.js';
 import { itemRow, linkedSection } from '../../core/links.js';
-import { shareMeta, personName } from '../../core/share.js';
+import { shareMeta, personName, markShareSeen } from '../../core/share.js';
 import { SH, sheet, showSheet, sheetHead } from '../../core/ui.js';
 import { sectionsOf, sectionTree, secOf, branchOf, logsOf, logDate, typeLabel, TYPES } from './frise.js';
 import { historyHTML } from './history.js';
@@ -144,6 +144,7 @@ export const moreLogs = pid => { const o = (S.ui.logN ??= {}); o[pid] = (o[pid] 
 export function projectView(id) {
   const p = S.items.get(id);
   if (!p || p.status === 'trashed') return page('Projet', card(empty('Projet introuvable', '<a class="btn" href="#/today">Retour</a>')));
+  markShareSeen(id);
   const ts = ofKindAll('task').filter(t => t.parent_id === id), ro = !canEdit(p);
   const open = ts.filter(t => t.status === 'active').length, done = ts.filter(t => t.status === 'done').length;
   // notes et signets du projet, rangés ou liés (module Notes, affichés via le registre), puis les autres éléments liés

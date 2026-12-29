@@ -1,7 +1,7 @@
 import { esc, I, empty, chip, plain, domain, fmtAgo, sec, itemDateHtml } from '../../core/util.js';
 import { S, live, ofKind, itemTags } from '../../core/store.js';
 import { folderOf, treeHTML, projectsHTML } from './folders.js';
-import { received, shareMeta } from '../../core/share.js';
+import { received, shareMeta, isNewShare } from '../../core/share.js';
 import { projectsOf, allEdges } from '../../core/links.js';
 
 // ---------------------------------------------------------------------------
@@ -31,7 +31,7 @@ export function noteRow(n) {
     <div class="row-icon">${I.note}</div>
     <div class="row-main"><div class="row-title">${pinMark(n)}${esc(n.title) || '<i>Sans titre</i>'}</div>${itemDateHtml(n)}
     ${snippet ? `<div class="row-snippet">${esc(snippet)}</div>` : ''}
-    <div class="row-meta">${shareMeta(n)}${projMeta(n)}${tagsMeta(n)}${linkMeta(n)}</div></div>
+    <div class="row-meta">${isNewShare(n) ? '<span class="m-new">Nouveau</span>' : ''}${shareMeta(n)}${projMeta(n)}${tagsMeta(n)}${linkMeta(n)}</div></div>
     ${n.image_path ? `<img class="thumb" data-img="${esc(n.image_path)}" alt="">` : ''}
   </div>`;
 }
@@ -65,7 +65,7 @@ export function notesList() {
     if (q) list = list.filter(n => matches(n, q));
     return list.sort(byPin);
   };
-  const got = pick(received('note'));
+  const got = pick(received('note')).sort((a, b) => isNewShare(b) - isNewShare(a));
   if (S.ui.noteScope === 'shared' && got.length) return got.map(noteRow).join('');
   const list = pick(ofKind('note'));
   const shared = got.length ? sec(`Partagées avec moi · ${got.length}`, got.map(noteRow).join('')) : '';

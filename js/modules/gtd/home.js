@@ -1,7 +1,7 @@
 import { esc, I, today, ymd, parseYmd, addDays, daysBetween, cap, plural, domain, fmtDur, fmtAgo, FMT_LONG } from '../../core/util.js';
 import { S, meId, ofKind, ofKindAll, liveAll, canEdit, isMine, byTitle } from '../../core/store.js';
 import { fromModules, viewOwner, isEnabled, isSchedulable } from '../../core/modules.js';
-import { received, forMe, myAgendaItems, unseenAssigned, assignedByMe, assigneeOf, firstName } from '../../core/share.js';
+import { received, forMe, myAgendaItems, unseenAssigned, assignedByMe, assigneeOf, firstName, isNewShare } from '../../core/share.js';
 import { inboxItems, projectsBy, nextActions, nextOf, sortTasks, somedayItems, worksOn } from './model.js';
 import { chosenColor, projIcon, projBadge } from './look.js';
 import { taskRow, starBtn, projectRow, workRow } from './rows.js';
@@ -75,18 +75,18 @@ const row = (t, o = {}) => taskRow(t, { noDate: !dated(t), extra: sunBtn(t), ...
 const counter = k => { const [label, icon, c, list] = LISTS[k]; return `<a class="gh-c" href="#/${k}"><span class="gh-ic" style="background:var(--cover-${c})">${icon}</span><b>${list().length}</b><span>${label}</span></a>`; };
 const line = (href, label, n = '') => `<a class="gh-line" href="${href}"><span>${label}</span>${n === '' ? '' : `<small>${n}</small>`}${I.right}</a>`;
 
-function tile(href, color, icon, title, n, sub) {
-  return `<a class="gh-p" href="${href}" style="background:${color}"><span>${icon}<i>${n}</i></span><span class="gh-p-t"><b>${title}</b><small>${sub}</small></span></a>`;
+function tile(href, color, icon, title, n, sub, isNew) {
+  return `<a class="gh-p" href="${href}" style="background:${color}"><span>${icon}${isNew ? '<em>Nouveau</em>' : `<i>${n}</i>`}</span><span class="gh-p-t"><b>${title}</b><small>${sub}</small></span></a>`;
 }
 function projectTile(p) {
   const open = ofKindAll('task').filter(t => t.parent_id === p.id && t.status === 'active'), next = nextOf(open);
   const flag = p.status === 'clarify' ? 'À clarifier' : p.review_date && p.review_date <= today() ? 'À revoir' : !isMine(p) ? `De ${esc(firstName(p.user_id))}` : '';
-  return tile(`#/project/${p.id}`, projColor(p), projIcon(p), esc(p.title) || 'Sans titre', open.length, [flag, next ? esc(next.title) : flag ? '' : 'Rien à faire'].filter(Boolean).join(' · '));
+  return tile(`#/project/${p.id}`, projColor(p), projIcon(p), esc(p.title) || 'Sans titre', open.length, [flag, next ? esc(next.title) : flag ? '' : 'Rien à faire'].filter(Boolean).join(' · '), isNewShare(p));
 }
 function projectTiles() {
   const loose = looseTasks();
   return `<div class="gh-h"><h2>Projets</h2><button data-act="fab" data-v="project">${I.plus}Nouveau</button></div>
-    <div class="gh-ps">${shownProjects().map(projectTile).join('')}${tile('#/loose', 'var(--cover-6)', I.list, 'Sans projet', loose.length, loose.length ? esc(loose[0].title) : 'Rien à faire')}</div>`;
+    <div class="gh-ps">${shownProjects().sort((a, b) => isNewShare(b) - isNewShare(a)).map(projectTile).join('')}${tile('#/loose', 'var(--cover-6)', I.list, 'Sans projet', loose.length, loose.length ? esc(loose[0].title) : 'Rien à faire')}</div>`;
 }
 // Revues : seulement quand c'est le moment
 function reviewLines() {

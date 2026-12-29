@@ -2,7 +2,7 @@ import { $, esc, I, iconChoice, logo } from './util.js';
 import { S, patch, canEdit } from './store.js';
 import { syncClass, syncLabel } from './sync.js';
 import { hydrateImages } from './images.js';
-import { VIEWS, enabledModules, viewOwner, kindOwner, getModule, isEnabled } from './modules.js';
+import { VIEWS, enabledModules, viewOwner, kindOwner, getModule, isEnabled, OPENED } from './modules.js';
 import { viewLogin } from './views.js';
 import { updateScene } from './scene.js';
 
@@ -189,6 +189,7 @@ export function openEditor(id, { focus, tab, back } = {}) {
   if (SH.editingId !== id) SH.tab = null;
   if (tab) SH.tab = tab;
   SH.editingId = id;
+  OPENED.forEach(f => f(id));
   renderEditor();
   if (moved) sheet.scrollTop = 0;
   showSheet();
