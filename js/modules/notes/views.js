@@ -1,7 +1,7 @@
 import { esc, I, empty, chip, plain, domain, fmtAgo, sec, itemDateHtml } from '../../core/util.js';
 import { S, live, ofKind, itemTags } from '../../core/store.js';
 import { folderOf, treeHTML, projectsHTML } from './folders.js';
-import { received, shareMeta, isNewShare } from '../../core/share.js';
+import { received, shareMeta, isNewShare, newNotes } from '../../core/share.js';
 import { projectsOf, allEdges } from '../../core/links.js';
 
 // ---------------------------------------------------------------------------
@@ -57,7 +57,7 @@ const tagChips = (list, cur, act) => {
   return tags.length ? `<div class="chips scroll">${tags.map(t => chip('#' + esc(t), cur === t, act, t)).join('')}</div>` : '';
 };
 
-// Notes reçues (partagées avec moi) : à part, sous les miennes, ou seules avec le filtre « Partagées »
+// Notes reçues (partagées avec moi) : les nouvelles en haut, les autres sous les miennes ou seules avec « Partagées »
 export function notesList() {
   const q = S.ui.noteQuery.trim().toLowerCase();
   const pick = list => {
@@ -65,22 +65,25 @@ export function notesList() {
     if (q) list = list.filter(n => matches(n, q));
     return list.sort(byPin);
   };
-  const got = pick(received('note')).sort((a, b) => isNewShare(b) - isNewShare(a));
-  if (S.ui.noteScope === 'shared' && got.length) return got.map(noteRow).join('');
+  const fresh = pick(newNotes()), got = pick(received('note').filter(n => !isNewShare(n)));
+  const top = fresh.length ? sec(`Nouvelles · ${fresh.length}`, fresh.map(noteRow).join('')) : '';
+  if (S.ui.noteScope === 'shared' && (got.length || fresh.length)) return top + got.map(noteRow).join('');
   const list = pick(ofKind('note'));
   const shared = got.length ? sec(`Partagées avec moi · ${got.length}`, got.map(noteRow).join('')) : '';
+  // sous des nouvelles, mes notes ont leur titre
+  const mine = html => (top ? sec('Mes notes', html) : html);
   // projets d'abord, puis dossiers, sauf pendant une recherche ou un filtre
   if (!q && !S.ui.noteTag && list.length) {
     const filed = [...list, ...ofKind('bookmark').sort(byPin)].filter(n => projectsOf(n).length);
     const rest = list.filter(n => !projectsOf(n).length);
     const head = t => `<div class="tree-head">${t}</div>`;
     if (filed.length) {
-      return `<div class="tree">${head('Projets')}${projectsHTML(filed, projectsOf)}</div>`
+      return top + `<div class="tree">${head('Projets')}${projectsHTML(filed, projectsOf)}</div>`
         + (rest.some(folderOf) ? head('Dossiers') + treeHTML(rest, head('Sans classement')) : rest.length ? head('Sans classement') + treeHTML(rest) : '') + shared;
     }
-    if (list.some(folderOf)) return treeHTML(list) + shared;
+    if (list.some(folderOf)) return top + mine(treeHTML(list)) + shared;
   }
-  return (list.length ? list.map(noteRow).join('') : got.length ? '' : empty(q || S.ui.noteTag ? 'Aucune note trouvée' : 'Aucune note', q ? '' : 'Ton second cerveau commence ici : idées, références, apprentissages.')) + shared;
+  return top + (list.length ? mine(list.map(noteRow).join('')) : got.length || fresh.length ? '' : empty(q || S.ui.noteTag ? 'Aucune note trouvée' : 'Aucune note', q ? '' : 'Ton second cerveau commence ici : idées, références, apprentissages.')) + shared;
 }
 export function bookmarksList() {
   const q = S.ui.bmQuery.trim().toLowerCase();

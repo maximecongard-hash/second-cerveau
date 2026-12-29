@@ -631,7 +631,10 @@ body.side-open .side-scrim { opacity: 1; pointer-events: auto; }
 .side-sub a svg { width: 17px; height: 17px; }
 .side-sub a.on { color: var(--text); font-weight: 500; }
 .side-sub a.on::before { content: ""; position: absolute; left: -11px; top: 8px; bottom: 8px; width: 1px; background: var(--accent); }
+.side-btn { position: relative; }
+.side-dot { position: absolute; top: 9px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--new); }
 .side-badge { margin-left: auto; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; background: transparent; color: var(--accent); font: 500 11px/18px var(--f-mono); text-align: right; }
+.side-badge.alert { border-radius: 99px; background: var(--new); color: var(--cover-fg); text-align: center; }
 .side-btn { margin-left: -10px; }
 .top h1 { flex: 1; min-width: 0; }
 .page.no-tabs { --tabs-h: 0px; }

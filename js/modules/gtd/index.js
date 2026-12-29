@@ -2,7 +2,7 @@ import { esc, I, sec, today, switchBtn } from '../../core/util.js';
 import { S, newItem, saveItem, touchPrefs } from '../../core/store.js';
 import { registerModule } from '../../core/modules.js';
 import { queueRender } from '../../core/ui.js';
-import { unseenAssigned } from '../../core/share.js';
+import { unseenAssigned, unseenShared } from '../../core/share.js';
 import { refreshEndAt, fmtClock, spentSec, DEFAULT_AREAS, inboxItems, areas, migrateAreas } from './model.js';
 import { anyRow } from './rows.js';
 import { views } from './views.js';
@@ -82,7 +82,7 @@ registerModule({
     endNotify: true
   },
   ui: { day: today(), reorder: false, review: new Set() },
-  badge: () => inboxItems().length + unseenAssigned().length,
+  badge: () => inboxItems().length + unseenAssigned().length + unseenShared().length,
   menu: () => [
     ['#/evening', 'Revue du soir'],
     ['#/projects', 'Tous les projets'],

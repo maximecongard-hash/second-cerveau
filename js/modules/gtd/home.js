@@ -1,7 +1,7 @@
 import { esc, I, today, ymd, parseYmd, addDays, daysBetween, cap, plural, domain, fmtDur, fmtAgo, FMT_LONG } from '../../core/util.js';
 import { S, meId, ofKind, ofKindAll, liveAll, canEdit, isMine, byTitle } from '../../core/store.js';
 import { fromModules, viewOwner, isEnabled, isSchedulable } from '../../core/modules.js';
-import { received, forMe, myAgendaItems, unseenAssigned, assignedByMe, assigneeOf, firstName, isNewShare } from '../../core/share.js';
+import { received, forMe, myAgendaItems, unseenAssigned, assignedByMe, assigneeOf, firstName, isNewShare, unseenShared } from '../../core/share.js';
 import { inboxItems, projectsBy, nextActions, nextOf, sortTasks, somedayItems, worksOn } from './model.js';
 import { chosenColor, projIcon, projBadge } from './look.js';
 import { taskRow, starBtn, projectRow, workRow } from './rows.js';
@@ -30,7 +30,7 @@ const openTasks = () => {
 // Reçues hors projet (partagées directement, ou par un lien) : elles n'ont que ces listes pour apparaître
 const direct = status => received('task').filter(t => t.status === status && (forMe(t) || !projOf(t)));
 const LISTS = {
-  inbox: ['À regarder', I.inbox, 1, () => [...inboxItems(), ...unseenAssigned()]],
+  inbox: ['À regarder', I.inbox, 1, () => [...inboxItems(), ...unseenAssigned(), ...unseenShared()]],
   dated: ['Datées', I.calendar, 3, () => openTasks().filter(t => dated(t) && firstDate(t) > today())
     .sort((a, b) => firstDate(a).localeCompare(firstDate(b)) || (a.scheduled_time || '').localeCompare(b.scheduled_time || ''))],
   waiting: ['En attente', I.timer, 5, () => [...ofKind('task').filter(t => t.status === 'waiting' && !givenAway(t)), ...direct('waiting'), ...assignedByMe()].sort(byAge)],
@@ -202,8 +202,13 @@ export function lookView() {
     const ts = mine.filter(t => t.user_id === u);
     return card(ts.map(t => row(t, { note: true, extra: seen(t) + sunBtn(t) })).join(''), `Confiées par ${esc(firstName(u))}`, ts.length);
   }).join('');
-  return page(LISTS.inbox[0], inbox + given || card(none('Rien à regarder. Tes idées notées et les actions qu’on te confie arrivent ici.')),
-    { sub: mine.length ? '« Vu » range l’action dans son projet.' : '' });
+  const ours = unseenShared().sort(byAge);
+  const shared = [...new Set(ours.map(t => t.user_id))].map(u => {
+    const ts = ours.filter(t => t.user_id === u);
+    return card(ts.map(t => row(t, { extra: `<button class="chip" data-act="share-seen" data-id="${t.id}">Vu</button>` + sunBtn(t) })).join(''), `Partagées par ${esc(firstName(u))}`, ts.length);
+  }).join('');
+  return page(LISTS.inbox[0], inbox + given + shared || card(none('Rien à regarder. Tes idées notées et les actions qu’on te confie ou partage arrivent ici.')),
+    { sub: mine.length || ours.length ? '« Vu » range l’action dans son projet.' : '' });
 }
 
 // À faire (« Choisir ») : les actions sans date, un groupe par projet, un seul ouvert à la fois
