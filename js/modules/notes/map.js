@@ -1,53 +1,84 @@
 import { esc } from '../../core/util.js';
-import { S } from '../../core/store.js';
-import { SH, sheet, showSheet, openEditor } from '../../core/ui.js';
-import { neighbours, kindLabel } from '../../core/links.js';
+import { S, canEdit, link } from '../../core/store.js';
+import { SH, renderEditor, toast } from '../../core/ui.js';
+import { RELS, REL_TYPES, edgeExcerpt, setRel, unrelate, kindLabel } from '../../core/links.js';
 
 // ---------------------------------------------------------------------------
-// Carte des liens autour d'un élément : lui au centre, ses voisins en cercle,
-// les voisins de ses voisins en points pâles. Toucher un point le met au centre.
+// Liens d'une note, au pied de son texte : une carte (en haut ce qu'elle cite, en bas ce qui s'appuie sur elle)
+// ou une liste (sens du lien, phrase). Toucher une note l'ouvre.
 // ---------------------------------------------------------------------------
-const W = 340, H = 360, CX = W / 2, CY = H / 2, MAX = 12;
-const short = (s, n = 18) => (s.length > n ? s.slice(0, n - 1) + '…' : s) || 'Sans titre';
-const clamp = (v, max) => Math.min(max - 8, Math.max(8, v));
-const line = (a, b) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
-const dot = (x, [px, py], r, cls, label) => `<g data-act="map-go" data-id="${x.id}" class="map-node ${cls}"><circle class="hit" cx="${px}" cy="${py}" r="22"/><circle cx="${px}" cy="${py}" r="${r}"/>${label ? `<text x="${Math.min(W - 48, Math.max(48, px))}" y="${py + r + 13}">${esc(short(x.title))}</text>` : ''}</g>`;
+const W = 358, NW = 152, NH = 50, STEP = 96, CX = W / 2, COLS = [81, 277], MAX = 6;
+const nameOf = x => x.title.trim() || 'Sans titre';
+const otherOf = (e, id) => S.items.get(e.from === id ? e.to : e.from);
+const wordOf = (e, id) => RELS[e.type][e.from === id ? 0 : 1];
 
-function draw() {
-  const it = S.items.get(S.ui.mapId);
-  const all = neighbours(it.id);
-  const ring = all.slice(0, MAX);
-  const seen = new Set([it.id, ...all.map(x => x.id)]);
-  let lines = '', nodes = '';
-  ring.forEach((x, i) => {
-    const a = -Math.PI / 2 + (i + .5) * 2 * Math.PI / ring.length;
-    const r = ring.length > 7 && i % 2 ? 78 : 115;
-    const p = [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
-    lines += line([CX, CY], p);
-    neighbours(x.id).filter(y => !seen.has(y.id)).slice(0, 2).forEach((y, j) => {
-      seen.add(y.id);
-      const b = a + (j ? .26 : -.26);
-      const q = [clamp(CX + Math.cos(b) * 172, W), clamp(CY + Math.sin(b) * 172, H)];
-      lines += line(p, q);
-      nodes += dot(y, q, 4, 'far');
-    });
-    nodes += dot(x, p, 9, x.kind === 'project' ? 'proj' : '', true);
+function twoLines(s, max = 19) {
+  const out = [''];
+  for (const w of s.split(/\s+/)) {
+    const cur = out.at(-1);
+    if (!cur || (cur + ' ' + w).length <= max) out[out.length - 1] = (cur + ' ' + w).trim();
+    else out.push(w);
+  }
+  const two = out.slice(0, 2).map(l => (l.length > max ? l.slice(0, max - 1) + '…' : l));
+  if (out.length > 2 && !two[1].endsWith('…')) two[1] = two[1].slice(0, max - 1) + '…';
+  return two;
+}
+const node = (x, cx, y, me) => {
+  const t = twoLines(nameOf(x));
+  return `<g class="nm-node ${me ? 'me' : ''} ${x.kind === 'project' ? 'proj' : ''}" transform="translate(${cx} ${y})" ${me ? '' : `data-act="edit" data-id="${x.id}" role="button" aria-label="Ouvrir : ${esc(nameOf(x))}"`}>
+    <rect x="${-NW / 2}" width="${NW}" height="${NH}" rx="8"/>${t.map((l, i) => `<text y="${(t.length > 1 ? 21 : 30) + i * 16}">${esc(l)}</text>`).join('')}</g>`;
+};
+
+// Deux notes par rang, la dernière au centre s'il y en a un nombre impair : elle est au rang le plus éloigné,
+// car les traits des rangs éloignés passent par le milieu, entre les deux colonnes.
+export function mapHTML(it, edges) {
+  const up = edges.filter(e => e.from === it.id && e.type !== 'link').slice(0, MAX);
+  const down = edges.filter(e => e.from !== it.id || e.type === 'link').slice(0, MAX);
+  const top = Math.ceil(up.length / 2) * STEP;
+  let paths = '', nodes = '', words = '';
+  const draw = (list, dir) => list.forEach((e, i) => {
+    const x = i === list.length - 1 && !(i % 2) ? CX : COLS[i % 2], rank = Math.floor(i / 2) + 1;
+    const y = top + dir * rank * STEP;
+    // bord de la note tourné vers le centre, et bout du tronc à la hauteur du rang précédent
+    const edge = dir < 0 ? y + NH : y, turn = dir < 0 ? y + STEP : y - STEP + NH, start = dir < 0 ? top : top + NH;
+    paths += `<path d="M${CX} ${start}L${CX} ${turn}L${x} ${edge}"/>`;
+    words += `<text class="nm-word" x="${(CX + x) / 2}" y="${(turn + edge) / 2 + 4}">${RELS[e.type][e.from === it.id ? 0 : 1]}</text>`;
+    nodes += node(otherOf(e, it.id), x, y);
   });
-  nodes += dot(it, [CX, CY], 15, 'center', true);
-  sheet.innerHTML = `<div class="sheet-head"><button class="link" data-act="map-back">Retour</button><span class="sheet-kind">Liens</span><span></span></div>
-    <svg class="map" viewBox="0 0 ${W} ${H}">${lines}${nodes}</svg>
-    ${all.length > MAX ? `<p class="muted">${all.length - MAX} autres liens dans la fiche.</p>` : ''}
-    <button class="map-card" data-act="edit" data-id="${it.id}"><span class="link-kind">${esc(kindLabel(it.kind))}</span><b>${esc(it.title) || 'Sans titre'}</b><span class="muted">Ouvrir · ${all.length} lien${all.length > 1 ? 's' : ''}</span></button>`;
-  sheet.scrollTop = 0;
+  draw(up, -1);
+  draw(down, 1);
+  const h = top + NH + Math.ceil(down.length / 2) * STEP, rest = edges.length - up.length - down.length;
+  return `<svg class="nmap" viewBox="0 -2 ${W} ${h + 4}">${paths}${nodes}${node(it, CX, top, true)}${words}</svg>
+    ${rest ? `<p class="muted small">${rest > 1 ? `${rest} autres liens` : '1 autre lien'} dans la liste.</p>` : ''}`;
+}
+
+export function listHTML(it, edges) {
+  return `<div class="nl">${edges.map(e => {
+    const x = otherOf(e, it.id), mine = e.from === it.id, side = mine ? 0 : 1, ex = edgeExcerpt(e);
+    // le sens est porté par la note qui dépend de l'autre : il faut pouvoir la modifier
+    const can = canEdit(S.items.get(e.from)), open = can && S.ui.relOpen === x.id;
+    const types = [e.text ? 'cite' : 'link', ...REL_TYPES];
+    return `<div class="nl-row"><div class="nl-top"><button type="button" class="nl-rel" data-act="rel-open" data-id="${x.id}" aria-expanded="${open}" ${can ? '' : 'disabled'}>${wordOf(e, it.id)}${can ? ' ▾' : ''}</button>
+        ${e.type === 'cite' || !can ? '' : `<button type="button" class="x" data-act="rel-del" data-id="${x.id}" aria-label="Retirer ce lien">×</button>`}</div>
+      ${open ? `<div class="chips wrap">${types.map(t => `<button type="button" class="chip ${t === e.type ? 'on' : ''}" data-act="rel-set" data-from="${e.from}" data-to="${e.to}" data-v="${t}">${RELS[t][side]}</button>`).join('')}</div>` : ''}
+      <button type="button" class="nl-go" data-act="edit" data-id="${x.id}">${x.kind === 'note' ? '' : `<span class="link-kind">${esc(kindLabel(x.kind))}</span>`}${esc(nameOf(x))}</button>
+      ${ex ? `<div class="cite-text">${ex}</div>` : ''}</div>`;
+  }).join('')}</div>`;
 }
 
 export const mapActs = {
-  'map-open': el => {
-    SH.mode = 'link'; // sous-feuille de l'éditeur
-    S.ui.mapId = el.dataset.id;
-    draw();
-    showSheet();
+  'links-view': el => { S.ui.noteLinks = el.dataset.v; renderEditor(); },
+  'rel-open': el => { S.ui.relOpen = S.ui.relOpen === el.dataset.id ? null : el.dataset.id; renderEditor(); },
+  'rel-set': el => {
+    const { from, to, v } = el.dataset;
+    if (v === 'link') link(from, to); // sans précision ni citation, le lien simple doit exister
+    setRel(from, to, REL_TYPES.includes(v) ? v : null);
+    S.ui.relOpen = null;
+    renderEditor();
   },
-  'map-go': el => { S.ui.mapId = el.dataset.id; draw(); },
-  'map-back': () => openEditor(SH.editingId)
+  'rel-del': el => {
+    const id = SH.editingId, undo = unrelate(id, el.dataset.id);
+    renderEditor();
+    toast('Lien retiré', () => { undo(); if (SH.mode === 'editor' && SH.editingId === id) renderEditor(); });
+  }
 };

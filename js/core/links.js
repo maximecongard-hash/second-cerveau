@@ -1,5 +1,5 @@
 import { $, I, esc, empty, sec, chip } from './util.js';
-import { S, newItem, saveItem, patch, live, linked, linkedIds, link, unlink, mentionsOf, findByTitle, canEdit } from './store.js';
+import { S, newItem, saveItem, patch, live, liveAll, linked, linkedIds, link, unlink, mentionsOf, findByTitle, wikiRank, canEdit, isMine, meId } from './store.js';
 import { ACTS, kindOwner } from './modules.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast } from './ui.js';
 
@@ -22,14 +22,73 @@ function excerpt(body, title) {
   return `${before.length > 60 ? '…' + esc(before.slice(-60)) : esc(before)}<mark>${esc(line.slice(at + 2, at + key.length - 2))}</mark>${after.length > 60 ? esc(after.slice(0, 60)) + '…' : esc(after)}`;
 }
 
-// Voisins d'un élément : liens posés à la main, éléments qui le citent, éléments qu'il cite
-export function neighbours(id) {
-  const it = S.items.get(id);
-  if (!it) return [];
-  const out = new Set([...linkedIds(id), ...mentionsOf(it).map(x => x.id)]);
-  for (const m of (it.body || '').matchAll(/\[\[([^\]\n]+)\]\]/g)) { const hit = findByTitle(m[1]); if (hit) out.add(hit.id); }
-  out.delete(id);
-  return [...out].map(i => S.items.get(i)).filter(i => i && i.status !== 'trashed' && i.kind !== 'area');
+// ---------------------------------------------------------------------------
+// Tous les liens en un seul endroit, qu'ils soient écrits dans un texte ([[titre]]), posés avec « Lier à… » (links)
+// ou précisés (meta.rels = { id de l'autre : type }, porté par l'élément qui dépend de l'autre).
+// ---------------------------------------------------------------------------
+// type : [vu de l'élément qui porte le lien, vu de l'autre, phrase du choix « Cette note est… »]
+export const RELS = {
+  cite: ['Cite', 'Citée par'],
+  link: ['Liée à', 'Liée à'],
+  example: ['Exemple de', 'A pour exemple', 'un exemple de'],
+  develops: ['Développe', 'Développée par', 'un développement de'],
+  opposes: ['S’oppose à', 'S’oppose à', 'opposée à'],
+  follows: ['Suite de', 'A pour suite', 'la suite de']
+};
+export const REL_TYPES = ['example', 'develops', 'opposes', 'follows'];
+
+// Un seul lien par paire : le type choisi l'emporte sur la citation, qui l'emporte sur le lien simple.
+// Lien : { from, to, type, text : cité dans un texte, hand : posé avec « Lier à… » }
+export function allEdges() {
+  const items = liveAll().filter(i => i.kind !== 'area'), ids = new Set(items.map(i => i.id)), titles = new Map(), pairs = new Map();
+  const put = (from, to, type, flag) => {
+    if (from === to || !ids.has(to)) return;
+    const k = from < to ? from + to : to + from;
+    if (!pairs.has(k)) pairs.set(k, { from, to, type, text: false, hand: false });
+    if (flag) pairs.get(k)[flag] = true;
+  };
+  const key = (owner, title) => owner + '|' + title.trim().toLowerCase();
+  for (const i of items) {
+    const k = key(i.user_id, i.title), cur = titles.get(k);
+    if (i.title.trim() && (!cur || wikiRank(i) < wikiRank(cur))) titles.set(k, i);
+  }
+  for (const i of items) for (const [to, t] of Object.entries(i.meta?.rels || {})) if (REL_TYPES.includes(t)) put(i.id, to, t);
+  for (const i of items) {
+    if (!i.body?.includes('[[')) continue;
+    for (const m of i.body.matchAll(/\[\[([^\]\n]+)\]\]/g)) {
+      const hit = titles.get(key(i.user_id, m[1])) || titles.get(key(meId(), m[1]));
+      if (hit) put(i.id, hit.id, 'cite', 'text');
+    }
+  }
+  for (const i of items) for (const to of i.links || []) put(i.id, to, 'link', 'hand');
+  return [...pairs.values()];
+}
+export const edgesOf = id => allEdges().filter(e => e.from === id || e.to === id);
+// Phrase où l'un des deux cite l'autre
+export const edgeExcerpt = e => {
+  const a = S.items.get(e.from), b = S.items.get(e.to);
+  return excerpt(a.body, b.title) || excerpt(b.body, a.title);
+};
+const withoutRel = (it, id) => { const r = { ...(it.meta?.rels || {}) }; delete r[id]; return r; };
+const putRels = (it, rels) => patch(it.id, { meta: { ...(it.meta || {}), rels } });
+// Précise un lien, ou retire la précision (type vide). Un seul sens entre deux éléments : le nouveau remplace l'inverse.
+export function setRel(from, to, type) {
+  const a = S.items.get(from), b = S.items.get(to);
+  if (!a || !b) return;
+  if (b.meta?.rels?.[from] && canEdit(b)) putRels(b, withoutRel(b, from));
+  if (type) putRels(a, { ...withoutRel(a, to), [to]: type });
+  else if (a.meta?.rels?.[to]) putRels(a, withoutRel(a, to));
+}
+// Retire le lien entre deux éléments, sauf s'il est écrit dans un texte. Renvoie de quoi annuler.
+export function unrelate(a, b) {
+  const before = [[a, b], [b, a]].map(([x, y]) => { const it = S.items.get(x); return { x, y, linked: !!it?.links?.includes(y), rel: it?.meta?.rels?.[y] }; });
+  setRel(a, b, null);
+  unlink(a, b);
+  return () => before.forEach(({ x, y, linked, rel }) => {
+    if (rel) setRel(x, y, rel);
+    const it = S.items.get(x);
+    if (linked && it && !it.links?.includes(y)) patch(x, { links: [...(it.links || []), y] });
+  });
 }
 
 // Projets d'un élément : celui où il est rangé (parent_id) et ceux qui lui sont liés, pour l'écran c'est pareil
@@ -146,10 +205,11 @@ Object.assign(ACTS, {
   // [[Titre]] : ouvre l'élément de ce titre, sinon crée la note
   wiki: el => {
     const t = el.dataset.title;
-    const hit = findByTitle(t);
+    const from = S.items.get(SH.editingId); // texte partagé : le titre se cherche d'abord chez son propriétaire
+    const hit = (from && !isMine(from) && findByTitle(t, from.user_id)) || findByTitle(t);
     if (hit) { openEditor(hit.id); return; }
     if (!kindOwner('note')) { toast(`Aucun élément « ${t} »`); return; }
-    openEditor(saveItem(newItem({ kind: 'note', title: t })).id);
+    openEditor(saveItem(newItem({ kind: 'note', title: t })).id, { tab: 'edit' });
   },
   pin: el => {
     const it = S.items.get(el.dataset.id);

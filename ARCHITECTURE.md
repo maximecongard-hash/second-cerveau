@@ -73,7 +73,7 @@ Quatre idées suffisent pour s'y retrouver :
 | `views.js` | recherche, Réglages (accueil `settingsGroups`, une page par groupe, raccourcis du haut `settingsTiles`), connexion |
 | `iphone.js` | Réglages > iPhone : raccourcis, widget (préférence `widget`), clés d'accès |
 | `events.js` | écouteurs globaux, liens `#/open/<id>` et `#/settings/<groupe>`, reprise au premier plan |
-| `links.js` | bloc « Liés », feuille « Lier à… » (pastilles par type, sans les actions terminées ; le projet d’une note ou d’un signet est un lien comme un autre ; la liste des notes les range d’abord par projet, puis par dossier), `[[liens]]`, épingle |
+| `links.js` | tous les liens réunis (`allEdges`, `edgesOf`, types `RELS`, `setRel`, `unrelate`), bloc « Liés », feuille « Lier à… » (pastilles par type, sans les actions terminées ; le projet d’une note ou d’un signet est un lien comme un autre ; la liste des notes les range d’abord par projet, puis par dossier), `[[liens]]`, épingle |
 | `share.js` | feuilles « Partager » et « Confier à… », sélecteurs d'éléments reçus (`received`, `forMe`, `myAgendaItems`) |
 | `users.js` | Réglages > Compte et > Utilisateurs |
 | `images.js` | photos : réduction à 1600 px, envoi, adresses signées |
@@ -111,6 +111,7 @@ Les fichiers des modules sont décrits au [chapitre 6](#6-modules).
 
 - `live()` et `ofKind(k)` : **mes** éléments. `liveAll()` et `ofKindAll(k)` : avec ceux qu'on m'a partagés.
 - `linked(id)` : éléments liés, dans les deux sens. `mentionsOf(it)` : ceux qui citent `[[titre]]`.
+- `edgesOf(id)` (`core/links.js`) : tous les liens d'un élément, un seul par paire, qu'ils viennent d'un texte (`[[titre]]`), de « Lier à… » (`links`) ou d'une précision (`meta.rels`). Cartes et compteurs s'en servent : ne pas relire ces trois sources à part.
 
 ### Afficher
 
@@ -168,7 +169,7 @@ Chaînes locales `YYYY-MM-DD` avec `today()`, `ymd()`, `addDays()`, `parseYmd()`
 | `section` | gtd | section d'un projet | `sup` (section parente) |
 | `plog` | gtd | entrée de frise, récit dans `body` | `types[]` (`feature`, `code`, `fix`, `design`), `date`, `version` |
 | `work` | gtd | temps de travail sur un projet | `task` (action, facultative) |
-| `note` | notes | note Markdown | `folder` (« Jardin/Arbres »), `rels` (liens logiques, voir 6.6) |
+| `note` | notes | note Markdown | `folder` (« Jardin/Arbres »), `rels` (type des liens, voir 6.6) |
 | `bookmark` | notes | signet : `active` à lire, `done` lu | |
 | `workout` | sport | séance prévue | `sport`, `goal`, `blocks` ou `exercises`, `result`, `tpl`, `manualDur` |
 | `workout_log` | sport | séance faite, copie figée | comme `workout`, sans `tpl` ; `result.ext_id` si importée |
@@ -259,7 +260,9 @@ Jour et semaine en grille horaire, mois en points de couleur avec la journée en
 Notes Markdown, signets, éléments épinglés.
 
 - **Vues** : `notes`, `bookmarks`, `pinned`.
-- **Fichiers** : `editor.js`, `views.js`, `live.js` (mise en forme pendant la saisie : calque coloré sous un champ transparent), `wiki.js` (saisie des `[[liens]]`), `folders.js` (dossiers), `map.js` (carte des liens).
+- **Fichiers** : `editor.js`, `views.js`, `live.js` (mise en forme pendant la saisie : calque coloré sous un champ transparent), `wiki.js` (saisie des `[[liens]]`), `folders.js` (dossiers), `map.js` (liens au pied de la note : carte ou liste).
+- **Lecture d'abord** : une note s'ouvre mise en forme, ses liens se touchent. « Modifier » passe `SH.tab` à `edit` (texte brut, classement), « OK » le remet à `read`. Une note vide s'ouvre en écriture.
+- **Retour** : `openEditor()` empile la fiche quittée dans `SH.trail` ; `trailBack()` donne le bouton, `goBack()` y revient. Vidé à la fermeture.
 - Un dossier n'est qu'un chemin dans `meta.folder` : il existe tant qu'une note est dedans.
 
 ### 6.4 Sport (`sport`, éteint par défaut)
@@ -287,7 +290,7 @@ Recettes → panier → semaine et liste de courses.
 
 Livres à lire, en cours, lus. Vue `library` ; fichiers `model.js`, `views.js`, `editor.js` (fiche en deux onglets), `notes.js` (carte des idées), `graph.js` (son placement : les traits passent entre les étages, jamais sur une note), `free.js` (carte rangée à la main : positions et tracé qui contourne les notes), `drag.js` (déplacer une note). « En cours » est `meta.reading` et non un statut, pour ne pas remplir les listes d'Organisation.
 
-Les notes d'un livre sont les notes et signets liés à lui. Leurs liens logiques sont dans `meta.rels` de la note qui dépend de l'autre : `{ id: type }`, type `example`, `develops`, `opposes` ou `follows`.
+Les notes d'un livre sont les notes et signets liés à lui. La carte montre tous leurs liens (`allEdges`) : « Cite », « Liée à » ou un type choisi. Le type est dans `meta.rels` de la note qui dépend de l'autre : `{ id: type }`, type `example`, `develops`, `opposes` ou `follows`. Il se choisit depuis cette carte ou depuis la liste des liens d'une note.
 
 Positions choisies à la main : `meta.map` du livre, `{ id de la note: [centre x, haut y] }`. Absent ou `null` : rangement automatique. Une note sans position est placée à un endroit libre.
 

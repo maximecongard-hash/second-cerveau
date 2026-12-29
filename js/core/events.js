@@ -3,7 +3,7 @@ import { hasMouse } from './util.js';
 import { S, patch, persistNow } from './store.js';
 import { sync, setSyncState } from './sync.js';
 import { MODULES, ACTS, FORMS } from './modules.js';
-import { app, render, flushPendingRender, SH, closeSheet, openEditor, renderEditor, setField, openMenu, openSide, closeSide, runUndo, activeModule, toast } from './ui.js';
+import { app, render, flushPendingRender, SH, closeSheet, openEditor, renderEditor, setField, openMenu, openSide, closeSide, runUndo, activeModule, toast, goBack } from './ui.js';
 import { liveSearch } from './views.js';
 import { liveLinkSearch } from './links.js';
 
@@ -12,6 +12,7 @@ import { liveLinkSearch } from './links.js';
 // ---------------------------------------------------------------------------
 Object.assign(ACTS, {
   close: () => closeSheet(),
+  'trail-back': () => goBack(),
   'close-go': (el, e) => { e.preventDefault(); const href = el.getAttribute('href'); closeSheet(); location.hash = href; },
   menu: () => openMenu(),
   undo: () => runUndo(),

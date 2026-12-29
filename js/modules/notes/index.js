@@ -1,7 +1,7 @@
 import { $, I } from '../../core/util.js';
 import { S, newItem, saveItem, patch, findByTitle, canEdit } from '../../core/store.js';
 import { registerModule } from '../../core/modules.js';
-import { SH, render, renderEditor, toast } from '../../core/ui.js';
+import { SH, sheet, render, renderEditor, closeSheet, toast } from '../../core/ui.js';
 import { hydrateImages } from '../../core/images.js';
 import { KINDS, views, anyRow, notesList, bookmarksList } from './views.js';
 import { editorHTML, setField, createAndEdit } from './editor.js';
@@ -16,6 +16,16 @@ import { renameCitations, projectsOf } from '../../core/links.js';
 // ---------------------------------------------------------------------------
 const acts = {
   ...folderActs, ...mapActs, ...wikiActs,
+  'note-edit': () => { SH.tab = 'edit'; renderEditor(); },
+  // « OK » : retour à la lecture ; une note restée vide se ferme (et part à la corbeille, comme avant)
+  'note-ok': () => {
+    document.activeElement?.blur(); // titre modifié : ses citations suivent avant le nouveau rendu
+    const it = S.items.get(SH.editingId);
+    if (it && !it.title.trim() && !it.body.trim() && !it.url && !it.image_path) { closeSheet(); return; }
+    SH.tab = 'read';
+    renderEditor();
+    sheet.scrollTop = 0;
+  },
   'note-kind': el => {
     const it = S.items.get(SH.editingId);
     const kind = el.dataset.v;
@@ -99,7 +109,7 @@ registerModule({
   ownTrash: KINDS,
   kindLabel: { note: 'Note', bookmark: 'Signet' },
   views, acts, forms, fab,
-  ui: { noteScope: 'mine', noteTag: null, noteQuery: '', bmFilter: 'todo', bmTag: null, bmQuery: '', openFolders: [], mapId: null, noteTaskFor: null },
+  ui: { noteScope: 'mine', noteTag: null, noteQuery: '', bmFilter: 'todo', bmTag: null, bmQuery: '', openFolders: [], noteLinks: 'carte', relOpen: null, noteTaskFor: null },
   editor: editorHTML,
   setField,
   row: anyRow,
