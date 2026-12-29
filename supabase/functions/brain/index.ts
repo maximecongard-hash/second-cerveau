@@ -296,13 +296,17 @@ async function reminders(req: Request) {
   await db(`items?id=in.(${due.map((i: { id: string }) => i.id).join(',')})`, { method: 'PATCH', body: JSON.stringify({ reminded_at: now }), headers: { Prefer: 'return=minimal' } });
   let sent = 0;
   for (const it of due) {
-    const r = await notifyUser(it.user_id, {
-      title: it.title || 'Rappel',
-      body: firstLine(it.body) || 'Rappel Brain',
-      tag: it.id,
-      url: `./#/open/${it.id}`
-    }, cfg);
-    sent += r.sent;
+    // Action confiée ou partagée : voir remind_audience (schéma 32). Schéma ancien : le propriétaire.
+    const who: string[] = await db('rpc/remind_audience', { method: 'POST', body: JSON.stringify({ p_item: it.id }) }).catch(() => [it.user_id]);
+    for (const user of who) {
+      const r = await notifyUser(user, {
+        title: it.title || 'Rappel',
+        body: firstLine(it.body) || 'Rappel Brain',
+        tag: it.id,
+        url: `./#/open/${it.id}`
+      }, cfg);
+      sent += r.sent;
+    }
   }
   return json({ due: due.length, sent, ended, notices });
 }

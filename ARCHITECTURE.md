@@ -323,6 +323,12 @@ Seul le propriétaire confie (`openAssign`). `meta.assignee` = la personne ; `me
 - **Chez le propriétaire** : « En attente », sous « Confiées ».
 - **Avis** : le trigger `queue_notice` remplit `notices` quand l'action est confiée, ou terminée par quelqu'un d'autre ; `brain/reminders` les envoie.
 
+### Nouveau partage et rappels partagés
+
+- Le trigger `queue_share_notice` remplit `notices` au partage d'un projet ou d'une note.
+- Chez l'invité, « Nouveau » sur la tuile du projet ou la note, en tête de liste, jusqu'à la première ouverture (pref `shareSeen`, `isNewShare`).
+- Rappel (`remind_audience`) : action confiée, la personne seule (en rouge chez elle) ; action partagée, tous ceux qui y ont accès ; sinon le propriétaire.
+
 ### Compte agent
 
 Un compte à part pour Claude. Désigné dans `agent_grants` (par le SQL Editor seulement), il lit et modifie tous les éléments du propriétaire ; dans l'app, ils comptent comme les siens (`S.grants`, `isMine`). Il ne peut ni supprimer pour de bon, ni toucher aux réglages, clés ou abonnements. Utilisation : [AGENTS.md](AGENTS.md), « Compte agent ».
@@ -352,6 +358,7 @@ Photos : bucket privé `captures`, dans `<compte>/` (app) ou `inbox/<clé>/` (ra
 | `widget_today` | widget (clé d'accès) |
 | `calendar_feed` | flux Calendrier (jeton) |
 | `share_item` | app : partager |
+| `remind_audience` | fonction `brain` : qui reçoit un rappel |
 | `brain_status`, `brain_setup` | app : Réglages > Installation |
 | `row_role`, `tree_role`, `item_role`, `parent_ok` | règles d'accès de `items` |
 

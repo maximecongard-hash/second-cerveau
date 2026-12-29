@@ -1051,10 +1051,68 @@ create trigger items_queue_notice after insert or update of meta, status on publ
 -- ---------------------------------------------------------------------------
 -- 9. État de l'installation, lu par Réglages > Installation
 -- ---------------------------------------------------------------------------
+-- Nouveau partage d'un projet ou d'une note : avis à la personne invitée (schéma 32).
+-- Un changement de droit ne prévient pas (share_item met alors la ligne à jour, sans insertion).
+create or replace function public.queue_share_notice() returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  it    public.items;
+  v_who text;
+begin
+  select * into it from public.items where id = new.item_id;
+  if it.kind not in ('project', 'note') then return null; end if;
+  select name into v_who from public.profiles where id = new.owner_id;
+  insert into public.notices (user_id, item_id, title, body)
+  values (new.user_id, it.id,
+          coalesce(nullif(v_who, ''), 'Quelqu’un') || ' t’a partagé ' || case it.kind when 'note' then 'une note' else 'un projet' end,
+          concat_ws(' · ', nullif(it.title, ''), case new.role when 'view' then 'lecture seule' else 'tu peux modifier' end));
+  return null;
+end $$;
+drop trigger if exists shares_notice on public.shares;
+create trigger shares_notice after insert on public.shares
+  for each row execute function public.queue_share_notice();
+
+-- Qui reçoit le rappel d'un élément (schéma 32), pour la fonction brain seulement :
+--   action confiée : la personne à qui elle est confiée, elle seule ;
+--   action partagée (mêmes chemins que row_role : rangement, puis un lien direct) : tous ceux qui y ont accès ;
+--   sinon : le propriétaire.
+create or replace function public.remind_audience(p_item uuid) returns setof uuid
+language sql stable security definer set search_path = public as $$
+  with recursive it as (select * from public.items where id = p_item),
+  seeds as (
+    select i.id, i.user_id, i.parent_id from it i
+    union all
+    select l.id, l.user_id, l.parent_id from it i join public.items l
+      on l.id <> i.id and l.status <> 'trashed' and (l.id = any (i.links) or (l.links @> array[i.id] and l.user_id = i.user_id))
+  ),
+  up (id, user_id, parent_id, depth) as (
+    select id, user_id, parent_id, 0 from seeds
+    union all
+    select p.id, p.user_id, p.parent_id, u.depth + 1 from public.items p join up u on p.id = u.parent_id where u.depth < 12
+  ),
+  who as (
+    select user_id from it
+    union select s.user_id from public.shares s join up on s.item_id = up.id
+    -- le propriétaire d'un ancêtre est aussi propriétaire de ce qu'un invité y range
+    union select u.user_id from up u where u.id in (with recursive a (id, parent_id, depth) as (
+        select id, parent_id, 0 from it
+        union all
+        select p.id, p.parent_id, a.depth + 1 from public.items p join a on p.id = a.parent_id where a.depth < 12
+      ) select id from a)
+  ),
+  given as (
+    select w.user_id from who w join it i on i.kind = 'task' and i.meta->>'assignee' = w.user_id::text
+  )
+  select user_id from given
+  union all
+  select w.user_id from who w
+  where not exists (select 1 from given)
+    and (exists (select 1 from it where kind = 'task') or w.user_id = (select user_id from it));
+$$;
+
 create or replace function public.brain_status() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'schema', 31, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
+    'schema', 32, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
     'vapid', c.public_key is not null,
     'url', c.project_url,
     'cron', exists (select 1 from cron.job where jobname = 'brain-reminders'),
@@ -1106,7 +1164,7 @@ begin
   -- internes : jamais appelées depuis l'API
   foreach f in array array[
     'use_token(text, text)', 'brain_purge()', 'handle_new_user()', 'log_item_event()',
-    'touch_updated_at()', 'rearm_reminder()', 'keep_item_owner()', 'set_completed_by()', 'touch_related()', 'queue_notice()',
+    'touch_updated_at()', 'rearm_reminder()', 'keep_item_owner()', 'set_completed_by()', 'touch_related()', 'queue_notice()', 'queue_share_notice()', 'remind_audience(uuid)',
     'icloud_store(uuid, text, text, jsonb)', 'icloud_keep(uuid, text[])'
   ] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);

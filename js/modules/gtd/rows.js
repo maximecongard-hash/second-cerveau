@@ -1,4 +1,4 @@
-import { esc, I, today, fmtDate, fmtDur, plural, itemDateHtml } from '../../core/util.js';
+import { esc, I, today, ymd, fmtDate, fmtDur, plural, itemDateHtml } from '../../core/util.js';
 import { S, meId, ofKindAll, linkedIds } from '../../core/store.js';
 import { shareMeta, firstName, assignMeta } from '../../core/share.js';
 import { projIcon } from './look.js';
@@ -21,7 +21,8 @@ export function taskRow(t, o = {}) {
   const pp = postponed(t);
   if (!done && pp >= 2) meta.push(`<span class="m-post">${pp} reports</span>`);
   if (t.recurrence) meta.push('<span>↻</span>');
-  if (t.remind_at && !done && t.remind_at > new Date().toISOString()) meta.push(`<span class="m-bell" title="Rappel">${I.bell}</span>`);
+  if (t.remind_at && !done && t.remind_at > new Date().toISOString()) meta.push(t.meta?.assignee === meId() && t.user_id !== meId()
+    ? `<span class="m-bell given" title="Rappel">${I.bell}${remindText(t.remind_at)}</span>` : `<span class="m-bell" title="Rappel">${I.bell}</span>`);
   if (t.image_path) meta.push('<span>Photo</span>');
   if (done && t.completed_by && t.completed_by !== meId()) meta.push(`<span class="m-by">Terminé par ${esc(firstName(t.completed_by))}</span>`);
   const am = assignMeta(t);
@@ -37,6 +38,11 @@ export function taskRow(t, o = {}) {
     <div class="row-main"><div class="row-title"><span class="rt">${esc(t.title) || '<i>Sans titre</i>'}</span></div>${o.noDate ? '' : itemDateHtml(t, o.sec)}${meta.length ? `<div class="row-meta">${meta.join('')}</div>` : ''}</div>
     ${o.extra || ''}${done || !hasTimer(t) ? '' : timerBtn(t)}
   </div>`;
+}
+// « Demain 9 h 30 », pour le rappel d'une action qu'on m'a confiée
+function remindText(at) {
+  const d = new Date(at), m = d.getMinutes();
+  return `${fmtDate(ymd(d))} ${d.getHours()} h${m ? ' ' + String(m).padStart(2, '0') : ''}`;
 }
 // Chrono : seulement pour une tâche placée dans l'Agenda (heure prévue), ou déjà lancée / chronométrée
 export const hasTimer = t => !!(t.scheduled_time || t.timer_started_at || t.spent_sec > 0);

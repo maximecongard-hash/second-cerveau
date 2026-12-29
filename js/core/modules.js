@@ -72,3 +72,6 @@ export const isSchedulable = it => it.kind === 'task' || (kindOwner(it.kind)?.sc
 export const notifiesEnd = it => it.kind === 'task' || !!kindOwner(it.kind)?.endNotify?.includes(it.kind);
 // Contributions des modules actifs à une vue du cœur : `hook(m)` renvoie du HTML ou rien
 export const fromModules = (name, ...args) => enabledModules().map(m => m[name]?.(...args)).filter(Boolean);
+
+// Appelés à l'ouverture d'un élément (openEditor)
+export const OPENED = [];

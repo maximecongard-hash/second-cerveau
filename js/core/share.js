@@ -1,7 +1,7 @@
 import { sb } from './config.js';
 import { esc, I, uuid, empty, chip } from './util.js';
 import { S, isMine, roleOf, persist, liveAll, patch, savePrefs } from './store.js';
-import { ACTS } from './modules.js';
+import { ACTS, OPENED } from './modules.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, toast, queueRender } from './ui.js';
 
 // ---------------------------------------------------------------------------
@@ -27,6 +27,20 @@ export const forMe = it => !isMine(it) && (it.meta?.assignee === meId() || S.sha
 export const myAgendaItems = () => liveAll().filter(i => isMine(i) || forMe(i));
 // Tout ce que je reçois (partagé directement, rangé dans un élément partagé, ou lié à lui), d'un type donné
 export const received = kind => liveAll().filter(i => !isMine(i) && (!kind || i.kind === kind));
+
+// « Nouveau » : un projet ou une note qu'on vient de me partager, jusqu'à sa première ouverture.
+// Les identifiants des partages vus sont une préférence du compte (shareSeen). Les partages d'avant cette fonction ne comptent pas.
+const NEW_SINCE = '2026-12-29';
+const newShare = id => S.shares.find(s => s.item_id === id && s.user_id === meId() && s.created_at >= NEW_SINCE && !(S.prefs.shareSeen || []).includes(s.id));
+export const isNewShare = it => !!newShare(it.id);
+export function markShareSeen(id) {
+  const s = newShare(id);
+  if (!s) return;
+  // on oublie les partages disparus
+  S.prefs.shareSeen = [...(S.prefs.shareSeen || []).filter(x => S.shares.some(y => y.id === x)), s.id];
+  savePrefs();
+}
+OPENED.push(id => { if (S.items.get(id)?.kind === 'note') markShareSeen(id); });
 
 // Actions confiées (lot 3) : meta.assignee = compte à qui l'action est confiée, meta.assign_note = un mot pour lui,
 // meta.assign_share = le partage direct a été créé en confiant (retiré si on reprend l'action).
