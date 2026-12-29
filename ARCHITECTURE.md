@@ -326,7 +326,7 @@ Seul le propriétaire confie (`openAssign`). `meta.assignee` = la personne ; `me
 ### Nouveau partage et rappels partagés
 
 - Le trigger `queue_share_notice` remplit `notices` au partage d'un projet ou d'une note.
-- Chez l'invité, « Nouveau » sur la tuile du projet ou la note, en tête de liste, jusqu'à la première ouverture (pref `shareSeen`, `isNewShare`).
+- Chez l'invité, « Nouveau » sur la tuile du projet ou la note, en tête de liste, jusqu'à la première ouverture (pref `shareSeen`, `isNewShare`). Les nouvelles notes comptent sur Notes (`alert`, `badge`) et sont en tête. Une action partagée sans être confiée attend dans « À regarder » jusqu'à « Vu » (`unseenShared`).
 - Rappel (`remind_audience`) : action confiée, la personne seule (en rouge chez elle) ; action partagée, tous ceux qui y ont accès ; sinon le propriétaire.
 
 ### Compte agent

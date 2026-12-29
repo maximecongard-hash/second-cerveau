@@ -1,6 +1,7 @@
 import { $, I } from '../../core/util.js';
 import { S, newItem, saveItem, patch, findByTitle, canEdit } from '../../core/store.js';
 import { registerModule } from '../../core/modules.js';
+import { newNotes } from '../../core/share.js';
 import { SH, sheet, render, renderEditor, closeSheet, toast } from '../../core/ui.js';
 import { hydrateImages } from '../../core/images.js';
 import { KINDS, views, anyRow, notesList, bookmarksList } from './views.js';
@@ -100,6 +101,8 @@ registerModule({
   description: 'Notes en Markdown, signets à lire, éléments épinglés. Reliés aux tâches et aux projets.',
   defaultOn: true,
   home: 'notes',
+  alert: true,
+  badge: () => newNotes().length,
   tabs: [
     ['notes', 'Notes', I.note],
     ['bookmarks', 'Signets', I.link],

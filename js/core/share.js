@@ -33,6 +33,9 @@ export const received = kind => liveAll().filter(i => !isMine(i) && (!kind || i.
 const NEW_SINCE = '2026-12-29';
 const newShare = id => S.shares.find(s => s.item_id === id && s.user_id === meId() && s.created_at >= NEW_SINCE && !(S.prefs.shareSeen || []).includes(s.id));
 export const isNewShare = it => !!newShare(it.id);
+// Notes qu'on vient de me partager (pastille de Notes) ; actions partagées sans m'être confiées, jusqu'à « Vu »
+export const newNotes = () => received('note').filter(isNewShare);
+export const unseenShared = () => received('task').filter(t => t.status !== 'done' && t.meta?.assignee !== meId() && isNewShare(t));
 export function markShareSeen(id) {
   const s = newShare(id);
   if (!s) return;
@@ -40,6 +43,7 @@ export function markShareSeen(id) {
   S.prefs.shareSeen = [...(S.prefs.shareSeen || []).filter(x => S.shares.some(y => y.id === x)), s.id];
   savePrefs();
 }
+ACTS['share-seen'] = el => markShareSeen(el.dataset.id);
 OPENED.push(id => { if (S.items.get(id)?.kind === 'note') markShareSeen(id); });
 
 // Actions confiées (lot 3) : meta.assignee = compte à qui l'action est confiée, meta.assign_note = un mot pour lui,

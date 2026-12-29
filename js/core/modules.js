@@ -18,6 +18,7 @@ import { S, DEFAULT_PREFS } from './state.js';
 //   iconOf(it)                     icône (SVG) d'un élément (projet), pour les autres modules
 //   row(it), searchable(it)        ligne de résultat de recherche
 //   prefs, ui                      valeurs par défaut ajoutées à S.prefs et S.ui
+//   alert                          la pastille est rouge et se signale sur le bouton des modules
 //   badge(), menu(), settings()    pastille, entrées du menu ⋯, contenu du groupe du module dans les réglages
 //   settingsMeta(), tint           valeur affichée à droite de sa ligne dans les réglages, couleur de son icône (--cover-1 à 6)
 //   settingsTile()                 raccourci en haut des réglages : { icon, label, value, on, act }

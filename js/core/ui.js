@@ -51,7 +51,7 @@ function sidebar(r, mod) {
     const sub = m === mod && m.tabs.length > 1
       ? `<div class="side-sub">${m.tabs.map(([k, l, ic, badge]) => `<a href="#/${k}" class="${on && tab === k ? 'on' : ''}">${ic}<span>${l}</span>${badgeHtml(badge?.(), 'side-badge')}</a>`).join('')}</div>`
       : '';
-    return `<a href="#/${m.home}" class="side-mod ${on ? 'on' : ''}">${m.icon}<span>${esc(m.label)}</span>${m === mod ? '' : badgeHtml(m.badge?.(), 'side-badge')}</a>${sub}`;
+    return `<a href="#/${m.home}" class="side-mod ${on ? 'on' : ''}">${m.icon}<span>${esc(m.label)}</span>${m === mod ? '' : badgeHtml(m.badge?.(), m.alert ? 'side-badge alert' : 'side-badge')}</a>${sub}`;
   }).join('');
   const core = CORE_LINKS.map(([k, l, ic]) => `<a href="#/${k}" class="side-mod ${r.name === k ? 'on' : ''}">${ic}<span>${l}</span></a>`).join('');
   return `<aside class="side" aria-label="Modules">
@@ -85,7 +85,7 @@ export function render() {
   const rowsY = [...app.querySelectorAll('[data-keepy]')].map(e => [e.dataset.keepy, e.scrollTop]);
   app.innerHTML = `${sidebar(r, mod)}
     <div class="page ${tabs.length ? '' : 'no-tabs'} ${enter ? 'enter' : ''}">
-      ${v.back ? `<header class="top sub"><a class="top-back" href="${v.back[0]}">${I.left}${esc(v.back[1])}</a>${v.title ? `<h1>${esc(v.title)}</h1>` : '<span></span>'}${v.right || ''}</header>` : `<header class="top ${v.compact ? 'compact' : ''}">${v.up ? `<a class="icon-btn" href="${v.up}" aria-label="Retour">${I.left}</a>` : `<button class="icon-btn side-btn" data-act="side-open" aria-label="Modules">${I.burger}</button>`}${v.compact ? `<div class="top-t"><h1>${esc(v.title)}</h1>${v.sub ? `<div class="top-s">${v.sub}</div>` : ''}</div>` : `<h1>${esc(v.title)}</h1>`}<div class="top-actions">${v.right || ''}
+      ${v.back ? `<header class="top sub"><a class="top-back" href="${v.back[0]}">${I.left}${esc(v.back[1])}</a>${v.title ? `<h1>${esc(v.title)}</h1>` : '<span></span>'}${v.right || ''}</header>` : `<header class="top ${v.compact ? 'compact' : ''}">${v.up ? `<a class="icon-btn" href="${v.up}" aria-label="Retour">${I.left}</a>` : `<button class="icon-btn side-btn" data-act="side-open" aria-label="Modules">${I.burger}${enabledModules().some(m => m !== mod && m.alert && m.badge()) ? '<i class="side-dot"></i>' : ''}</button>`}${v.compact ? `<div class="top-t"><h1>${esc(v.title)}</h1>${v.sub ? `<div class="top-s">${v.sub}</div>` : ''}</div>` : `<h1>${esc(v.title)}</h1>`}<div class="top-actions">${v.right || ''}
         <span class="sync ${syncClass()}" title="${esc(syncLabel())}"></span>
         <a class="icon-btn" href="#/search" aria-label="Rechercher">${I.search}</a>
         ${v.menu || `<button class="icon-btn" data-act="menu" aria-label="Menu">${I.menu}</button>`}</div></header>`}
