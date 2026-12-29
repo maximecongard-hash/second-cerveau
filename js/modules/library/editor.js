@@ -1,6 +1,6 @@
 import { esc, I, fRow } from '../../core/util.js';
 import { S, patch } from '../../core/store.js';
-import { SH, renderEditor, sheetHead, toast } from '../../core/ui.js';
+import { SH, renderEditor, sheetHead, trailBack, toast } from '../../core/ui.js';
 import { uploadImage } from '../../core/images.js';
 import { linksBlock } from '../../core/links.js';
 import { shareBlock } from '../../core/share.js';
@@ -18,7 +18,7 @@ export function editorHTML(b) {
   const stateSeg = `<div class="seg">${STATES.map(([v, l]) => `<button type="button" class="${state === v ? 'on' : ''}" data-act="bk-state" data-v="${v}">${l}</button>`).join('')}</div>`;
   const rating = `<div class="bk-rate">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= (m.rating || 0) ? 'on' : ''}" data-act="bk-rate" data-v="${n}" aria-label="${n} sur 5">${n <= (m.rating || 0) ? '★' : '☆'}</button>`).join('')}</div>`;
   const tab = SH.tab === 'notes' ? 'notes' : 'livre', n = notesOf(b).length;
-  const head = sheetHead('Livre') +
+  const head = sheetHead('Livre', { leftHtml: trailBack() }) +
     `<div class="bk-top">${cover(b)}
       <div><input class="title-input" data-f="title" id="f-title" value="${esc(b.title)}" placeholder="Titre du livre" autocomplete="off">
         <div class="muted small">${esc(m.author || '')}</div>${stars(m.rating)}</div>

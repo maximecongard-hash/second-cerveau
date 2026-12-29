@@ -1,7 +1,7 @@
 import { $, esc, I, chip, pickChip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, domain, nowIso, createdTag } from '../../core/util.js';
 import { S, meId, isMine, NULLABLE, newItem, saveItem, patch, ofKind, ofKindAll, byTitle } from '../../core/store.js';
 import { uploadImage } from '../../core/images.js';
-import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast, sheetHead, sheetBack } from '../../core/ui.js';
+import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast, sheetHead, sheetBack, trailBack } from '../../core/ui.js';
 import { linksBlock } from '../../core/links.js';
 import { shareBlock, firstName, assigneeOf } from '../../core/share.js';
 import { kindOwner } from '../../core/modules.js';
@@ -29,7 +29,7 @@ function editorHead(it) {
   const mid = it.kind === 'area' ? '<span class="sheet-kind">Domaine</span>'
     : `<div class="seg small">${kinds.map(([v, l]) => `<button class="${it.kind === v ? 'on' : ''}" data-act="kind" data-v="${v}">${l}</button>`).join('')}</div>`;
   // l'action a son bouton Supprimer à gauche, à l'opposé de « OK »
-  return sheetHead('', { midHtml: mid, leftHtml: sheetBack(it.id) || (it.kind === 'task' ? `<button class="link danger" data-act="trash" data-id="${it.id}">Supprimer</button>` : '') });
+  return sheetHead('', { midHtml: mid, leftHtml: sheetBack(it.id) || (it.kind === 'task' ? `<button class="link danger" data-act="trash" data-id="${it.id}">Supprimer</button>` : trailBack()) });
 }
 export function editorHTML(it) {
   if (it.kind === 'section' || it.kind === 'plog') {

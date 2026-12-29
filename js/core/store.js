@@ -200,8 +200,9 @@ export function mentionsOf(it) {
 }
 // Cible d'un [[wikilien]] : titre exact, de préférence une note, puis un projet, puis le reste
 const WIKI_ORDER = ['note', 'project', 'task'];
-export function findByTitle(t) {
+export const wikiRank = i => { const r = WIKI_ORDER.indexOf(i.kind); return r < 0 ? WIKI_ORDER.length : r; };
+// owner : chercher parmi les éléments de ce compte (texte partagé), sinon parmi les miens
+export function findByTitle(t, owner = null) {
   const k = t.trim().toLowerCase();
-  const rank = i => { const r = WIKI_ORDER.indexOf(i.kind); return r < 0 ? WIKI_ORDER.length : r; };
-  return live().filter(i => i.kind !== 'area' && i.title.trim().toLowerCase() === k).sort((a, b) => rank(a) - rank(b))[0] || null;
+  return (owner ? liveAll().filter(i => i.user_id === owner) : live()).filter(i => i.kind !== 'area' && i.title.trim().toLowerCase() === k).sort((a, b) => wikiRank(a) - wikiRank(b))[0] || null;
 }

@@ -1,8 +1,9 @@
 import { esc, I, seg, md, domain, nowIso, createdTag } from '../../core/util.js';
-import { S, NULLABLE, newItem, saveItem, patch, canEdit, isMine } from '../../core/store.js';
+import { S, NULLABLE, newItem, saveItem, patch, canEdit, isMine, linked, liveAll } from '../../core/store.js';
 import { kindOwner } from '../../core/modules.js';
-import { SH, openEditor, sheetHead, sheetBack } from '../../core/ui.js';
-import { linksBlock, neighbours } from '../../core/links.js';
+import { SH, openEditor, sheetBack, trailBack, route } from '../../core/ui.js';
+import { edgesOf, kindLabel } from '../../core/links.js';
+import { mapHTML, listHTML } from './map.js';
 import { folderOf } from './folders.js';
 import { liveField } from './live.js';
 import { shareBlock, sharesOf } from '../../core/share.js';
@@ -12,33 +13,67 @@ import { shareBlock, sharesOf } from '../../core/share.js';
 // ---------------------------------------------------------------------------
 const linkCard = url => `<a class="link-card" href="${esc(url)}" target="_blank" rel="noopener">${I.external}<span>${esc(domain(url))}</span></a>`;
 
-// Notes et signets ont la même page : le texte dans une feuille encadrée, puis le classement et les liens
+// Écriture : onglet « edit » de la fiche (le retour, le classement et « Lier à… » gardent cet onglet)
+const editing = it => canEdit(it) && (SH.tab === 'edit' || (!SH.tab && !it.title.trim() && !it.body.trim()));
+const isIdea = x => x.kind === 'note' || x.kind === 'bookmark';
+
+// Notes et signets ont la même page : le texte dans une feuille encadrée, puis ce qui l'entoure.
+// Lecture d'abord (texte mis en forme, liens à toucher) ; « Modifier » passe au texte brut et au classement.
 export function editorHTML(it) {
-  const isBm = it.kind === 'bookmark';
-  const head = sheetHead('', { leftHtml: sheetBack(it.id), midHtml: `<div class="seg small">${[['note', 'Note'], ['bookmark', 'Signet']].map(([v, l]) => `<button class="${it.kind === v ? 'on' : ''}" data-act="note-kind" data-v="${v}">${l}</button>`).join('')}</div>` });
-  const title = `<div class="ed-title-row"><input class="title-input" data-f="title" id="f-title" data-old="${esc(it.title)}" value="${esc(it.title)}" placeholder="${isBm ? 'Titre (facultatif)' : 'Titre de la note'}" autocomplete="off">${createdTag(it)}</div>`;
-  const url = isBm ? `<input type="url" class="card-url" data-f="url" id="f-url" value="${esc(it.url || '')}" placeholder="https://" aria-label="Lien" autocomplete="off">` : '';
-  // en lecture seule, le texte mis en forme avec ses liens à toucher
-  const body = canEdit(it)
-    ? liveField(it.body, isBm ? 'Pourquoi le garder, extrait, résumé…' : 'Écris librement… [[Titre]] pour citer une note, une tâche ou un projet, #tag pour classer', 3)
-    : `<div class="md note-preview">${md(it.body) || '<p class="muted">Vide</p>'}</div>`;
-  const img = it.image_path ? `<img class="cap-img" data-img="${esc(it.image_path)}" alt="">` : '';
-
+  const isBm = it.kind === 'bookmark', edit = editing(it);
+  if (edit) SH.tab = 'edit'; // une note neuve reste en écriture une fois remplie
+  const left = sheetBack(it.id) || trailBack() || `<button class="link sheet-back" data-act="close">${I.left}${['notes', 'bookmarks', 'pinned'].includes(route().name) ? 'Notes' : 'Retour'}</button>`;
+  const head = `<div class="sheet-head">${left}${edit
+    ? `<div class="seg small">${[['note', 'Note'], ['bookmark', 'Signet']].map(([v, l]) => `<button class="${it.kind === v ? 'on' : ''}" data-act="note-kind" data-v="${v}">${l}</button>`).join('')}</div><button class="link strong" data-act="note-ok">OK</button>`
+    : canEdit(it) ? `<button class="link strong note-edit" data-act="note-edit">${I.edit}Modifier</button>` : '<span></span>'}</div>`;
   const linkTask = kindOwner('task') ? `<form class="inline-add" data-form="note-task" data-id="${it.id}"><input id="ed-note-task" placeholder="+ Action liée" enterkeyhint="done" autocomplete="off"></form>` : '';
-  const n = neighbours(it.id).length;
-  const mapBtn = n ? `<button class="link small-link" data-act="map-open" data-id="${it.id}">Carte des liens (${n})</button>` : '';
-  const p = it.parent_id && S.items.get(it.parent_id);
-  const parent = p && p.status !== 'trashed' ? { item: p, act: 'note-unfile' } : null;
-
+  const img = it.image_path ? `<img class="cap-img" data-img="${esc(it.image_path)}" alt="">` : '';
+  const edges = edgesOf(it.id);
   return `<div class="note-ed">${head}
-    <div class="note-card">${title}${url}${it.url ? linkCard(it.url) : ''}${body}${img}</div>
-    ${pills(it)}
-    ${linksBlock(it, mapBtn + (S.ui.noteTaskFor === it.id ? linkTask : ''), parent)}
+    <div class="note-card ${edit ? 'writing' : ''}">${edit ? writeHTML(it, isBm) : readHTML(it)}${img}</div>
+    ${edit ? pills(it) : sorted(it)}
+    ${around(it, edges, edit)}
+    ${edit ? `<div class="note-links"><button class="link small-link" data-act="link-open" data-id="${it.id}">+ Lier à…</button></div>` : linksHTML(it, edges)}
+    ${S.ui.noteTaskFor === it.id ? linkTask : ''}
     ${!isMine(it) || sharesOf(it.id).length ? shareBlock(it) : ''}
   </div>${bar(it, !!linkTask)}`;
 }
 
-// Classement : dossier et lien web pour une note, à lire / lu pour un signet, tags pour les deux (le projet est dans « Liés »)
+function writeHTML(it, isBm) {
+  return `<div class="ed-title-row"><input class="title-input" data-f="title" id="f-title" data-old="${esc(it.title)}" value="${esc(it.title)}" placeholder="${isBm ? 'Titre (facultatif)' : 'Titre de la note'}" autocomplete="off">${createdTag(it)}</div>
+    ${isBm ? `<input type="url" class="card-url" data-f="url" id="f-url" value="${esc(it.url || '')}" placeholder="https://" aria-label="Lien" autocomplete="off">` : ''}
+    ${liveField(it.body, isBm ? 'Pourquoi le garder, extrait, résumé…' : 'Écris librement… [[Titre]] pour citer une note, une tâche ou un projet, #tag pour classer', 3)}`;
+}
+function readHTML(it) {
+  const known = new Set(liveAll().map(x => esc(x.title.trim()).toLowerCase()));
+  const body = md(it.body, t => known.has(t.trim().toLowerCase()));
+  return `<h2 class="note-title">${esc(it.title.trim() || (it.url ? domain(it.url) : 'Sans titre'))}</h2>${createdTag(it)}${it.url ? linkCard(it.url) : ''}
+    ${body ? `<div class="md note-preview">${body}</div>` : canEdit(it) ? '<button class="note-empty" data-act="note-edit">Ajouter un texte</button>' : ''}`;
+}
+
+// Classement en lecture : dossier et tags en une ligne, statut d'un signet
+function sorted(it) {
+  const folder = it.kind === 'note' && folderOf(it), tags = it.tags || [];
+  const status = it.kind === 'bookmark' ? seg('status', it.status === 'done' ? 'done' : 'active', [['active', 'À lire'], ['done', 'Lu']]) : '';
+  return folder || tags.length || status ? `<div class="note-sorted">${status}${folder ? `<span>${I.folder}${esc(folder.split('/').join(' › '))}</span>` : ''}${tags.map(t => `<span class="m-tag">#${esc(t)}</span>`).join('')}</div>` : '';
+}
+
+// Ce qui entoure la note sans être une idée : livre, projet, action… (cité dans le texte, il est aussi sur la carte)
+function around(it, edges, edit) {
+  const p = it.parent_id && S.items.get(it.parent_id), parent = p && p.status !== 'trashed' ? p : null;
+  const list = [...(parent ? [parent] : []), ...linked(it.id).filter(x => x.id !== parent?.id && !isIdea(x) && x.kind !== 'area')];
+  return list.map(x => `<div class="note-in"><button data-act="edit" data-id="${x.id}"><span>${x.kind === 'book' ? 'Dans le livre' : esc(kindLabel(x.kind))}</span><b>${esc(x.title) || 'Sans titre'}</b></button>${edit ? `<button class="x" data-act="${x === parent ? 'note-unfile' : 'link-del'}" data-id="${x.id}" aria-label="Retirer le lien">×</button>` : ''}</div>`).join('');
+}
+
+function linksHTML(it, all) {
+  const edges = all.filter(e => e.type !== 'link' || isIdea(S.items.get(e.from === it.id ? e.to : e.from)));
+  const map = S.ui.noteLinks !== 'liste';
+  return `<section class="note-links"><div class="nl-head"><span class="sub-title">Liens${edges.length ? ` (${edges.length})` : ''}</span>${edges.length ? `<button class="link small-link" data-act="links-view" data-v="${map ? 'liste' : 'carte'}">${map ? 'Voir la liste' : 'Voir la carte'}</button>` : ''}</div>
+    ${edges.length ? (map ? mapHTML(it, edges) : listHTML(it, edges)) : '<p class="muted small">Aucun lien. Écris [[ dans le texte, ou relie une note ici.</p>'}
+    ${canEdit(it) ? `<button class="link small-link" data-act="link-open" data-id="${it.id}">+ Lier à…</button>` : ''}</section>`;
+}
+
+// Classement en écriture : dossier et lien web pour une note, à lire / lu pour un signet, tags pour les deux
 function pills(it) {
   const folder = folderOf(it).split('/').join(' › ');
   const tags = (it.tags || []).join(', ');
@@ -81,5 +116,5 @@ export function setField(id, f, v) {
 export function createAndEdit(fields) {
   const it = saveItem(newItem(fields));
   SH.draftId = it.id;
-  openEditor(it.id, { focus: fields.kind === 'bookmark' ? 'url' : 'title' });
+  openEditor(it.id, { focus: fields.kind === 'bookmark' ? 'url' : 'title', tab: 'edit' });
 }

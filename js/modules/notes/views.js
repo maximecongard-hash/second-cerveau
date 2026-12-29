@@ -1,8 +1,8 @@
 import { esc, I, empty, chip, plain, domain, fmtAgo, sec, itemDateHtml } from '../../core/util.js';
-import { S, live, ofKind, linkedIds, itemTags } from '../../core/store.js';
+import { S, live, ofKind, itemTags } from '../../core/store.js';
 import { folderOf, treeHTML, projectsHTML } from './folders.js';
 import { received, shareMeta } from '../../core/share.js';
-import { projectsOf } from '../../core/links.js';
+import { projectsOf, allEdges } from '../../core/links.js';
 
 // ---------------------------------------------------------------------------
 // Lignes et vues du module Notes : notes, signets, épinglés
@@ -10,7 +10,17 @@ import { projectsOf } from '../../core/links.js';
 export const KINDS = ['note', 'bookmark'];
 const byPin = (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated_at.localeCompare(a.updated_at);
 const pinMark = it => (it.pinned ? `<span class="pin-mark" aria-label="Épinglé">${I.pin}</span>` : '');
-const linkMeta = it => { const n = linkedIds(it.id).filter(i => S.items.has(i)).length; return n ? `<span class="m-link" title="Éléments liés">${I.link}${n}</span>` : ''; };
+// compté une fois pour toute la liste : tous les liens, y compris ceux écrits dans les textes
+let counts = null;
+function linkCount(id) {
+  if (!counts) {
+    counts = new Map();
+    for (const e of allEdges()) for (const i of [e.from, e.to]) counts.set(i, (counts.get(i) || 0) + 1);
+    queueMicrotask(() => { counts = null; });
+  }
+  return counts.get(id) || 0;
+}
+const linkMeta = it => { const n = linkCount(it.id); return n ? `<span class="m-link" title="Éléments liés">${I.link}${n}</span>` : ''; };
 const projMeta = it => projectsOf(it).map(p => `<span class="m-proj">${esc(p.title)}</span>`).join('');
 const tagsMeta = it => itemTags(it).map(t => `<span class="m-tag">#${esc(t)}</span>`).join('');
 export const bmTitle = b => esc(b.title) || (b.url ? esc(domain(b.url)) : '<i>Sans titre</i>');

@@ -123,7 +123,21 @@ export const sheetHead = (title, { midHtml = '', leftHtml = '', cancel = false, 
 // pied { id, foot(it) }, sans animation (toucher deux fois au même endroit) ; onClose : une fois, à la fermeture
 export const sheetBack = id => (SH.back?.id === id ? `<button class="link sheet-back" data-act="${SH.back.act}">${I.left}${esc(SH.back.label)}</button>` : '');
 // tab : onglet ouvert dans la fiche (remis au premier quand on ouvre un autre élément)
-export const SH = { mode: null, tab: null, editingId: null, draftId: null, onSubmit: null, linkFrom: null, linkBack: false, back: null, flow: null, onClose: null };
+// trail : fiches traversées avant celle-ci, pour y revenir { id, tab, y }
+export const SH = { trail: [], mode: null, tab: null, editingId: null, draftId: null, onSubmit: null, linkFrom: null, linkBack: false, back: null, flow: null, onClose: null };
+const gone = id => (S.items.get(id)?.status ?? 'trashed') === 'trashed';
+const trailTop = () => { while (SH.trail.length && gone(SH.trail.at(-1).id)) SH.trail.pop(); return SH.trail.at(-1); };
+export const trailBack = () => {
+  const t = trailTop(), title = t && (S.items.get(t.id).title.trim() || 'Retour');
+  return t ? `<button class="link sheet-back" data-act="trail-back">${I.left}${esc(title.length > 20 ? title.slice(0, 19) + '…' : title)}</button>` : '';
+};
+export function goBack() {
+  const t = trailTop();
+  if (!t) { closeSheet(); return; }
+  SH.trail.pop();
+  openEditor(t.id, { tab: t.tab, back: true });
+  sheet.scrollTop = t.y;
+}
 export const sheet = $('#sheet');
 const sheetWrap = $('#sheet-wrap');
 let sheetGen = 0;
@@ -146,7 +160,7 @@ export function closeSheet() {
   const hide = () => { if (gen === sheetGen) { sheetWrap.hidden = true; sheet.innerHTML = ''; } };
   if (SH.flow) hide(); else setTimeout(hide, 220);
   const { onClose } = SH;
-  Object.assign(SH, { mode: null, editingId: null, onSubmit: null, back: null, flow: null, onClose: null });
+  Object.assign(SH, { trail: [], mode: null, editingId: null, onSubmit: null, back: null, flow: null, onClose: null });
   sheet.classList.remove('in-flow');
   onClose?.();
   queueRender();
@@ -168,12 +182,15 @@ export function renderEditor() {
   sheet.scrollTop = st;
   hydrateImages(sheet);
 }
-export function openEditor(id, { focus, tab } = {}) {
+export function openEditor(id, { focus, tab, back } = {}) {
+  const moved = !!SH.mode && !!SH.editingId && SH.editingId !== id;
+  if (moved && !back && !SH.flow) SH.trail.push({ id: SH.editingId, tab: SH.tab, y: sheet.scrollTop });
   SH.mode = 'editor';
   if (SH.editingId !== id) SH.tab = null;
   if (tab) SH.tab = tab;
   SH.editingId = id;
   renderEditor();
+  if (moved) sheet.scrollTop = 0;
   showSheet();
   const it = S.items.get(id);
   const f = focus ? document.getElementById('f-' + focus) : (!it?.title ? document.getElementById('f-title') : null);
