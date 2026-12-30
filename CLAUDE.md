@@ -15,6 +15,7 @@ Plusieurs comptes, avec partage d'éléments entre eux.
 |---|---|
 | toucher au code, chercher où se trouve quelque chose | **[ARCHITECTURE.md](ARCHITECTURE.md)** : son tableau « Où chercher » mène au bon chapitre |
 | modifier, tester, publier, committer | **[AGENTS.md](AGENTS.md)** : règles de travail, style, visuel |
+| proposer ou commencer une nouveauté | **[PRD.md](PRD.md)** : but, priorités, hors cadre |
 | expliquer l'installation ou l'usage | [README.md](README.md) |
 
 ## Modules
@@ -44,6 +45,7 @@ Détail : AGENTS.md, « Compte agent ».
 
 ## L'essentiel
 
+- **Périmètre** : rien hors de [PRD.md](PRD.md). Une idée hors cadre ne se code pas : le dire à Maxime et proposer de la noter dans « App Brain ».
 - **Visuel : au moins deux maquettes, et aucun code avant l'accord de Maxime.**
 - **Nouvelle version** : changer `VERSION` (`js/core/config.js`) et `CACHE` (`sw.js`), sinon personne ne reçoit les changements.
 - **Base de données** : seulement `supabase/schema.sql` ; c'est Maxime qui le colle dans Supabase.
