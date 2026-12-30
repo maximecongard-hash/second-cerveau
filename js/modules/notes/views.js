@@ -110,10 +110,10 @@ export function bookmarksList() {
 export const views = {};
 // Grand écran : la liste à gauche, la note ouverte à droite (dock, voir core/ui.js) et le bouton d'ajout dans l'en-tête
 export const isWide = () => innerWidth >= 1100;
-const layout = (v, kind = 'note') => (isWide()
+const layout = (v, kind = 'note') => ({ skin: 'cards', ...(isWide()
   ? { ...v, dock: kind === 'bookmark' ? 'Choisis un signet pour le lire ici' : 'Choisis une note pour la lire ici',
       right: `<button class="btn primary gh-note" data-act="fab" data-v="${kind}">${I.plus}${kind === 'bookmark' ? 'Nouveau signet' : 'Nouvelle note'}</button>` }
-  : { ...v, fab: kind });
+  : { ...v, fab: kind }) });
 // « Les miennes / Partagées » : seulement quand on m'a partagé des notes
 function scopeChips() {
   const n = received('note').length;

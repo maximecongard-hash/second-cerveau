@@ -494,12 +494,12 @@ const camp3d = (prefixe, feu, haut, bas) => [
 const bivouac3d = camp3d('', LAC, ['#2b2f3a', '#3a3a5e', '#3a3a7a'], ['#1c1d20', '#3b2a26', '#4a2c22']);
 const nuit3d = camp3d('nuit-', NUIT, ['#2b2f3a', '#1b2238', '#0f1838'], ['#1c1d20', '#231f20', '#2a1f1a']);
 
-// phone : repères [gauche, droite] sur un écran de 390 de large. trois : rangé dans « Fonds 3D » des Réglages. nuit : feuille plus opaque sur téléphone
+// phone : repères [gauche, droite] sur un écran de 390 de large. trois : rangé dans « Fonds 3D » des Réglages
 export const DECORS = {
   bivouac: { nom: 'Bivouac', court: 'Bivouac', phone: [92, 260], plans: bivouac, mots: ['Le feu brûle bien.', 'Le feu tient.', 'Le feu faiblit.', 'L’orage a éteint le feu.'] },
   mer: { nom: 'Bord de mer', court: 'Mer', phone: [112, 292], plans: mer, mots: ['La mer est calme.', 'Un peu de houle.', 'La mer se lève.', 'C’est la tempête.'] },
   jardin: { nom: 'Jardin', court: 'Jardin', phone: [90, 310], plans: jardin, mots: ['Le jardin est en fleurs.', 'Le jardin tient.', 'Les fleurs se fanent.', 'Le jardin attend le printemps.'] },
   cabane: { nom: 'Cabane en forêt', court: 'Cabane', phone: [70, 196], plans: cabane, mots: ['Les fenêtres sont allumées.', 'La cabane tient.', 'Le temps se couvre.', 'La neige est tombée.'] },
   bivouac3d: { nom: 'Bivouac au lac', court: 'Bivouac au lac', trois: true, phone: [92, 260], plans: bivouac3d, mots: ['Le feu brûle bien.', 'Le feu tient.', 'Le feu faiblit.', 'L’orage a éteint le feu.'] },
-  nuit3d: { nom: 'Nuit étoilée', court: 'Nuit étoilée', trois: true, nuit: true, phone: [92, 260], plans: nuit3d, mots: ['Le feu brûle bien.', 'Le feu tient.', 'Le feu faiblit.', 'L’orage a éteint le feu.'] }
+  nuit3d: { nom: 'Nuit étoilée', court: 'Nuit étoilée', trois: true, phone: [92, 260], plans: nuit3d, mots: ['Le feu brûle bien.', 'Le feu tient.', 'Le feu faiblit.', 'L’orage a éteint le feu.'] }
 };

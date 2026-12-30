@@ -44,6 +44,7 @@ export const views = {
       (got.length ? sec(`Partagés avec moi · ${got.length}`, shelf(got)) : '');
     return {
       title: 'Bibliothèque',
+      skin: 'cards',
       html: html || empty('Étagère vide', 'Touche + pour ajouter un livre à lire, en cours ou déjà lu.'),
       fab: 'book'
     };

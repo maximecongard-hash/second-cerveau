@@ -57,16 +57,17 @@ function line(l) {
 
 export function panierView() {
   const recipes = selected();
-  if (!recipes.length) return { title: 'Panier', html: empty('Panier vide', 'Coche des recettes dans la banque, puis prépare les courses.') };
+  if (!recipes.length) return { title: 'Panier', skin: 'cards', html: empty('Panier vide', 'Coche des recettes dans la banque, puis prépare les courses.') };
   const lines = basketLines(), buy = lines.filter(l => !haveOf(l)).length;
   const groups = AISLES.map(a => [a, lines.filter(l => l.aisle === a)]).filter(([, l]) => l.length);
   return {
     title: 'Panier',
+    skin: 'cards',
     html: `<section class="sec"><div class="sec-head"><h2>Recettes</h2><span class="muted small">${partsLabel(weekParts(recipes.map(r => ({ id: r.id, parts: partsOf(r) }))))}</span></div>${recipes.map(r => `<div class="pn-rec"><div class="row-main"><div class="row-title">${esc(r.title)}</div></div>
         <span class="pn-step"><button type="button" class="icon-btn" data-act="pn-parts" data-id="${r.id}" data-d="-1" aria-label="Moins de parts">−</button><span>${partsOf(r)} parts</span><button type="button" class="icon-btn" data-act="pn-parts" data-id="${r.id}" data-d="1" aria-label="Plus de parts">+</button></span>
         <button type="button" class="link" data-act="rc-sel" data-id="${r.id}">Retirer</button></div>`).join('')}</section>
       <div class="muted small pad">Indique ce que tu as déjà : seul le reste ira dans la liste.</div>
-      ${groups.map(([a, l]) => `<section class="sec"><div class="sec-head"><h2>${esc(a)}</h2></div>${l.map(line).join('')}</section>`).join('')}
+      ${groups.map(([a, l]) => `<section class="sec grp"><div class="sec-head"><h2>${esc(a)}</h2></div>${l.map(line).join('')}</section>`).join('')}
       <div class="rc-bar"><span class="muted small">${buy} à acheter · ${lines.length - buy} déjà là</span><button class="btn primary" data-act="pn-send">Envoyer à la liste</button></div>`
   };
 }

@@ -96,9 +96,10 @@ export function semaineView() {
   const es = weekEntries(), todo = es.filter(e => !e.done), done = es.filter(e => e.done);
   const n = weekParts(), ok = n >= WEEK_GOAL;
   const head = `<p class="wk-head muted small">${done.length} sur ${es.length} faites · <span class="${ok ? 'wk-ok' : ''}">${partsLabel(n)}</span> à cuisiner</p>`;
-  if (!es.length) return { title: 'Semaine', html: empty('Rien de prévu', 'Coche des recettes dans la banque, puis prépare les courses : elles arrivent ici.') };
+  if (!es.length) return { title: 'Semaine', skin: 'cards', html: empty('Rien de prévu', 'Coche des recettes dans la banque, puis prépare les courses : elles arrivent ici.') };
   return {
     title: 'Semaine',
+    skin: 'cards',
     html: head
       + (todo.length ? `<section class="sec"><div class="sec-head"><h2>À cuisiner</h2><span class="muted small">${todo.length}</span></div>${todo.map(weekRow).join('')}</section>` : '')
       + (done.length ? `<section class="sec"><div class="sec-head"><h2>Faites</h2><button class="link" data-act="wk-clear">Vider</button></div>${done.map(weekRow).join('')}</section>` : '')

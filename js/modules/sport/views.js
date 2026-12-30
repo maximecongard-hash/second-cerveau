@@ -90,7 +90,7 @@ views.sport = () => {
   const free = unplaced();
   if (free.length) html += sec('Sans date', `<div class="list">${free.map(w => workoutRow(w, { start: true })).join('')}</div>`);
   if (!agg.n && !agg.plannedN && !free.length && !late.length) html += `<div class="muted small pad">Une semaine vide. Touche + pour préparer une séance, ou pars d’un modèle.</div>`;
-  return { title: 'Sport', html, fab: 'workout' };
+  return { title: 'Sport', skin: 'cards', html, fab: 'workout' };
 };
 
 // ---- Modèles et semaines types ----------------------------------------------
@@ -100,7 +100,7 @@ views['sport-tpl'] = () => {
       `<button class="link" data-act="sp-tpl-new">+ Modèle</button>`) +
     sec('Semaines types', progs.length ? `<div class="list">${progs.map(p => `<div class="row" data-act="edit" data-id="${p.id}"><div class="row-icon">${I.calendar}</div><div class="row-main"><div class="row-title">${esc(p.title)}</div><div class="row-meta"><span>${plural((p.meta?.plan || []).length, 'séance', 'séances')} par semaine</span><span>${p.meta?.weeks || 4} sem.</span></div></div></div>`).join('')}</div>`
       : '<div class="muted small pad">Une semaine type place tes séances habituelles (lundi, jeudi…) sur plusieurs semaines d’un coup.</div>', `<button class="link" data-act="sp-prog-new">+ Semaine type</button>`);
-  return { title: 'Modèles', html, fab: 'template' };
+  return { title: 'Modèles', skin: 'cards', html, fab: 'template' };
 };
 
 // ---- Historique et progression ---------------------------------------------
@@ -114,5 +114,5 @@ views['sport-hist'] = () => {
   const FMT_S = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
   const filters = used.length > 1 ? `<div class="chips scroll">${chip('Tout', !f, 'sp-filter', '')}${used.map(k => chip(SPORTS[k]?.label || k, f === k, 'sp-filter', k)).join('')}</div>` : '';
   const body = [...groups].map(([m, ws]) => `<div class="sp-wk" id="sp-w-${m}">` + sec(`Semaine du ${FMT_S.format(parseYmd(m))}`, `<div class="sp-hcs">${ws.sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || '')).map(histCard).join('')}</div>`) + '</div>').join('');
-  return { title: 'Historique', html: importButton() + (doneList().length ? progressHTML() : '') + filters + (body || empty('Aucune séance terminée', 'Elles apparaissent ici, avec ta progression, dès la première.')) };
+  return { title: 'Historique', skin: 'cards', html: importButton() + (doneList().length ? progressHTML() : '') + filters + (body || empty('Aucune séance terminée', 'Elles apparaissent ici, avec ta progression, dès la première.')) };
 };

@@ -107,7 +107,7 @@ export function render() {
         <span class="sync ${syncClass()}" title="${esc(syncLabel())}"></span>
         <a class="icon-btn" href="#/search" aria-label="Rechercher">${I.search}</a>
         ${v.menu || `<button class="icon-btn" data-act="menu" aria-label="Menu">${I.menu}</button>`}</div></header>`}
-      <main id="main">${v.html}</main>
+      <main id="main" class="${v.skin || ''}">${v.html}</main>
       ${v.dock ? `<div class="dock-empty"><p>${esc(v.dock)}</p></div>` : ''}
       ${v.foot || ''}
       ${v.fab && v.fabLabel ? `<div class="foot-bar">${v.fabExtra || ''}<button class="btn primary" data-act="fab" data-v="${esc(v.fab)}">${I.plus}${esc(v.fabLabel)}</button></div>` : v.fab ? `<button class="fab" data-act="fab" data-v="${esc(v.fab)}" aria-label="Ajouter">${I.plus}</button>` : ''}

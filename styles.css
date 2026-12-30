@@ -6,6 +6,7 @@
   --surface-2: #e8eae4;
   --text: #1a2132;        /* encre bleu-noir */
   --muted: #676d7e;       /* mine */
+  --hint: #676d7e;        /* exemple dans un champ vide */
   --line: #d9dbd4;        /* filet */
   --accent: #2c4c9e;      /* encre bleue */
   --accent-soft: #e2e7f3;
@@ -44,6 +45,7 @@
     --surface-2: #232835;
     --text: #e6e7e1;
     --muted: #8d93a3;
+    --hint: #8d93a3;
     --line: #2a2f3a;
     --accent: #93a9e6;
     --accent-soft: #1f2840;
@@ -249,7 +251,7 @@ main {
   width: 100%; padding: 11px 12px; border-radius: var(--radius); border: 1px solid var(--line);
   background: var(--surface); outline: none;
 }
-.inline-add input::placeholder, .search::placeholder { color: var(--muted); }
+.inline-add input::placeholder, .search::placeholder { color: var(--hint); }
 .inline-add { margin: 8px 0; }
 .inline-add.with-btn { display: flex; gap: 8px; }
 .inline-add.with-btn input { flex: 1; min-width: 0; }
@@ -320,7 +322,7 @@ body:has(.clarify) #toast { bottom: calc(var(--tabs-h) + env(safe-area-inset-bot
 .clar-more .link { min-height: 44px; padding: 0 6px; }
 
 /* Noter (bouton +) et création d'un projet ou d'une section sur place */
-.clar-title::placeholder { color: var(--muted); font-style: italic; }
+.clar-title::placeholder { color: var(--hint); font-style: italic; }
 .clar-err { color: var(--danger); font-size: 13px; }
 .clar-photo { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; max-width: 100%; cursor: pointer; }
 .clar-photo svg { width: 18px; height: 18px; flex: none; }
@@ -453,7 +455,7 @@ body:has(.clarify) #toast { bottom: calc(var(--tabs-h) + env(safe-area-inset-bot
 .notes-input.big { min-height: 40vh; }
 .note-preview { min-height: 30vh; padding: 4px 0; }
 .cap-text { width: 100%; border: 0; outline: none; resize: none; background: none; font-family: var(--f-display); font-size: 22px; line-height: 1.35; padding: 8px 0; min-height: 120px; caret-color: var(--accent); }
-.cap-text::placeholder { color: var(--muted); font-style: italic; }
+.cap-text::placeholder { color: var(--hint); font-style: italic; }
 .cap-tools { display: flex; align-items: center; gap: 10px; }
 
 .fields { margin: 10px 0; border-top: 1px solid var(--line); }
@@ -1316,8 +1318,6 @@ body.scene main {
   -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%);
   border-radius: 0 0 14px 14px; padding-bottom: 16px; margin-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 160px);
 }
-/* Décor de nuit : feuille plus opaque sur téléphone, pour que le texte gris reste lisible */
-@media (max-width: 899px) { body.scene-nuit main { background: color-mix(in srgb, var(--bg) 80%, transparent); } }
 body.scene .tabs { background: color-mix(in srgb, var(--surface) 86%, transparent); }
 @media (min-width: 900px) {
   body.scene main {
@@ -1429,7 +1429,7 @@ body.scene .tabs { background: color-mix(in srgb, var(--surface) 86%, transparen
 .live > * { grid-area: 1 / 1; min-width: 0; }
 .live-paint, .live textarea.notes-input { font-family: var(--f-display); font-size: 17px; font-weight: 400; line-height: 1.55; letter-spacing: normal; padding: 4px 0; margin: 0; border: 0; white-space: pre-wrap; overflow-wrap: break-word; }
 .live textarea.notes-input { width: 100%; height: 100%; min-height: 0; resize: none; overflow: hidden; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--accent); }
-.live textarea::placeholder { color: var(--muted); -webkit-text-fill-color: var(--muted); }
+.live textarea::placeholder { color: var(--hint); -webkit-text-fill-color: var(--hint); }
 /* iOS ajoute 3 px de chaque côté dans un champ de texte */
 @supports (-webkit-touch-callout: none) { .live-paint { padding-left: 3px; padding-right: 3px; } }
 .live-paint .dim { opacity: .4; }
@@ -1469,7 +1469,7 @@ button.row .row-main { text-align: left; }
 .npill { display: inline-flex; align-items: center; gap: 6px; position: relative; max-width: 100%; min-height: 34px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 99px; font-size: 14px; font-weight: 500; }
 .npill svg, .npill.chip svg { width: 15px; height: 15px; }
 .npill input { border: 0; background: none; outline: none; padding: 0; min-width: 0; font: inherit; color: var(--text); field-sizing: content; }
-.npill input::placeholder { color: var(--muted); }
+.npill input::placeholder { color: var(--hint); }
 .npill:focus-within { border-color: var(--accent); }
 .npill.empty-pill, .npill:has(input:placeholder-shown) { border-style: dashed; color: var(--muted); }
 .note-ed .live { min-height: 96px; margin: 8px 0 0; }
@@ -1687,3 +1687,45 @@ body:has(.clarify), body:has(.next-foot) { --tabs-h: 0px; }
 .gh-head > div { flex: 1; min-width: 0; }
 .gh-head h2 { margin: 0; font: 400 23px/1.15 var(--f-display); overflow-wrap: anywhere; }
 .gh-head small { font-size: 14px; color: var(--muted); }
+
+/* Téléphone : lisibilité. Gris plus soutenu, petits textes agrandis, contenu sur des cartes pleines posées sur le décor.
+   Une vue choisit sa présentation avec `skin` : 'cards' (une carte par élément) ou 'leaf' (une seule grande carte). */
+@media (max-width: 899px) {
+  :root { --muted: #474d5d; }
+  .small, .row-meta { font-size: 13.5px; }
+  .row-meta .m-ctx, .sh-promo, .rc-s { font-size: 12.5px; }
+  .sec-head h2, .tree-head, .sp-h, .sp-q, .sp-day-h, .sp-chart-t, .rc-seasons-t, .sh-from, .sp-hc-h > span, .sp-hc-sub { font-size: 12.5px; }
+  .sp-goal-t, .tree-toggle em { font-size: 13px; }
+  .sp-hc-n span, .ag-hour, .ag-time { font-size: 11.5px; }
+  .sp-bar-c, .sp-chart-t small, .tabs a, .m-sport, .ag-month em { font-size: 11px; }
+  .sp-bar-c u, .ag-grid.one .ag-kind { font-size: 10.5px; }
+
+  body.scene main { background: color-mix(in srgb, var(--bg) 80%, transparent); }
+  body.scene main:is(.cards, .leaf) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  main.cards, body.scene main.cards { padding: 6px 12px 16px; background: none; }
+  .cards :is(.row, .tree, .empty, .ev-summary, .daynav, .sp-goal-bar, .sp-day, .sp-hc, .sp-chart, .sp-recs, .sp-import, .pn-rec, .bk-grid, .bk-current, .rc-card, .rc-seasons, .grp) { border: 1px solid var(--line); border-radius: 12px; background-color: var(--surface); }
+  .cards :is(.row, .pn-rec) { margin-bottom: 8px; padding: 11px 12px; }
+  .cards :is(.sp-goal-bar, .sp-chart, .bk-grid, .bk-current, .sp-import) { margin: 8px 0; padding: 12px; }
+  .cards :is(.tree, .sp-recs) { padding: 0 12px; }
+  .cards :is(.tree, .sp-recs) > :last-child { border-bottom: 0; }
+  .cards .empty { margin-top: 8px; }
+  .cards .chip:not(.on) { background: var(--surface); }
+  /* textes posés entre les cartes : une pastille pleine */
+  .cards .sec { margin-top: 18px; }
+  .cards .sec-head { align-items: center; margin-bottom: 8px; padding: 0; border: 0; }
+  .cards .sec-head > *, .cards .tree-head, .cards .sp-h, .cards .wk-head, .cards .muted.pad { width: fit-content; padding: 5px 11px; border-radius: 12px; background: var(--surface); }
+  .cards :is(.tree-head, .sp-h) { margin: 16px 0 8px; }
+  .cards .tree .tree-head { margin: 0; padding: 12px 0 0; }
+  .cards .sh-store-h { padding: 8px 12px; border-radius: 12px 12px 0 0; background: var(--surface); }
+  /* une carte par jour ou par rayon : ses lignes restent séparées par un filet */
+  .cards :is(.sp-day, .grp) .row { margin: 0; padding: 11px 0; border: 0; border-radius: 0; background-color: transparent; }
+  .cards .row:active, .cards :is(.sp-day, .grp) .row:active { background-color: var(--surface-2); }
+  .cards .grp { padding: 4px 12px; }
+  .cards .grp .sec-head { margin: 0; }
+  .cards .grp .sec-head > * { padding: 6px 0; background: none; }
+  .cards .grp > :is(.row, .pn-line) { border-top: 1px solid var(--line); border-bottom: 0; }
+
+  main.leaf, body.scene main.leaf { margin-left: 8px; margin-right: 8px; padding: 4px 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .leaf .ag-heads { margin: 0 -12px; padding: 0 12px; background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (max-width: 899px) and (prefers-color-scheme: dark) { :root { --muted: #b4b9c6; } }
