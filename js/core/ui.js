@@ -132,7 +132,7 @@ export function render() {
 // ---------------------------------------------------------------------------
 let dockName = null, dockHtml = '';
 export const hasDock = () => !!dockName;
-const isDocked = () => !!dockName && !!SH.mode && !SH.over;
+export const isDocked = () => !!dockName && !!SH.mode && !SH.over;
 // Une fiche seulement affichée à droite ne retient pas l'app : une nouvelle version peut s'installer
 export const sheetBusy = () => !!SH.mode && !(isDocked() && SH.mode === 'editor' && SH.tab !== 'edit');
 function placeSheet() {

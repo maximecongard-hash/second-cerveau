@@ -87,6 +87,12 @@ addEventListener('resize', () => {
   size = k;
 });
 
+// Raccourcis clavier, seulement sur l'agenda (pas sur la page des calendriers iCloud)
+const onPage = run => ({ run: () => (PAGES.includes(route().name) ? run() : false) });
+const move = d => ({ ...onPage(() => acts['ag-day']({ dataset: { d } })), repeat: true });
+const show = v => onPage(() => acts['ag-view']({ dataset: { v } }));
+const keys = { ArrowLeft: move(-1), ArrowRight: move(1), t: onPage(() => acts['ag-day']({ dataset: { d: 0 } })), j: show('agenda'), s: show('week'), m: show('month') };
+
 registerModule({
   id: 'agenda',
   label: 'Agenda',
@@ -98,7 +104,8 @@ registerModule({
   tabs: [['agenda', 'Agenda', I.calendar]],
   tabOf: { week: 'agenda', month: 'agenda', icloud: 'agenda' },
   views: { ...views, icloud: () => ({ title: 'Calendriers iCloud', back: ['#/settings/mod-agenda', 'Agenda'], html: icloudPage() }) },
-  acts, forms,
+  acts, forms, keys,
+  keyHelp: [['Période voisine', ['←', '→']], ['Aujourd’hui', ['T']], ['Jour, semaine, mois', ['J', 'S', 'M']]],
   fab: () => openNew(S.ui.agDay, defaultTime(S.ui.agDay)),
   prefs: { agStart: 7, agEnd: 22, agApple: true, agHide: [], agCal: null, agSort: 'due' },
   ui: { agDay: today() },

@@ -1,5 +1,6 @@
 // Point d'entrée : le cœur d'abord, puis les modules (l'ordre ici = ordre par défaut de la barre)
 import './core/events.js';
+import './core/keys.js';
 import './core/share.js';
 import './core/users.js';
 import './modules/gtd/index.js';

@@ -72,6 +72,7 @@ Quatre idées suffisent pour s'y retrouver :
 | `ui.js` | route, rendu, barre latérale, feuille modale (`openEditor`, `renderEditor`, `sheetHead`), `toast` et annulation |
 | `views.js` | recherche, Réglages (accueil `settingsGroups`, une page par groupe, raccourcis du haut `settingsTiles`), connexion |
 | `iphone.js` | Réglages > iPhone : raccourcis, widget (préférence `widget`), clés d'accès |
+| `keys.js` | raccourcis clavier : ceux de toute l'app (N, ⌘ K, 1 à 9, ?), l'appel de ceux des modules (`keys`, `quickAdd`) et la liste ouverte par « ? » (`keyHelp`) |
 | `events.js` | écouteurs globaux, liens `#/open/<id>` et `#/settings/<groupe>`, reprise au premier plan |
 | `links.js` | tous les liens réunis (`allEdges`, `edgesOf`, types `RELS`, `setRel`, `unrelate`), bloc « Liés », feuille « Lier à… » (pastilles par type, sans les actions terminées ; le projet d’une note ou d’un signet est un lien comme un autre ; la liste des notes les range d’abord par projet, puis par dossier), `[[liens]]`, épingle |
 | `share.js` | feuilles « Partager » et « Confier à… », sélecteurs d'éléments reçus (`received`, `forMe`, `myAgendaItems`) |
@@ -127,6 +128,7 @@ La barre des modules ramène à la dernière page vue dans chaque module, à la 
 - Écouteurs globaux seulement. Clic : `data-act="nom"` → `ACTS`. Formulaire : `data-form="nom"` → `FORMS`. Le module les déclare dans `acts` et `forms`.
 - Les éditeurs enregistrent au fil de la saisie ; « Supprimer » est ajouté par `renderEditor()` (sauf `keepKinds`).
 - Action destructive ou de tri : `toast(message, annuler)`.
+- Raccourcis clavier (`keys.js`) : inactifs pendant une saisie et quand une feuille est ouverte, sauf `typing` et `sheet`. Aucun ne supprime. Les chiffres sont lus à leur place sur le clavier (`e.code`), pour les claviers français.
 
 ### Crochets entre modules
 
@@ -136,6 +138,7 @@ Un module alimente les écrans des autres en déclarant une propriété, jamais 
 |---|---|
 | `schedulable`, `createKinds`, `createAt` | ses éléments se placent, ou se créent, dans l'Agenda |
 | `endNotify` | notification à la fin du créneau |
+| `quickAdd`, `keys`, `keyHelp` | touche N, raccourcis clavier dans ses vues, et leurs lignes dans la liste « ? » |
 | `todayRows`, `eveningHtml`, `reviewStep` | ajoute à Aujourd'hui, à la revue du soir, à la revue hebdo |
 | `settings`, `notifSettings`, `accessSettings` | ajoute aux Réglages |
 | `settingsMeta`, `tint`, `settingsTile` | valeur à droite de sa ligne et couleur de son icône dans les Réglages, raccourci en haut de l'accueil |

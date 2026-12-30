@@ -433,6 +433,18 @@ body:has(.clarify) #toast { bottom: calc(var(--tabs-h) + env(safe-area-inset-bot
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 14px 0 10px; border-bottom: 1px solid var(--line); margin-bottom: 8px;
 }
+/* Raccourcis clavier : fenêtre au centre dès que la place le permet */
+.keys-title { margin: 0; font: 400 22px/1.2 var(--f-display); }
+.keys section { margin-top: 14px; }
+.keys .sub-title { margin: 0 0 2px; }
+.keys .kv { padding: 7px 2px; flex-wrap: nowrap; }
+.keys-k { display: flex; gap: 4px; flex: none; }
+.keys kbd { font: 12.5px var(--f-mono); background: var(--surface-2); border-radius: 5px; padding: 2px 7px; }
+@media (min-width: 700px) {
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+  #sheet:has(.keys) { left: 0; top: 0; width: 600px; height: fit-content; max-height: calc(100% - 48px); margin: auto; border-radius: 14px; padding: 0 24px 24px; opacity: 0; transform: translateY(8px); transition: opacity .18s, transform .18s; }
+  #sheet-wrap.open #sheet:has(.keys) { opacity: 1; transform: none; }
+}
 .sheet-foot { margin-top: 28px; padding-bottom: 8px; }
 .sheet-kind { font: 500 11px var(--f-mono); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
 
@@ -1292,6 +1304,7 @@ body.ag-dragging, body.ag-dragging * { cursor: grabbing !important; -webkit-user
 #sheet-wrap.docked .wiki-bar { position: absolute; }
 .has-dock #main :is(.row, .tree-note).sel { background: var(--accent-soft); border-radius: var(--radius); }
 .has-dock #main .row { padding-left: 8px; padding-right: 8px; }
+.has-dock #main :is(.row, .tree-note) { scroll-margin: 100px 0 24px; }
 
 /* Fond d'écran (js/core/scene.js) : canvas fixe derrière l'app, contenu posé sur une feuille translucide */
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; display: block; }
