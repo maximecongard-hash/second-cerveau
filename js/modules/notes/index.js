@@ -2,9 +2,9 @@ import { $, I } from '../../core/util.js';
 import { S, newItem, saveItem, patch, findByTitle, canEdit } from '../../core/store.js';
 import { registerModule } from '../../core/modules.js';
 import { newNotes } from '../../core/share.js';
-import { SH, sheet, render, renderEditor, closeSheet, toast } from '../../core/ui.js';
+import { SH, sheet, render, queueRender, markDock, renderEditor, closeSheet, toast } from '../../core/ui.js';
 import { hydrateImages } from '../../core/images.js';
-import { KINDS, views, anyRow, notesList, bookmarksList } from './views.js';
+import { KINDS, isWide, views, anyRow, notesList, bookmarksList } from './views.js';
 import { editorHTML, setField, createAndEdit } from './editor.js';
 import { folderActs, folderForms } from './folders.js';
 import { mapActs } from './map.js';
@@ -78,6 +78,7 @@ function onInput(t) {
   if (live === 'notes') { S.ui.noteQuery = t.value; box.innerHTML = notesList(); }
   else { S.ui.bmQuery = t.value; box.innerHTML = bookmarksList(); }
   hydrateImages(box);
+  markDock();
   return true;
 }
 
@@ -93,6 +94,10 @@ function fab(v) {
   if (v === 'bookmark') createAndEdit({ kind: 'bookmark', tags: S.ui.bmTag ? [S.ui.bmTag] : [] });
   else createAndEdit({ kind: 'note', tags: S.ui.noteTag ? [S.ui.noteTag] : [] });
 }
+
+// Une ou deux colonnes : on redessine seulement quand la largeur change de camp
+let wide = isWide();
+addEventListener('resize', () => { if (wide !== isWide()) { wide = !wide; queueRender(); } });
 
 registerModule({
   id: 'notes',

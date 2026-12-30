@@ -108,6 +108,12 @@ export function bookmarksList() {
 // Vues
 // ---------------------------------------------------------------------------
 export const views = {};
+// Grand écran : la liste à gauche, la note ouverte à droite (dock, voir core/ui.js) et le bouton d'ajout dans l'en-tête
+export const isWide = () => innerWidth >= 1100;
+const layout = (v, kind = 'note') => (isWide()
+  ? { ...v, dock: kind === 'bookmark' ? 'Choisis un signet pour le lire ici' : 'Choisis une note pour la lire ici',
+      right: `<button class="btn primary gh-note" data-act="fab" data-v="${kind}">${I.plus}${kind === 'bookmark' ? 'Nouveau signet' : 'Nouvelle note'}</button>` }
+  : { ...v, fab: kind });
 // « Les miennes / Partagées » : seulement quand on m'a partagé des notes
 function scopeChips() {
   const n = received('note').length;
@@ -116,35 +122,32 @@ function scopeChips() {
   return `<div class="chips scroll">${chip('Les miennes', cur === 'mine', 'note-scope', 'mine')}${chip('Partagées', cur === 'shared', 'note-scope', 'shared', ` <small>${n}</small>`)}</div>`;
 }
 
-views.notes = () => ({
+views.notes = () => layout({
   title: 'Notes',
   html: `<input id="note-q" class="search" type="search" placeholder="Rechercher dans les notes" value="${esc(S.ui.noteQuery)}" data-live="notes" autocomplete="off">
     ${scopeChips()}
     ${tagChips(S.ui.noteScope === 'shared' ? received('note') : ofKind('note'), S.ui.noteTag, 'note-tag')}
-    <div id="notes-list" class="list">${notesList()}</div>`,
-  fab: 'note'
+    <div id="notes-list" class="list">${notesList()}</div>`
 });
 
 views.bookmarks = () => {
   const all = ofKind('bookmark');
   const todo = all.filter(b => b.status !== 'done').length;
   const filters = [['todo', 'À lire', todo], ['done', 'Lus', all.length - todo], ['all', 'Tous', all.length]];
-  return {
+  return layout({
     title: 'Signets',
     html: `<input id="bm-q" class="search" type="search" placeholder="Rechercher dans les signets" value="${esc(S.ui.bmQuery)}" data-live="bookmarks" autocomplete="off">
       <div class="chips scroll">${filters.map(([v, l, n]) => chip(l, S.ui.bmFilter === v, 'bm-filter', v, ` <small>${n}</small>`)).join('')}</div>
       ${tagChips(all, S.ui.bmTag, 'bm-tag')}
-      <div id="bm-list" class="list">${bookmarksList()}</div>`,
-    fab: 'bookmark'
-  };
+      <div id="bm-list" class="list">${bookmarksList()}</div>`
+  }, 'bookmark');
 };
 
 views.pinned = () => {
   const list = live().filter(i => KINDS.includes(i.kind) && i.pinned).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-  return {
+  return layout({
     title: 'Épinglés',
     html: list.length ? `<div class="list">${list.map(anyRow).join('')}</div>`
-      : empty('Rien d’épinglé', 'Dans une note ou un signet, touche « Épingler » pour le garder sous la main.'),
-    fab: 'note'
-  };
+      : empty('Rien d’épinglé', 'Dans une note ou un signet, touche « Épingler » pour le garder sous la main.')
+  });
 };

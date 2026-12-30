@@ -16,7 +16,7 @@ Object.assign(ACTS, {
   'close-go': (el, e) => { e.preventDefault(); const href = el.getAttribute('href'); closeSheet(); location.hash = href; },
   menu: () => openMenu(),
   undo: () => runUndo(),
-  edit: el => openEditor(el.dataset.id),
+  edit: el => openEditor(el.dataset.id, { fresh: app.contains(el) }),
   set: el => setField(SH.editingId, el.dataset.f, el.dataset.v, true),
   // bouton + : géré par le module de la vue affichée
   fab: el => activeModule().fab?.(el.dataset.v),

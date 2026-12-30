@@ -117,8 +117,9 @@ La barre des modules ramène à la dernière page vue dans chaque module, à la 
 
 ### Afficher
 
-- Route par hash `#/vue/argument`. Une vue est une fonction qui renvoie `{ title, html }`, avec au besoin `back` ou `up` (retour), `right`, `menu` (à la place de ⋯), `compact` et `sub` (en-tête avec sous-ligne), `foot` (barre fixe en bas, hors de `main`), `fab`, `fabLabel` et `fabExtra` (barre d'ajout en bas, et un bouton à sa gauche) ; vue inconnue ou module éteint : accueil du premier module actif.
+- Route par hash `#/vue/argument`. Une vue est une fonction qui renvoie `{ title, html }`, avec au besoin `back` ou `up` (retour), `right`, `menu` (à la place de ⋯), `compact` et `sub` (en-tête avec sous-ligne), `foot` (barre fixe en bas, hors de `main`), `fab`, `fabLabel` et `fabExtra` (barre d'ajout en bas, et un bouton à sa gauche), `dock` (fiche ancrée, voir plus bas) ; vue inconnue ou module éteint : accueil du premier module actif.
 - `queueRender()` regroupe les rendus. Le HTML est reconstruit à chaque fois : ne rien garder dans le DOM.
+- **Fiche ancrée** (`dock`, texte du volet vide) : la vue garde sa liste à gauche et la fiche `#sheet` reste ouverte à droite, sans voile. `S.ui.dock` retient la fiche ouverte par vue. Après chaque rendu, `refreshDock()` la rouvre, ou la redessine si elle a changé ailleurs, jamais pendant une saisie. Une feuille sans élément (menu, dossier) passe par-dessus : `showSheet({ over: true })`. Dans l'app, ouvrir depuis une liste (`fresh`) ne crée pas de retour.
 - Texte de l'utilisateur : toujours `esc()`, ou `md()` pour le Markdown.
 
 ### Réagir
@@ -263,6 +264,7 @@ Notes Markdown, signets, éléments épinglés.
 
 - **Vues** : `notes`, `bookmarks`, `pinned`.
 - **Fichiers** : `editor.js`, `views.js`, `live.js` (mise en forme pendant la saisie : calque coloré sous un champ transparent), `wiki.js` (saisie des `[[liens]]`), `folders.js` (dossiers), `map.js` (liens au pied de la note : carte ou liste).
+- **Grand écran** (1100 px et plus, `isWide()`) : liste à gauche, note ou signet ouvert à droite (`dock`, chapitre 3), bouton d'ajout dans l'en-tête.
 - **Lecture d'abord** : une note s'ouvre mise en forme, ses liens se touchent. « Modifier » passe `SH.tab` à `edit` (texte brut, classement), « OK » le remet à `read`. Une note vide s'ouvre en écriture.
 - **Retour** : `openEditor()` empile la fiche quittée dans `SH.trail` ; `trailBack()` donne le bouton, `goBack()` y revient. Vidé à la fermeture.
 - Un dossier n'est qu'un chemin dans `meta.folder` : il existe tant qu'une note est dedans.
