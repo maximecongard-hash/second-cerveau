@@ -79,6 +79,7 @@ function selBar() {
 export const views = {};
 views.recettes = () => ({
   title: 'Recettes',
+  skin: 'cards',
   html: `<input id="rc-q" class="search" type="search" placeholder="Rechercher une recette ou un ingrédient" value="${esc(S.ui.rcQuery)}" data-live="recipes" autocomplete="off">
     ${filterChips()}${seasonChips()}
     <div id="rc-list" class="list">${recipesList()}</div>${selBar()}`,
@@ -111,7 +112,7 @@ function byAisle(list) {
   if (rest.length) { const g = groups.find(([a]) => a === 'Autre'); if (g) g[1].push(...rest); else groups.push(['Autre', rest]); }
   return groups;
 }
-const aisleSec = ([a, l]) => `<section class="sec"><div class="sec-head"><h2>${esc(a)}</h2><span class="muted small">${l.length}</span></div>${l.map(shopRow).join('')}</section>`;
+const aisleSec = ([a, l]) => `<section class="sec grp"><div class="sec-head"><h2>${esc(a)}</h2><span class="muted small">${l.length}</span></div>${l.map(shopRow).join('')}</section>`;
 
 export function shopList() {
   const all = ofKindAll('shop_item');
@@ -124,12 +125,13 @@ export function shopList() {
     const blocks = [...names.map(s => [s, todo.filter(i => shopMeta(i).store === s)]), ['Sans magasin', todo.filter(i => !shopMeta(i).store)]].filter(([, l]) => l.length);
     html = blocks.map(([s, l]) => `<div class="sh-store"><h2 class="sh-store-h">${esc(s)}<span class="muted small">${l.length}</span></h2>${byAisle(l).map(aisleSec).join('')}</div>`).join('');
   } else html = byAisle(todo).map(aisleSec).join('');
-  return html + (done.length ? `<section class="sec"><div class="sec-head"><h2>Pris</h2><button class="link" data-act="sh-clear">Vider</button></div>${done.map(shopRow).join('')}</section>` : '');
+  return html + (done.length ? `<section class="sec grp"><div class="sec-head"><h2>Pris</h2><button class="link" data-act="sh-clear">Vider</button></div>${done.map(shopRow).join('')}</section>` : '');
 }
 
 views.foyer = foyerView;
 views.courses = () => ({
   title: 'Courses',
+  skin: 'cards',
   html: `<form class="inline-add" data-form="sh-add"><input id="sh-new" placeholder="+ Ajouter un produit (2 l de lait)" enterkeyhint="done" autocomplete="off"></form>
     ${sortChips()}
     <div id="sh-list">${shopList()}</div>`

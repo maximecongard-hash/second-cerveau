@@ -213,7 +213,8 @@ function frame(view, { title, days, html, side }) {
     title,
     right: `${days.includes(today()) ? '' : '<button class="link ag-today" data-act="ag-day" data-d="0">Aujourd’hui</button>'}<button class="icon-btn ag-cals-btn" data-act="ag-cals" aria-label="Calendriers affichés">${I.sliders}</button>`,
     html: `<div class="ag-layout"><div class="ag-main"><div class="ag-bar">${prev}${seg}${next}</div>${html}</div>${panel(side)}</div>`,
-    fab: 'slot'
+    fab: 'slot',
+    skin: 'leaf'
   };
 }
 

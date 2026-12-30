@@ -105,7 +105,8 @@ https://claude.ai/artifact/GDJhpTebTDvzqBzd2wZQ3g
   `index.html` et mises en cache par `sw.js`.
 - **Formes** : filets fins plutôt que cartes, rayon 8 px maximum, ombres discrètes. Exception validée : les Réglages,
   en groupes arrondis (14 px) avec icônes en couleur, comme sur l'iPhone, et Organisation (« mosaïque ») : cartes
-  pleines de 14 px posées sur le décor, une tuile de couleur par projet. Action principale en encre pleine
+  pleines de 14 px posées sur le décor, une tuile de couleur par projet. Sur téléphone, tous les modules posent aussi
+  leur contenu sur des cartes pleines (12 px, `skin`, voir ARCHITECTURE.md). Action principale en encre pleine
   (`.btn.primary`, `.fab`, `.foot-bar`), filtres actifs en encre pleine (`.chip.on`).
 - Le surligneur ne s'anime que sur la classe `.hl.draw` : le rendu reconstruit le DOM à chaque changement,
   une animation permanente rejouerait à chaque saisie.
