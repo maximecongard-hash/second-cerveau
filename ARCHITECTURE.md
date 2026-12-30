@@ -98,6 +98,8 @@ Les fichiers des modules sont décrits au [chapitre 6](#6-modules).
 | `cursor`, `lastFullRead` | repères de la synchro |
 | `ui` | affichage seulement, ni gardé ni synchronisé |
 
+La barre des modules ramène à la dernière page vue dans chaque module, à la même hauteur (`S.ui.last`, `resume()` dans `ui.js`) ; toucher le module déjà ouvert ramène à son accueil.
+
 ### Écrire une donnée
 
 - Élément neuf : `newItem()` puis `saveItem()`. Élément existant : `patch(id, champs)`.

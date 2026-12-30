@@ -39,5 +39,5 @@ export const S = {
   lastSync: null,
   lastError: null,
   // état d'affichage ; les modules y ajoutent leurs champs (registerModule)
-  ui: { mod: null, search: '', tokens: undefined, tokenErr: null, tokenEdit: null }
+  ui: { mod: null, last: {}, search: '', tokens: undefined, tokenErr: null, tokenEdit: null }
 };
