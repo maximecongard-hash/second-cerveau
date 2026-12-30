@@ -44,6 +44,16 @@ export function flushPendingRender() {
 const CORE_LINKS = [['search', 'Recherche', I.search], ['settings', 'Réglages', I.sliders]];
 const badgeHtml = (n, cls) => (n ? `<b class="${cls}">${n}</b>` : '');
 
+// Dernière page vue dans un module (le temps de la session) : on y revient depuis la barre des modules
+function resume(m) {
+  const path = S.ui.last[m.id]?.path;
+  if (!path) return m.home;
+  const [name, arg] = path.split('/');
+  const status = S.items.get(arg)?.status;
+  if (status === 'trashed' || (name === 'sport-live' && status === 'done')) return m.home;
+  return path;
+}
+
 function sidebar(r, mod) {
   const mods = enabledModules().map(m => {
     const on = m === mod && !!viewOwner(r.name);
@@ -51,7 +61,7 @@ function sidebar(r, mod) {
     const sub = m === mod && m.tabs.length > 1
       ? `<div class="side-sub">${m.tabs.map(([k, l, ic, badge]) => `<a href="#/${k}" class="${on && tab === k ? 'on' : ''}">${ic}<span>${l}</span>${badgeHtml(badge?.(), 'side-badge')}</a>`).join('')}</div>`
       : '';
-    return `<a href="#/${m.home}" class="side-mod ${on ? 'on' : ''}">${m.icon}<span>${esc(m.label)}</span>${m === mod ? '' : badgeHtml(m.badge?.(), m.alert ? 'side-badge alert' : 'side-badge')}</a>${sub}`;
+    return `<a href="#/${on ? m.home : resume(m)}" class="side-mod ${on ? 'on' : ''}">${m.icon}<span>${esc(m.label)}</span>${m === mod ? '' : badgeHtml(m.badge?.(), m.alert ? 'side-badge alert' : 'side-badge')}</a>${sub}`;
   }).join('');
   const core = CORE_LINKS.map(([k, l, ic]) => `<a href="#/${k}" class="side-mod ${r.name === k ? 'on' : ''}">${ic}<span>${l}</span></a>`).join('');
   return `<aside class="side" aria-label="Modules">
@@ -75,6 +85,14 @@ export function render() {
   if (enter && !lastRouteKey.startsWith(parent.slice(2) + '/')) backTo = null;
   else if (enter && lastRouteKey === parent.slice(2) + '/') backTo = { key: lastRouteKey, y: window.scrollY };
   const keep = key === lastRouteKey ? window.scrollY : backTo?.key === key && lastRouteKey.startsWith(key) ? backTo.y : 0;
+  const owner = viewOwner(r.name), prev = viewOwner(lastRouteKey.split('/')[0]);
+  const left = prev && key !== lastRouteKey ? S.ui.last[prev.id] : null;
+  if (left?.key === lastRouteKey) left.y = window.scrollY;
+  const seen = owner && S.ui.last[owner.id];
+  const resumed = seen && owner !== prev && seen.key === key ? seen.y : null;
+  // ni le tri en cours, ni les pages ouvertes depuis les Réglages
+  if (owner && !(r.name === 'clarify' && r.arg) && !v.back?.[0].startsWith('#/settings'))
+    S.ui.last[owner.id] = { key, path: r.arg ? r.name + '/' + r.arg : r.name, y: resumed ?? (key === lastRouteKey ? seen?.y : 0) };
   const focusId = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : null;
   const tabs = viewOwner(r.name) && mod.tabs.length > 1 ? mod.tabs : [];
   const active = mod.tabOf?.[r.name] || r.name;
@@ -99,7 +117,7 @@ export function render() {
   hydrateImages(app);
   for (const [k, x] of rowsX) { const e = app.querySelector(`[data-keepx="${k}"]`); if (e) e.scrollLeft = x; }
   for (const [k, y] of rowsY) { const e = app.querySelector(`[data-keepy="${k}"]`); if (e) e.scrollTop = y; }
-  window.scrollTo(0, keep);
+  window.scrollTo(0, resumed ?? keep);
   lastRouteKey = key;
   if (focusId) { const el = document.getElementById(focusId); if (el) el.focus({ preventScroll: true }); }
   updateScene();
