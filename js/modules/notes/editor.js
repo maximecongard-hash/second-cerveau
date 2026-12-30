@@ -1,7 +1,7 @@
 import { esc, I, seg, md, domain, nowIso, createdTag } from '../../core/util.js';
 import { S, NULLABLE, newItem, saveItem, patch, canEdit, isMine, linked, liveAll } from '../../core/store.js';
 import { kindOwner } from '../../core/modules.js';
-import { SH, openEditor, sheetBack, trailBack, route } from '../../core/ui.js';
+import { SH, openEditor, dropDraft, hasDock, sheetBack, trailBack, route } from '../../core/ui.js';
 import { edgesOf, kindLabel } from '../../core/links.js';
 import { mapHTML, listHTML } from './map.js';
 import { folderOf } from './folders.js';
@@ -22,7 +22,7 @@ const isIdea = x => x.kind === 'note' || x.kind === 'bookmark';
 export function editorHTML(it) {
   const isBm = it.kind === 'bookmark', edit = editing(it);
   if (edit) SH.tab = 'edit'; // une note neuve reste en écriture une fois remplie
-  const left = sheetBack(it.id) || trailBack() || `<button class="link sheet-back" data-act="close">${I.left}${['notes', 'bookmarks', 'pinned'].includes(route().name) ? 'Notes' : 'Retour'}</button>`;
+  const left = sheetBack(it.id) || trailBack() || (hasDock() ? '<button class="link" data-act="close">Fermer</button>' : '') || `<button class="link sheet-back" data-act="close">${I.left}${['notes', 'bookmarks', 'pinned'].includes(route().name) ? 'Notes' : 'Retour'}</button>`;
   const head = `<div class="sheet-head">${left}${edit
     ? `<div class="seg small">${[['note', 'Note'], ['bookmark', 'Signet']].map(([v, l]) => `<button class="${it.kind === v ? 'on' : ''}" data-act="note-kind" data-v="${v}">${l}</button>`).join('')}</div><button class="link strong" data-act="note-ok">OK</button>`
     : canEdit(it) ? `<button class="link strong note-edit" data-act="note-edit">${I.edit}Modifier</button>` : '<span></span>'}</div>`;
@@ -114,7 +114,8 @@ export function setField(id, f, v) {
 }
 
 export function createAndEdit(fields) {
+  dropDraft();
   const it = saveItem(newItem(fields));
   SH.draftId = it.id;
-  openEditor(it.id, { focus: fields.kind === 'bookmark' ? 'url' : 'title', tab: 'edit' });
+  openEditor(it.id, { focus: fields.kind === 'bookmark' ? 'url' : 'title', tab: 'edit', fresh: true });
 }

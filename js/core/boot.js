@@ -3,7 +3,7 @@ import { empty, applyIcon } from './util.js';
 import { S, restore, resetLocal, persist, persistNow } from './store.js';
 import { sync } from './sync.js';
 import { MODULES } from './modules.js';
-import { app, render, queueRender, SH } from './ui.js';
+import { app, render, queueRender, sheetBusy } from './ui.js';
 import { clearShown } from './push.js';
 import { openFromHash } from './events.js';
 
@@ -45,7 +45,7 @@ export async function init() {
 }
 // Service worker : quand une nouvelle version prend la main, on recharge pour l'afficher,
 // mais jamais en pleine saisie (page « Noter » comprise) ni pendant une séance en direct
-const busy = () => SH.mode || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || /^#\/(sport-live|clarify\/new)/.test(location.hash);
+const busy = () => sheetBusy() || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || /^#\/(sport-live|clarify\/new)/.test(location.hash);
 function registerSW() {
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
   const hadController = !!navigator.serviceWorker.controller;

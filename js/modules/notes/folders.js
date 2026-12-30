@@ -100,7 +100,7 @@ function openFolder(path) {
     </form>
     <button class="btn danger block" data-act="folder-remove" data-v="${esc(path)}">Retirer le dossier</button>
     <p class="muted">Les notes ne sont pas supprimées : elles remontent d’un niveau.</p>`;
-  showSheet();
+  showSheet({ over: true });
 }
 // Remplace le préfixe `from` par `to` sur toutes les notes du dossier, annulable
 function moveFolder(from, to, msg) {

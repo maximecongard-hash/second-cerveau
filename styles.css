@@ -1279,6 +1279,20 @@ body.ag-dragging, body.ag-dragging * { cursor: grabbing !important; -webkit-user
 .act-bar small, .act-n { font-size: 11px; color: var(--muted); }
 .act-bar.today small { color: var(--accent); font-weight: 500; }
 
+/* Fiche ancrée à droite de sa liste (dock, js/core/ui.js) : la liste défile avec la page, la fiche défile seule */
+:root { --dock-list: clamp(300px, 27vw, 400px); }
+.has-dock > main, body.scene .has-dock > main { width: var(--dock-list); max-width: none; margin-left: 16px; margin-right: 0; margin-top: 7px; padding-bottom: 16px; }
+.dock-empty, #sheet-wrap.docked { position: fixed; inset: calc(env(safe-area-inset-top) + 83px) 16px 16px calc(292px + var(--dock-list)); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--bg); }
+#sheet-wrap.docked { z-index: 5; }
+.dock-empty { display: grid; place-items: center; color: var(--muted); font: italic 20px var(--f-display); }
+.dock-empty.off { visibility: hidden; }
+#sheet-wrap.docked .backdrop { display: none; }
+#sheet-wrap.docked #sheet { inset: 0; max-width: none; max-height: none; border-radius: 0; transform: none; transition: none; padding: 0 max(24px, calc(50% - 380px)) 24px; }
+#sheet-wrap.docked #sheet:has(.ed-foot) { padding-bottom: 0; }
+#sheet-wrap.docked .wiki-bar { position: absolute; }
+.has-dock #main :is(.row, .tree-note).sel { background: var(--accent-soft); border-radius: var(--radius); }
+.has-dock #main .row { padding-left: 8px; padding-right: 8px; }
+
 /* Fond d'écran (js/core/scene.js) : canvas fixe derrière l'app, contenu posé sur une feuille translucide */
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; display: block; }
 body.scene { background: transparent; }
