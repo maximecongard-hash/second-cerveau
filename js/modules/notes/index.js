@@ -4,10 +4,10 @@ import { registerModule } from '../../core/modules.js';
 import { newNotes } from '../../core/share.js';
 import { SH, sheet, route, hasDock, render, queueRender, markDock, renderEditor, closeSheet, toast } from '../../core/ui.js';
 import { hydrateImages } from '../../core/images.js';
-import { KINDS, isWide, views, anyRow, notesList, bookmarksList } from './views.js';
+import { KINDS, views, anyRow, notesList, bookmarksList } from './views.js';
 import { editorHTML, setField, createAndEdit } from './editor.js';
-import { folderActs, folderForms } from './folders.js';
-import { mapActs } from './map.js';
+import { groupActs, groupForms } from './groups.js';
+import { mapActs, isWide } from './map.js';
 import { wikiActs, wikiInput } from './wiki.js';
 import { renameCitations, projectsOf } from '../../core/links.js';
 
@@ -16,7 +16,7 @@ import { renameCitations, projectsOf } from '../../core/links.js';
 // Les liens avec les tâches et projets passent par le cœur (core/links.js).
 // ---------------------------------------------------------------------------
 const acts = {
-  ...folderActs, ...mapActs, ...wikiActs,
+  ...groupActs, ...mapActs, ...wikiActs,
   'note-edit': () => { SH.tab = 'edit'; renderEditor(); },
   // « OK » : retour à la lecture ; une note restée vide se ferme (et part à la corbeille, comme avant)
   'note-ok': () => {
@@ -52,12 +52,20 @@ const acts = {
   },
   'note-scope': el => { S.ui.noteScope = el.dataset.v; S.ui.noteTag = null; render(); },
   'note-tag': el => { S.ui.noteTag = S.ui.noteTag === el.dataset.v ? null : el.dataset.v; render(); },
+  'loose-all': () => { S.ui.looseAll = true; render(); },
+  'note-create': () => {
+    const title = S.ui.noteQuery.trim();
+    S.ui.noteQuery = '';
+    render();
+    createAndEdit({ kind: 'note', title });
+    sheet.querySelector('textarea')?.focus({ preventScroll: true });
+  },
   'bm-tag': el => { S.ui.bmTag = S.ui.bmTag === el.dataset.v ? null : el.dataset.v; render(); },
   'bm-filter': el => { S.ui.bmFilter = el.dataset.v; render(); }
 };
 
 const forms = {
-  ...folderForms,
+  ...groupForms,
   // prochaine action liée à la note ou au signet (et rattachée à son projet)
   'note-task': f => {
     const input = f.querySelector('input'), v = input.value.trim();
@@ -142,7 +150,7 @@ registerModule({
   views, acts, forms, fab, keys,
   keyHelp: [['Note voisine', ['↑', '↓']], ['Modifier', ['E']], ['Terminer', ['mod Entrée']]],
   quickAdd: () => fab(route().name === 'bookmarks' ? 'bookmark' : 'note'),
-  ui: { noteScope: 'mine', noteTag: null, noteQuery: '', bmFilter: 'todo', bmTag: null, bmQuery: '', openFolders: [], noteLinks: 'carte', relOpen: null, noteTaskFor: null },
+  ui: { noteScope: 'mine', noteTag: null, noteQuery: '', bmFilter: 'todo', bmTag: null, bmQuery: '', noteView: 'plan', shutGroups: [], looseAll: false, mapGroup: null, noteLinks: 'phrases', noteFar: false, relOpen: null, noteTaskFor: null },
   editor: editorHTML,
   setField,
   row: anyRow,

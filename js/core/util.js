@@ -126,13 +126,13 @@ function inlineMd(s, known) {
 export function md(src, known = null) {
   const out = [];
   let list = null;
-  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  const close = () => { if (list) { out.push(list === 'todo' ? '</ul>' : `</${list}>`); list = null; } };
   for (const raw of esc(src || '').split('\n')) {
     const line = raw.trimEnd();
     let m;
     if ((m = line.match(/^(#{1,3})\s+(.*)$/))) { close(); out.push(`<h${m[1].length + 2}>${inlineMd(m[2], known)}</h${m[1].length + 2}>`); }
     else if ((m = line.match(/^\s*[-*]\s+\[( |x)\]\s+(.*)$/i))) {
-      if (list !== 'ul') { close(); out.push('<ul class="todo">'); list = 'ul'; }
+      if (list !== 'todo') { close(); out.push('<ul class="todo">'); list = 'todo'; }
       out.push(`<li class="${m[1] === ' ' ? '' : 'checked'}">${inlineMd(m[2], known)}</li>`);
     }
     else if ((m = line.match(/^\s*[-*]\s+(.*)$/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inlineMd(m[1], known)}</li>`); }

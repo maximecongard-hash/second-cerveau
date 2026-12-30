@@ -1,18 +1,23 @@
-import { esc } from '../../core/util.js';
+import { $, esc, plain, plural, chip } from '../../core/util.js';
 import { S, canEdit, link } from '../../core/store.js';
-import { SH, renderEditor, toast } from '../../core/ui.js';
+import { SH, openEditor, renderEditor, render, toast } from '../../core/ui.js';
 import { RELS, REL_TYPES, edgeExcerpt, setRel, unrelate, kindLabel } from '../../core/links.js';
+import { groupOf, groupName, groupsOf, colorsOf, allGroups, nameOfNote } from './groups.js';
 
 // ---------------------------------------------------------------------------
-// Liens d'une note, au pied de son texte : une carte (en haut ce qu'elle cite, en bas ce qui s'appuie sur elle)
-// ou une liste (sens du lien, phrase). Toucher une note l'ouvre.
+// Cartes de points : toutes les notes par groupe (vue « Carte »), ou ce qui entoure une note (« Liens » au pied du texte).
+// Un point = une note, plus gros quand elle a plus de liens. Le toucher montre un aperçu.
 // ---------------------------------------------------------------------------
-const W = 358, NW = 152, NH = 50, STEP = 96, CX = W / 2, COLS = [81, 277], MAX = 6;
-const nameOf = x => x.title.trim() || 'Sans titre';
+const W = 366, COLS = [62, 183, 304], ROW = 86, DROP = 26; // colonne du milieu décalée : les traits évitent les titres
+const RING = 6, NEAR = 14, FAR = 24;
+const nameOf = nameOfNote;
+const isIdea = x => x?.kind === 'note' || x?.kind === 'bookmark';
 const otherOf = (e, id) => S.items.get(e.from === id ? e.to : e.from);
 const wordOf = (e, id) => RELS[e.type][e.from === id ? 0 : 1];
+// Grand écran : la fiche s'ouvre à droite de la liste, l'aperçu ne servirait à rien
+export const isWide = () => innerWidth >= 1100;
 
-function twoLines(s, max = 19) {
+function twoLines(s, max = 16) {
   const out = [''];
   for (const w of s.split(/\s+/)) {
     const cur = out.at(-1);
@@ -23,35 +28,113 @@ function twoLines(s, max = 19) {
   if (out.length > 2 && !two[1].endsWith('…')) two[1] = two[1].slice(0, max - 1) + '…';
   return two;
 }
-const node = (x, cx, y, me) => {
-  const t = twoLines(nameOf(x));
-  return `<g class="nm-node ${me ? 'me' : ''} ${x.kind === 'project' ? 'proj' : ''}" transform="translate(${cx} ${y})" ${me ? '' : `data-act="edit" data-id="${x.id}" role="button" aria-label="Ouvrir : ${esc(nameOf(x))}"`}>
-    <rect x="${-NW / 2}" width="${NW}" height="${NH}" rx="8"/>${t.map((l, i) => `<text y="${(t.length > 1 ? 21 : 30) + i * 16}">${esc(l)}</text>`).join('')}</g>`;
+const dot = (x, [cx, cy], r, color, cls = '') => {
+  const name = nameOf(x), act = cls === 'me' ? 'role="img"' : `data-act="${isWide() ? 'edit' : 'note-peek'}" data-id="${x.id}" role="button" tabindex="0"`;
+  return `<g class="nd ${cls}" ${act} aria-label="${esc(name)}"><circle class="hit" cx="${cx}" cy="${cy}" r="22"/><circle cx="${cx}" cy="${cy}" r="${r}" style="fill:${color}"/>${twoLines(name).map((l, i) => `<text x="${cx}" y="${cy + r + 14 + i * 14}">${esc(l)}</text>`).join('')}</g>`;
 };
+const lines = (edges, pos, me) => edges.filter(e => pos.has(e.from) && pos.has(e.to)).map(e => `<path class="${e.from === me || e.to === me ? 'on' : ''}" d="M${pos.get(e.from)}L${pos.get(e.to)}"/>`).join('');
 
-// Deux notes par rang, la dernière au centre s'il y en a un nombre impair : elle est au rang le plus éloigné,
-// car les traits des rangs éloignés passent par le milieu, entre les deux colonnes.
-export function mapHTML(it, edges) {
-  const up = edges.filter(e => e.from === it.id && e.type !== 'link').slice(0, MAX);
-  const down = edges.filter(e => e.from !== it.id || e.type === 'link').slice(0, MAX);
-  const top = Math.ceil(up.length / 2) * STEP;
-  let paths = '', nodes = '', words = '';
-  const draw = (list, dir) => list.forEach((e, i) => {
-    const x = i === list.length - 1 && !(i % 2) ? CX : COLS[i % 2], rank = Math.floor(i / 2) + 1;
-    const y = top + dir * rank * STEP;
-    // bord de la note tourné vers le centre, et bout du tronc à la hauteur du rang précédent
-    const edge = dir < 0 ? y + NH : y, turn = dir < 0 ? y + STEP : y - STEP + NH, start = dir < 0 ? top : top + NH;
-    paths += `<path d="M${CX} ${start}L${CX} ${turn}L${x} ${edge}"/>`;
-    words += `<text class="nm-word" x="${(CX + x) / 2}" y="${(turn + edge) / 2 + 4}">${RELS[e.type][e.from === it.id ? 0 : 1]}</text>`;
-    nodes += node(otherOf(e, it.id), x, y);
-  });
-  draw(up, -1);
-  draw(down, 1);
-  const h = top + NH + Math.ceil(down.length / 2) * STEP, rest = edges.length - up.length - down.length;
-  return `<svg class="nmap" viewBox="0 -2 ${W} ${h + 4}">${paths}${nodes}${node(it, CX, top, true)}${words}</svg>
-    ${rest ? `<p class="muted small">${rest > 1 ? `${rest} autres liens` : '1 autre lien'} dans la liste.</p>` : ''}`;
+// Place les points sur trois colonnes, puis échange leurs places tant que cela raccourcit les traits.
+// Toujours le même dessin pour les mêmes notes, et jamais deux titres l'un sur l'autre.
+function place(ids, edges, pin = null) {
+  const rows = Math.ceil(ids.length / 3), slots = [];
+  for (let r = 0; r < rows; r++) COLS.forEach((x, c) => slots.push([x, 24 + r * ROW + (c === 1 ? DROP : 0)]));
+  const fixed = pin ? Math.floor((rows - 1) / 2) * 3 + 1 : -1, at = slots.map(() => null);
+  if (pin) at[fixed] = pin;
+  let s = 0;
+  for (const id of ids) { if (id === pin) continue; while (s === fixed) s++; at[s++] = id; }
+  const known = new Set(ids), own = edges.filter(e => known.has(e.from) && known.has(e.to));
+  const near = new Map(ids.map(i => [i, []]));
+  for (const e of own) { near.get(e.from).push(e.to); near.get(e.to).push(e.from); }
+  const where = new Map(at.map((id, i) => [id, i]));
+  const cost = id => (id ? near.get(id).reduce((t, o) => t + Math.hypot(slots[where.get(id)][0] - slots[where.get(o)][0], slots[where.get(id)][1] - slots[where.get(o)][1]) ** 1.5, 0) : 0);
+  const swap = (a, b) => { [at[a], at[b]] = [at[b], at[a]]; if (at[a]) where.set(at[a], a); if (at[b]) where.set(at[b], b); };
+  for (let turn = 0, moved = own.length > 0; moved && turn < 8; turn++) {
+    moved = false;
+    for (let a = 0; a < at.length; a++) for (let b = a + 1; b < at.length; b++) {
+      const [x, y] = [at[a], at[b]];
+      if (a === fixed || b === fixed || (!x && !y)) continue;
+      const was = cost(x) + cost(y);
+      swap(a, b);
+      if (cost(x) + cost(y) < was - .01) moved = true; else swap(a, b);
+    }
+  }
+  const pos = new Map(at.map((id, i) => [id, slots[i]]).filter(([id]) => id));
+  return { pos, h: Math.max(...[...pos.values()].map(p => p[1])) + 58 };
 }
 
+// Vue « Carte » : une zone par groupe, les notes sans groupe à la fin
+export function carteHTML(list, edges) {
+  const groups = groupsOf(list), colors = colorsOf(groups.keys()), loose = list.filter(n => n.kind === 'note' && !groupOf(n));
+  if (loose.length) groups.set('', loose);
+  const cur = groups.has(S.ui.mapGroup) ? S.ui.mapGroup : null, count = new Map();
+  for (const e of edges) for (const i of [e.from, e.to]) count.set(i, (count.get(i) || 0) + 1);
+  const label = (k, max = 24) => { const t = k ? groupName(k) : 'À ranger'; return esc(t.length > max ? t.slice(0, max - 1) + '…' : t); };
+  const pos = new Map();
+  let y = 0, heads = '', dots = '';
+  for (const [k, notes] of groups) {
+    if (cur !== null && cur !== k) continue;
+    const { pos: own, h } = place(notes.map(n => n.id), edges), c = colors.get(k) || 'var(--muted)';
+    heads += `<text class="nd-g" x="6" y="${y + 18}">${label(k, 40)}</text>`;
+    for (const n of notes) {
+      const p = [own.get(n.id)[0], own.get(n.id)[1] + y + 28];
+      pos.set(n.id, p);
+      dots += dot(n, p, 8 + Math.min(5, count.get(n.id) || 0) * 1.4, c);
+    }
+    y += h + 28;
+  }
+  return `${groups.size > 1 ? `<div class="chips scroll">${chip('Tout', cur === null, 'map-group', '*')}${[...groups.keys()].map(k => chip(label(k), cur === k, 'map-group', k)).join('')}</div>` : ''}
+    <div class="np-g np-map"><svg class="dots" viewBox="0 0 ${W} ${y}">${lines(edges, pos)}${heads}${dots}</svg></div>`;
+}
+
+// Autour d'une note : ses liens directs, ou un pas plus loin (les notes liées à ses notes liées)
+export function aroundHTML(it, direct, all) {
+  const near = [...new Set(direct.map(e => otherOf(e, it.id)))].slice(0, NEAR), shown = new Set([it.id, ...near.map(x => x.id)]);
+  const next = [];
+  for (const x of near.filter(isIdea)) for (const e of all) {
+    if (e.from !== x.id && e.to !== x.id) continue;
+    const o = otherOf(e, x.id);
+    if (isIdea(o) && !shown.has(o.id)) { shown.add(o.id); next.push(o); }
+  }
+  const far = S.ui.noteFar && next.length > 0, extra = far ? next.slice(0, FAR - near.length) : [];
+  const items = [it, ...near, ...extra], ids = new Set(items.map(x => x.id));
+  const edges = all.filter(e => ids.has(e.from) && ids.has(e.to));
+  let pos, h;
+  if (!far && near.length <= RING) {
+    pos = new Map([[it.id, [183, 135]]]);
+    near.forEach((x, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / near.length + (near.length % 2 ? 0 : .5); pos.set(x.id, [183 + Math.cos(a) * 122, 135 + Math.sin(a) * 105]); });
+    h = 292;
+  } else ({ pos, h } = place([...ids], edges, it.id));
+  const colors = colorsOf(allGroups().keys()), fill = x => (isIdea(x) ? colors.get(groupOf(x)) || 'var(--muted)' : 'var(--surface)');
+  const rest = direct.length - near.length;
+  return `${next.length ? `<div class="chips">${chip('Liens directs', !far, 'note-far', '')}${chip('Un pas plus loin', far, 'note-far', '1', ` <small>+${next.length}</small>`)}</div>` : ''}
+    <svg class="dots" viewBox="0 0 ${W} ${h}">${lines(edges, pos, it.id)}${near.map(x => dot(x, pos.get(x.id), 11, fill(x), isIdea(x) ? '' : 'oth')).join('')}${extra.map(x => dot(x, pos.get(x.id), 7, fill(x), 'far')).join('')}${dot(it, pos.get(it.id), 16, fill(it), 'me')}</svg>
+    ${rest > 0 ? `<p class="muted small">${plural(rest, 'autre lien', 'autres liens')} dans « Phrases ».</p>` : ''}
+    ${far && next.length > extra.length ? `<p class="muted small">${plural(next.length - extra.length, 'note plus loin n’est pas montrée', 'notes plus loin ne sont pas montrées')}.</p>` : ''}`;
+}
+
+// ---------------------------------------------------------------------------
+// Aperçu d'un point : titre, début du texte, « Ouvrir ». Par-dessus la page ou la note, qui restent en place.
+// ---------------------------------------------------------------------------
+function closePeek() { $('#peek')?.remove(); }
+function openPeek(id) {
+  const x = S.items.get(id);
+  closePeek();
+  if (!x) return;
+  const text = plain(x.body), k = isIdea(x) && groupOf(x), box = document.createElement('div');
+  box.id = 'peek';
+  box.innerHTML = `<div class="peek-back" data-act="peek-close"></div><div class="peek" role="dialog" aria-label="Aperçu"><h2 class="note-title">${esc(nameOf(x))}</h2><p class="muted small">${esc(isIdea(x) ? (k ? groupName(k) : 'Sans groupe') : kindLabel(x.kind))}</p>
+    ${text ? `<p class="peek-text">${esc(text.length > 240 ? text.slice(0, 239) + '…' : text)}</p>` : ''}<div class="btn-row"><button class="btn primary" data-act="peek-open" data-id="${x.id}">Ouvrir</button><button class="btn" data-act="peek-close">Fermer</button></div></div>`;
+  document.body.appendChild(box);
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#peek')) { e.stopImmediatePropagation(); closePeek(); }
+  const g = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.nd[data-act]');
+  if (g) { e.preventDefault(); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+}, true);
+addEventListener('hashchange', closePeek);
+
+// Vue « Phrases » : chaque lien, son sens et la phrase où il est écrit
 export function listHTML(it, edges) {
   return `<div class="nl">${edges.map(e => {
     const x = otherOf(e, it.id), mine = e.from === it.id, side = mine ? 0 : 1, ex = edgeExcerpt(e);
@@ -68,6 +151,12 @@ export function listHTML(it, edges) {
 
 export const mapActs = {
   'links-view': el => { S.ui.noteLinks = el.dataset.v; renderEditor(); },
+  'note-far': el => { S.ui.noteFar = !!el.dataset.v; renderEditor(); },
+  'note-view': el => { S.ui.noteView = el.dataset.v; render(); },
+  'map-group': el => { S.ui.mapGroup = el.dataset.v === '*' ? null : el.dataset.v; render(); },
+  'note-peek': el => openPeek(el.dataset.id),
+  'peek-close': closePeek,
+  'peek-open': el => { closePeek(); openEditor(el.dataset.id); },
   'rel-open': el => { S.ui.relOpen = S.ui.relOpen === el.dataset.id ? null : el.dataset.id; renderEditor(); },
   'rel-set': el => {
     const { from, to, v } = el.dataset;
