@@ -1,6 +1,6 @@
-// Les décors du fond d'écran : quatre dessinés, un en 3D (dessin seul, sans état de l'app).
+// Les décors du fond d'écran : quatre dessinés, un en couleurs seules, deux en 3D (dessin seul, sans état de l'app).
 // t = état de la semaine, de 0 (mauvaise) à 1 (bonne). T = temps en secondes.
-// V = zone visible en unités du dessin : largeur w, haut y0, bas y1, repères L (gauche) et R (droite).
+// V = zone visible en unités du dessin : largeur w, haut y0, bas y1, repères L (gauche) et R (droite) ; nuit : app en mode sombre.
 // Un téléphone fait 390 de large ; le sol utile se termine vers y = 690.
 // Chaque décor est une suite de plans : « fix » est gardé en image, « anim » est redessiné à chaque image.
 
@@ -494,12 +494,32 @@ const camp3d = (prefixe, feu, haut, bas) => [
 const bivouac3d = camp3d('', LAC, ['#2b2f3a', '#3a3a5e', '#3a3a7a'], ['#1c1d20', '#3b2a26', '#4a2c22']);
 const nuit3d = camp3d('nuit-', NUIT, ['#2b2f3a', '#1b2238', '#0f1838'], ['#1c1d20', '#231f20', '#2a1f1a']);
 
-// phone : repères [gauche, droite] sur un écran de 390 de large. trois : rangé dans « Fonds 3D » des Réglages
+// ---------------------------------------------------------------------------
+// Ciel du bivouac : couleurs seules. Un long ruban, de la nuit au doré ; l'écran en montre un morceau, qui glisse vers la nuit quand le score baisse.
+// ---------------------------------------------------------------------------
+const RUBAN = [0, .2, .36, .5, .61, .74, .87, 1];
+const JOUR = ['#0f0e22', '#1a1738', '#3a3280', '#944f86', '#e4698a', '#f69a75', '#ffc25c', '#ffdf9a'];
+const SOMBRE = ['#040213', '#090324', '#1c005a', '#590e4e', '#910040', '#983d0f', '#995c00', '#927121']; // les mêmes, plus profondes, pour le mode sombre
+const ruban = (couleurs, p) => {
+  const i = Math.max(1, RUBAN.findIndex(x => x >= p)), u = (p - RUBAN[i - 1]) / (RUBAN[i] - RUBAN[i - 1]);
+  const x = hx(couleurs[i - 1]), y = hx(couleurs[i]);
+  return `rgb(${x.map((v, k) => Math.round(v + (y[k] - v) * u)).join(',')})`;
+};
+const ciel = [
+  { fix: (c, t, T, V) => {
+    const g = c.createLinearGradient(0, V.y0, 0, V.y1);
+    for (let i = 0; i <= 24; i++) g.addColorStop(i / 24, ruban(V.nuit ? SOMBRE : JOUR, t * .37 + i / 24 * (.3 + .2 * t)));
+    c.fillStyle = g; c.fillRect(0, V.y0, V.w, V.y1 - V.y0);
+  } }
+];
+
+// phone : repères [gauche, droite] sur un écran de 390 de large. trois : rangé dans « Fonds 3D » des Réglages. uni : couleurs seules, sans dessin
 export const DECORS = {
   bivouac: { nom: 'Bivouac', court: 'Bivouac', phone: [92, 260], plans: bivouac, mots: ['Le feu brûle bien.', 'Le feu tient.', 'Le feu faiblit.', 'L’orage a éteint le feu.'] },
   mer: { nom: 'Bord de mer', court: 'Mer', phone: [112, 292], plans: mer, mots: ['La mer est calme.', 'Un peu de houle.', 'La mer se lève.', 'C’est la tempête.'] },
   jardin: { nom: 'Jardin', court: 'Jardin', phone: [90, 310], plans: jardin, mots: ['Le jardin est en fleurs.', 'Le jardin tient.', 'Les fleurs se fanent.', 'Le jardin attend le printemps.'] },
   cabane: { nom: 'Cabane en forêt', court: 'Cabane', phone: [70, 196], plans: cabane, mots: ['Les fenêtres sont allumées.', 'La cabane tient.', 'Le temps se couvre.', 'La neige est tombée.'] },
+  ciel: { nom: 'Ciel du bivouac', court: 'Ciel', uni: true, phone: [0, 390], plans: ciel, mots: ['Le ciel est doré.', 'Le soir tombe doucement.', 'La nuit descend.', 'Il fait nuit.'] },
   bivouac3d: { nom: 'Bivouac au lac', court: 'Bivouac au lac', trois: true, phone: [92, 260], plans: bivouac3d, mots: ['Le feu brûle bien.', 'Le feu tient.', 'Le feu faiblit.', 'L’orage a éteint le feu.'] },
   nuit3d: { nom: 'Nuit étoilée', court: 'Nuit étoilée', trois: true, phone: [92, 260], plans: nuit3d, mots: ['Le feu brûle bien.', 'Le feu tient.', 'Le feu faiblit.', 'L’orage a éteint le feu.'] }
 };

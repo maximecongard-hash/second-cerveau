@@ -176,9 +176,9 @@ function sceneBody() {
   const cur = S.prefs.scene || 'anim', id = decorId(), { score, parts } = seriousness();
   const word = DECORS[id].mots[score >= 75 ? 0 : score >= 50 ? 1 : score >= 25 ? 2 : 3];
   const opts = (list, on, label) => list.map(k => `<option value="${k}" ${k === on ? 'selected' : ''}>${label(k)}</option>`).join('');
-  const decors = trois => opts(Object.keys(DECORS).filter(k => !!DECORS[k].trois === trois), id, k => DECORS[k].nom);
+  const decors = (label, ok) => `<optgroup label="${label}">${opts(Object.keys(DECORS).filter(k => ok(DECORS[k])), id, k => DECORS[k].nom)}</optgroup>`;
   return box(`${cur === 'off' ? '' : `<div class="set-scene"><canvas data-decor aria-hidden="true"></canvas></div>
-      ${fRow('Décor', `<select data-change="decor-set" aria-label="Décor"><optgroup label="Fonds dessinés">${decors(false)}</optgroup><optgroup label="Fonds 3D">${decors(true)}</optgroup></select>`)}`}
+      ${fRow('Décor', `<select data-change="decor-set" aria-label="Décor">${decors('Fonds dessinés', d => !d.trois && !d.uni)}${decors('Couleurs seules', d => d.uni)}${decors('Fonds 3D', d => d.trois)}</select>`)}`}
       ${fRow('Affichage', `<select data-change="scene-set" aria-label="Affichage">${opts(Object.keys(SCENE_SHORT), cur, k => SCENE_SHORT[k])}</select>`)}`) +
     box(line('Ta semaine', `<span class="muted">${score} / 100</span>`) + parts.map(p => line(p.label, `<span class="muted">${p.v}</span>`, esc(p.detail))).join('')) +
     note(`${word} Le décor s’embellit quand tu termines tes tâches, tiens tes échéances et fais tes séances de sport (objectif : 3 par semaine si rien n’est prévu). Calculé sur les 7 derniers jours.`);

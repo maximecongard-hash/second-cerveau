@@ -79,7 +79,7 @@ Quatre idées suffisent pour s'y retrouver :
 | `users.js` | Réglages > Compte et > Utilisateurs |
 | `images.js` | photos : réduction à 1600 px, envoi, adresses signées |
 | `push.js` | abonnement de l'appareil aux notifications |
-| `scene.js`, `decors.js` | fond d'écran : score de sérieux des 7 derniers jours, et décors : quatre dessinés, deux en 3D |
+| `scene.js`, `decors.js` | fond d'écran : score de sérieux des 7 derniers jours, et décors : quatre dessinés, un en couleurs seules, deux en 3D |
 | `util.js` | dates, formats, `esc()`, `md()`, icônes `I`, petits gabarits |
 | `boot.js` | `init()` : cache affiché, session vérifiée, service worker |
 
@@ -401,7 +401,7 @@ Une seule Edge Function, « Verify JWT » désactivé : chaque route vérifie el
 - **Widget Scriptable** : lit `widget_today`. Ses réglages sont dans la préférence `widget` : `cals` (calendriers montrés à part, même forme que `calId()` ; leur couleur vient de `icloud_accounts`) et `label` ; `cal` est l'ancien réglage à un seul calendrier. Un toucher ouvre Brain dans Safari : iOS ne permet pas d'ouvrir une app web. La dernière réponse est gardée sur l'iPhone et sert quand l'appel échoue ; la clé n'est jamais effacée sur un refus. Essais et aperçu : `node scripts/test-widget.mjs [apercu.html]`. Son code se copie depuis Réglages > iPhone, avec la clé nommée « Widget » : le changer ici ne met pas à jour celui de l'iPhone.
 - **Calendrier Apple** : Calendrier vers Brain par iCloud (CalDAV), en lecture et en écriture ; sans connexion, l'ancien raccourci « Agenda Apple » remplit encore `events` en lecture seule. Brain vers Calendrier : les abonnements ICS existants marchent jusqu'à leur révocation, l'app n'en crée plus. Un événement avec des invités ne se modifie pas depuis Brain, et l'heure d'une série entière non plus. Essais sans réseau : `node scripts/test-icloud.mjs`.
 - **Notifications** : Web Push sans service tiers. Il faut l'app installée sur l'écran d'accueil. Un toucher ouvre `#/open/<id>`.
-- **Fond d'écran** : `seriousness()` note la semaine de 0 à 100 (tâches, échéances, sport) ; le décor change avec la note. Prefs `scene` (`anim`, `still`, `off`) et `decor`. L'animation est volontairement lente (`FRAME_MS`) et se met en pause après 8 s sans activité (`IDLE_MS`) : à 30 images par seconde en continu, elle occupait la moitié d'un cœur du Mac.
+- **Fond d'écran** : `seriousness()` note la semaine de 0 à 100 (tâches, échéances, sport) ; le décor change avec la note (« Ciel du bivouac » est un simple dégradé, plus profond en mode sombre). Prefs `scene` (`anim`, `still`, `off`) et `decor`. L'animation est volontairement lente (`FRAME_MS`) et se met en pause après 8 s sans activité (`IDLE_MS`) : à 30 images par seconde en continu, elle occupait la moitié d'un cœur du Mac.
 
 ## 10. Sécurité
 
