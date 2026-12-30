@@ -248,6 +248,24 @@ Dans **Sport** > **Historique**, bouton **Importer des séances**. Dans l'app CO
 - **Le matin ou la veille** : **Choisir**, puis toucher le soleil des actions à faire ; l'étoile fixe le Top 3. Ajoute une heure aux tâches qui doivent tomber à un moment précis : elles passent dans l'Agenda.
 - **Chaque semaine** : **⋯** > **Revue hebdo**.
 
+### Raccourcis clavier (Mac)
+
+Ils ne s'activent pas pendant que tu écris, sauf ⌘ K et ⌘ Entrée.
+
+| Où | Touche | Effet |
+|---|---|---|
+| Partout | N | noter ; dans Notes, nouvelle note ou nouveau signet |
+| Partout | ⌘ K | rechercher |
+| Partout | 1, 2, 3… | ouvrir un module, dans l'ordre de la barre |
+| Partout | Échap | fermer la fiche |
+| Partout | ? | afficher cette liste dans l'app |
+| Notes | ↑ ↓ | note précédente ou suivante (grand écran) |
+| Notes | E | modifier la note ouverte |
+| Notes | ⌘ Entrée | terminer, comme « OK » |
+| Agenda | ← → | période précédente ou suivante |
+| Agenda | T | aujourd'hui |
+| Agenda | J, S, M | jour, semaine, mois |
+
 Un élément supprimé reste 30 jours dans **Réglages** > **Données** > **Corbeille**, puis il est effacé.
 
 ---

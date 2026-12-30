@@ -1,7 +1,7 @@
 import { esc, I, sec, today, switchBtn } from '../../core/util.js';
 import { S, newItem, saveItem, touchPrefs } from '../../core/store.js';
 import { registerModule } from '../../core/modules.js';
-import { queueRender } from '../../core/ui.js';
+import { queueRender, route } from '../../core/ui.js';
 import { unseenAssigned, unseenShared } from '../../core/share.js';
 import { refreshEndAt, fmtClock, spentSec, DEFAULT_AREAS, inboxItems, areas, migrateAreas } from './model.js';
 import { anyRow } from './rows.js';
@@ -73,6 +73,8 @@ registerModule({
   createAt: (kind, day, time) => newWork({ day, time }),
   kindLabel: { inbox: 'Inbox', task: 'Tâche', project: 'Projet', area: 'Domaine', section: 'Section', plog: 'Frise', work: 'Travail sur un projet' },
   views, acts, forms, fab,
+  // touche N ; pendant un tri, les choix en cours ne sont pas remplacés
+  quickAdd: () => (route().name === 'clarify' ? false : fab('capture')),
   prefs: {
     contexts: ['@maison', '@bureau', '@ordi', '@tél', '@courses', '@dehors'],
     lastReview: null,

@@ -11,6 +11,10 @@ import { S, DEFAULT_PREFS } from './state.js';
 //   tabOf                          { vue: onglet } pour les sous-vues
 //   views, acts, forms             vues (#/nom/arg), actions data-act, formulaires data-form
 //   fab(v)                         bouton + des vues du module (la vue renvoie { fab: v })
+//   quickAdd()                     touche N dans ses vues (sans vue propre : premier module qui l'a) ; false si rien à faire
+//   keys                           raccourcis clavier { touche: { run, typing, sheet, repeat } } (voir keys.js) :
+//                                  dans ses vues, ou avec `sheet` dans la fiche d'un élément de ses kinds ; `typing` : aussi pendant la saisie
+//   keyHelp                        leurs lignes dans la liste « ? » : [[libellé, [touches]]]
 //   kinds                          types d'éléments dont il gère l'éditeur et l'affichage
 //   kindLabel                      { kind: libellé } affiché dans les liens (« Tâche », « Note »…)
 //   editor(it), setField(id, f, v) éditeur des éléments de ses kinds
