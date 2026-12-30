@@ -59,6 +59,7 @@ let cv = null, ctx = null, layers = [], layerKey = '', raf = 0, timer = 0, lastD
 let clock = 12, lastTouch = performance.now(); // clock : temps du décor en secondes, il n'avance que pendant l'animation
 let target = 0.5, cur = null, lastScore = 0;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const dark = matchMedia('(prefers-color-scheme: dark)');
 const mode = () => S.prefs.scene || 'anim';
 export const decorId = () => DECORS[S.prefs.decor] ? S.prefs.decor : 'bivouac';
 // En dessous de 20 la semaine est dessinée au plus mauvais, au-dessus de 80 au plus beau
@@ -80,7 +81,7 @@ function geom(w, h, decor) {
     L = (side ? box.left - Math.min(free * 0.5, box.left - 300) : w * 0.35) / s;
     R = (side ? box.right + free * 0.5 : w * 0.72) / s;
   } else R += w / s - 390;
-  return { s, oy, V: { w: w / s, y0: -oy / s, y1: (h - oy) / s, L, R } };
+  return { s, oy, V: { w: w / s, y0: -oy / s, y1: (h - oy) / s, L, R, nuit: dark.matches } };
 }
 
 function frame(ms) {
@@ -96,7 +97,7 @@ function frame(ms) {
   cur = cur == null || still ? target : cur + (target - cur) * 0.05; // passage doux quand le score change
   const t = contrast(cur), { s, oy, V } = geom(w, h, decor);
   const place = c => c.setTransform(d * s, 0, 0, d * s, 0, d * oy);
-  const key = `${id}:${w}x${h}@${d}:${Math.round(t * 50)}:${Math.round(V.L)}:${Math.round(V.R)}:${Math.round(oy)}`;
+  const key = `${id}:${w}x${h}@${d}:${Math.round(t * 50)}:${Math.round(V.L)}:${Math.round(V.R)}:${Math.round(oy)}:${V.nuit}`;
   const T = still ? 12 : clock;
   // Les plans fixes sont redessinés seulement quand le décor, la taille ou le score changent
   if (key !== layerKey) {
@@ -113,7 +114,8 @@ function frame(ms) {
     if (p.fix) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layers[i], 0, 0); }
     else { place(ctx); ctx.save(); p.anim(ctx, t, T, V); ctx.restore(); }
   });
-  if (speed && !document.hidden) timer = setTimeout(kick, FRAME_MS - 10); // l'écran ajoute quelques millisecondes
+  const moves = decor.plans.some(p => p.anim) || Math.abs(target - cur) > 0.005; // un fond sans dessin ne bouge que si le score change
+  if (speed && moves && !document.hidden) timer = setTimeout(kick, FRAME_MS - 10); // l'écran ajoute quelques millisecondes
 }
 // kick : redessine une image, même en pause ; wake : relance l'animation
 function kick() { clearTimeout(timer); timer = 0; if (!raf) raf = requestAnimationFrame(frame); }
@@ -125,10 +127,11 @@ function paintPreviews() {
   for (const el of document.querySelectorAll('canvas[data-decor]')) {
     const w = el.clientWidth, h = el.clientHeight, d = Math.min(devicePixelRatio || 1, 2), id = decorId();
     if (!w || !h) continue;
-    const t = contrast(seriousness().score / 100), key = `${id}:${w}x${h}@${d}:${Math.round(t * 50)}`;
+    const t = contrast(seriousness().score / 100), key = `${id}:${w}x${h}@${d}:${Math.round(t * 50)}:${dark.matches}`;
     let img = previews.get(key);
     if (!img) {
-      const s = Math.max(1, w / 480), decor = DECORS[id], V = { w: w / s, y0: -84, y1: 760, L: decor.phone[0], R: decor.phone[1] + w / s - 390 };
+      const s = Math.max(1, w / 480), decor = DECORS[id], V = { w: w / s, y0: -84, y1: 760, L: decor.phone[0], R: decor.phone[1] + w / s - 390, nuit: dark.matches };
+      if (decor.uni) { V.y0 = 560 - h / 2 / s; V.y1 = 560 + h / 2 / s; } // tout le dégradé tient dans l'aperçu
       img = document.createElement('canvas'); img.width = Math.round(w * d); img.height = Math.round(h * d);
       const c = img.getContext('2d');
       for (const p of decor.plans) { c.setTransform(d * s, 0, 0, d * s, 0, d * (h / 2 - 560 * s)); c.save(); (p.fix || p.anim)(c, t, 12, V); c.restore(); }
@@ -161,3 +164,4 @@ addEventListener('decor-image', () => { layerKey = ''; kick(); previews.clear();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'keydown'].forEach(t => addEventListener(t, wake, { capture: true, passive: true }));
 reduced.addEventListener?.('change', wake);
+dark.addEventListener?.('change', () => { kick(); paintPreviews(); });
