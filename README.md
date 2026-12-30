@@ -250,7 +250,7 @@ Dans **Sport** > **Historique**, bouton **Importer des séances**. Dans l'app CO
 
 ### Raccourcis clavier (Mac)
 
-Ils ne s'activent pas pendant que tu écris, sauf ⌘ K et ⌘ Entrée.
+Ils ne s'activent pas pendant que tu écris, sauf ⌘ K et ⌘ Entrée. Leur liste s'ouvre avec **?**, ou dans Réglages > Raccourcis clavier.
 
 | Où | Touche | Effet |
 |---|---|---|

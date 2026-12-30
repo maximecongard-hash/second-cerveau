@@ -130,6 +130,7 @@ function installLabel() {
   return st.cron && st.url && st.vapid && st.purge && (S.ui.fnState || 'ok') === 'ok' ? '<span class="set-ok"></span>En ordre' : 'À regarder';
 }
 // Groupes de l'accueil. Une page : [icône, couleur (--cover-N), titre, valeur affichée à droite, contenu]
+// Sans contenu, la ligne lance l'action donnée ensuite ; elle ne s'affiche que sur grand écran
 function settingsGroups() {
   const admin = isAdmin(), trash = trashed().length;
   const mods = enabledModules().filter(m => m.settings).map(m => ['mod-' + m.id, [m.icon, m.tint || 6, m.label, () => esc(m.settingsMeta?.() || ''), m.settings]]);
@@ -138,6 +139,7 @@ function settingsGroups() {
       admin && ['users', [I.users, 5, 'Utilisateurs', () => Object.keys(S.people).length, usersSettings]]],
     [['modules', [I.grid, 1, 'Modules', () => { const n = enabledModules().length; return `${n} actif${n > 1 ? 's' : ''}`; }, modulesBody]], ...mods],
     [['iphone', [I.phone, 6, 'iPhone', () => 'Raccourcis, widget', iphoneBody]],
+      ['keys', [I.keyboard, 7, 'Raccourcis clavier', () => 'Touche ?', null, 'keys-help']],
       ['icon', [I.image, 5, 'Icône', () => iconChoice().label, iconSettings]]],
     [['data', [I.save, 6, 'Données', () => (S.stuck.size ? `Non envoyés : ${S.stuck.size}` : trash ? `Corbeille : ${trash}` : ''), dataBody]],
       admin && ['install', [I.checkCircle, 3, 'Installation', installLabel, installBody]]]
@@ -161,8 +163,8 @@ VIEWS.settings = arg => {
   // Notifications n'a pas de ligne dans la liste : elle s'ouvre par le raccourci du haut
   const pages = new Map([...groups.flat(), ['notif', [I.bell, 2, 'Notifications', () => PUSH_LABEL[pushState()], notifBody]]]);
   const page = arg === 'scene' ? [null, 0, 'Fond d’écran', null, sceneBody] : pages.get(arg);
-  if (page) return { title: page[2], back: ['#/settings', 'Réglages'], html: `<div class="set-page">${page[4]()}</div>` };
-  const row = ([id, [icon, tint, title, value]]) => `<a class="set-row" href="#/settings/${id}"><span class="set-icon" style="background:var(--cover-${tint})">${icon}</span><span class="set-label">${esc(title)}</span><span class="set-value">${value()}</span><span class="chev">${I.right}</span></a>`;
+  if (page?.[4]) return { title: page[2], back: ['#/settings', 'Réglages'], html: `<div class="set-page">${page[4]()}</div>` };
+  const row = ([id, [icon, tint, title, value, , act]]) => `<${act ? `button class="set-row wide" data-act="${act}"` : `a class="set-row" href="#/settings/${id}"`}><span class="set-icon" style="background:var(--cover-${tint})">${icon}</span><span class="set-label">${esc(title)}</span><span class="set-value">${value()}</span><span class="chev">${I.right}</span></${act ? 'button' : 'a'}>`;
   return {
     title: 'Réglages',
     html: `${schemaBehind() ? `<a class="banner soft" href="#/settings/install">${esc(SCHEMA_MSG)}</a>` : ''}${settingsTiles()}${groups.map(g => `<nav class="set-list">${g.map(row).join('')}</nav>`).join('')}`
