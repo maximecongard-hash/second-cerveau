@@ -683,6 +683,8 @@ body.side-open .side-scrim { opacity: 1; pointer-events: auto; }
 .set-list { margin-bottom: 22px; border-radius: 14px; overflow: hidden; background: var(--surface); }
 .set-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 8px 12px 8px 14px; color: var(--text); }
 .set-row:active, .set-act:active { background: var(--surface-2) !important; }
+.set-row.wide { width: 100%; text-align: left; }
+@media (max-width: 899px) { .set-row.wide { display: none; } }
 .set-row + .set-row::before { content: ""; position: absolute; top: 0; left: 56px; right: 0; border-top: 1px solid var(--line); }
 .set-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--cover-fg); }
 .set-icon svg { width: 19px; height: 19px; }

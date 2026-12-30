@@ -1,6 +1,6 @@
 import { $, esc } from './util.js';
 import { S } from './store.js';
-import { viewOwner, kindOwner, enabledModules } from './modules.js';
+import { ACTS, viewOwner, kindOwner, enabledModules } from './modules.js';
 import { app, route, render, sheet, sheetHead, showSheet, SH, isDocked, closeSheet, closeSide } from './ui.js';
 
 // ---------------------------------------------------------------------------
@@ -60,6 +60,7 @@ function openHelp() {
     <div class="keys">${group('Partout', all)}<div>${mods.filter(m => m.keyHelp).map(m => group(m.label, m.keyHelp)).join('')}</div></div>`;
   showSheet({ over: true });
 }
+ACTS['keys-help'] = openHelp; // ligne des Réglages
 
 const CORE_KEYS = { n: { run: quickAdd }, '?': { run: openHelp }, 'mod+k': { typing: true, sheet: true, run: openSearch } };
 for (let i = 1; i <= 9; i++) CORE_KEYS[i] = { run: () => openModule(i - 1) };
