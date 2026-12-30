@@ -1,6 +1,6 @@
 import { esc, I, plural } from '../../core/util.js';
 import { S } from '../../core/store.js';
-import { groupOf, groupName, groupsOf, colorsOf, guessGroup, nameOfNote } from './groups.js';
+import { groupOf, groupName, groupsOf, colorsOf, allGroups, guessGroup, nameOfNote } from './groups.js';
 
 // ---------------------------------------------------------------------------
 // Vue « Plan » : un arbre par groupe. La note la plus reliée du groupe en tête, puis celles qui s'y rattachent, de proche en proche.
@@ -33,7 +33,7 @@ export function treeOf(notes, edges) {
 const line = ([n, d]) => `<button class="np-note" style="--d:${Math.min(d, 3)}" data-act="edit" data-id="${n.id}">${n.pinned ? `<span class="pin-mark" aria-label="Épinglé">${I.pin}</span>` : ''}${esc(nameOfNote(n))}</button>`;
 
 export function planHTML(list, edges) {
-  const groups = groupsOf(list), colors = colorsOf(groups.keys());
+  const groups = groupsOf(list), colors = colorsOf(allGroups().keys()); // tous les groupes : même couleur avec ou sans filtre
   return [...groups].map(([k, notes]) => {
     const shut = S.ui.shutGroups.includes(k);
     return `<section class="np-g" style="--c:${colors.get(k)}"><div class="np-head"><button data-act="group-fold" data-v="${esc(k)}" aria-expanded="${!shut}"><i class="g-dot"></i><b>${esc(groupName(k))}</b><span>${shut ? plural(notes.length, 'note', 'notes') : 'Replier'}</span></button>${k.startsWith('f:') ? `<button class="tree-more" data-act="group-edit" data-v="${esc(k.slice(2))}" aria-label="Renommer ou retirer le groupe">⋯</button>` : ''}</div>

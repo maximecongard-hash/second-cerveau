@@ -274,6 +274,7 @@ Notes Markdown, signets, éléments épinglés.
 - **Groupes** (`groupOf`) : une note est dans un seul groupe, sans schéma : `meta.group` (livre ou projet choisi à la main, `-` pour aucun), sinon `meta.folder` (chemin, il existe tant qu'une note est dedans), sinon le livre lié, sinon le projet. Ranger ne pose jamais de lien : un lien vers un élément partagé montrerait la note aux invités.
 - **Plan et Carte** (`S.ui.noteView`) : l'arbre et les points sont calculés à partir des liens (`allEdges`). Les notes sans groupe sont dans « À ranger », avec un groupe conseillé (`guessGroup`).
 - **Liens d'une note** : « Phrases » ou « Carte », cette dernière étendue d'un pas (`S.ui.noteFar`). Toucher un point montre un aperçu (`#peek`) ; sur grand écran il ouvre la note.
+- **Carte sur grand écran** : les groupes sont côte à côte et la note passe en colonne étroite (`--dock-list` quand `.np-map` est affichée).
 
 ### 6.4 Sport (`sport`, éteint par défaut)
 

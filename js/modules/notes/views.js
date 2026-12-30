@@ -74,9 +74,10 @@ export function notesList() {
   const shared = got.length ? sec(`Partagées avec moi · ${got.length}`, got.map(noteRow).join('')) : '';
   // sous des nouvelles, mes notes ont leur titre
   const mine = html => (top ? sec('Mes notes', html) : html);
-  if (!q && !S.ui.noteTag && list.length) {
+  // un tag filtre le plan et la carte ; seule une recherche donne une liste de résultats
+  if (!q && list.length) {
     // un signet n'est ici que s'il est dans le groupe d'un livre ou d'un projet
-    const all = [...list, ...ofKind('bookmark').filter(groupOf).sort(byPin)], ids = new Set(all.map(n => n.id));
+    const all = [...list, ...pick(ofKind('bookmark').filter(groupOf))], ids = new Set(all.map(n => n.id));
     const edges = allEdges().filter(e => ids.has(e.from) && ids.has(e.to));
     const map = S.ui.noteView === 'carte';
     const choice = `<div class="seg full np-seg">${[['plan', 'Plan'], ['carte', 'Carte']].map(([v, l]) => `<button class="${map === (v === 'carte') ? 'on' : ''}" data-act="note-view" data-v="${v}">${l}</button>`).join('')}</div>`;
