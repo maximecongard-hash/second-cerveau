@@ -2,7 +2,7 @@ import { esc, I, today, ymd, parseYmd, addDays, daysBetween, cap, plural, domain
 import { S, meId, ofKind, ofKindAll, liveAll, canEdit, isMine, byTitle } from '../../core/store.js';
 import { fromModules, viewOwner, isEnabled, isSchedulable } from '../../core/modules.js';
 import { received, forMe, myAgendaItems, unseenAssigned, assignedByMe, assigneeOf, firstName, isNewShare, unseenShared } from '../../core/share.js';
-import { inboxItems, projectsBy, nextActions, nextOf, sortTasks, somedayItems, worksOn } from './model.js';
+import { inboxItems, areas, projectsBy, nextActions, nextOf, sortTasks, somedayItems, worksOn } from './model.js';
 import { chosenColor, projIcon, projBadge } from './look.js';
 import { taskRow, starBtn, projectRow, workRow } from './rows.js';
 
@@ -83,10 +83,20 @@ function projectTile(p) {
   const flag = p.status === 'clarify' ? 'À clarifier' : p.review_date && p.review_date <= today() ? 'À revoir' : !isMine(p) ? `De ${esc(firstName(p.user_id))}` : '';
   return tile(`#/project/${p.id}`, projColor(p), projIcon(p), esc(p.title) || 'Sans titre', open.length, [flag, next ? esc(next.title) : flag ? '' : 'Rien à faire'].filter(Boolean).join(' · '), isNewShare(p));
 }
+// Thème d'un projet : le titre de son domaine (deux domaines de même nom n'en font qu'un), '' sans domaine
+const themeOf = p => { const a = p.parent_id && S.items.get(p.parent_id); return a && a.kind === 'area' && a.status !== 'trashed' ? a.title : ''; };
 function projectTiles() {
-  const loose = looseTasks();
+  const loose = looseTasks(), all = shownProjects().sort((a, b) => isNewShare(b) - isNewShare(a));
+  const count = new Map();
+  for (const p of all) count.set(themeOf(p), (count.get(themeOf(p)) || 0) + 1);
+  const names = [...new Set(areas().map(a => a.title))].filter(t => count.has(t));
+  // pas de pastilles tant qu'aucun projet n'a de thème ; un thème devenu vide est oublié
+  const cur = names.length && count.has(S.ui.ghTheme) ? S.ui.ghTheme : null;
+  const chip = (v, label, n) => `<button class="chip ${cur === v ? 'on' : ''}" ${v === null ? '' : `data-v="${esc(v)}"`} data-act="gh-theme" aria-pressed="${cur === v}">${label}${n ? ` <small>${n}</small>` : ''}</button>`;
+  const bar = names.length ? `<div class="chips wrap gh-th">${chip(null, 'Tous')}${names.map(t => chip(t, esc(t), count.get(t))).join('')}${count.has('') ? chip('', 'Sans thème', count.get('')) : ''}</div>` : '';
+  const rest = cur === null ? tile('#/loose', 'var(--cover-6)', I.list, 'Sans projet', loose.length, loose.length ? esc(loose[0].title) : 'Rien à faire') : '';
   return `<div class="gh-h"><h2>Projets</h2><button data-act="fab" data-v="project">${I.plus}Nouveau</button></div>
-    <div class="gh-ps">${shownProjects().sort((a, b) => isNewShare(b) - isNewShare(a)).map(projectTile).join('')}${tile('#/loose', 'var(--cover-6)', I.list, 'Sans projet', loose.length, loose.length ? esc(loose[0].title) : 'Rien à faire')}</div>`;
+    ${bar}<div class="gh-ps">${all.filter(p => cur === null || themeOf(p) === cur).map(projectTile).join('')}${rest}</div>`;
 }
 // Revues : seulement quand c'est le moment
 function reviewLines() {

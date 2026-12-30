@@ -186,6 +186,7 @@ export const acts = {
     toast(day === today() ? 'Ajoutée à ta journée' : `Ajoutée ${fmtDate(day).toLowerCase()}`, () => patch(t.id, prev));
   },
   'gh-ctx': el => { S.ui.ghCtx = el.dataset.v; S.ui.ghOpen = undefined; render(); },
+  'gh-theme': el => { S.ui.ghTheme = el.dataset.v ?? null; render(); },
   'gh-open': el => { S.ui.ghOpen = el.getAttribute('aria-expanded') === 'true' ? '' : el.dataset.v; render(); },
   focus: el => toggleFocus(el.dataset.id, S.items.get(el.dataset.id)?.scheduled_date === S.ui.day || route().name === 'today' ? S.ui.day : today()),
   'focus-ed': () => {
