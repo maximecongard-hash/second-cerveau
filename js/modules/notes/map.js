@@ -8,7 +8,7 @@ import { groupOf, groupName, groupsOf, colorsOf, allGroups, nameOfNote } from '.
 // Cartes de points : toutes les notes par groupe (vue « Carte »), ou ce qui entoure une note (« Liens » au pied du texte).
 // Un point = une note, plus gros quand elle a plus de liens. Le toucher montre un aperçu.
 // ---------------------------------------------------------------------------
-const W = 366, COLS = [62, 183, 304], ROW = 86, DROP = 26; // colonne du milieu décalée : les traits évitent les titres
+const W = 366, COL = 121, ROW = 86, DROP = 26; // une colonne sur deux est décalée : les traits évitent les titres
 const RING = 6, NEAR = 14, FAR = 24;
 const nameOf = nameOfNote;
 const isIdea = x => x?.kind === 'note' || x?.kind === 'bookmark';
@@ -16,6 +16,8 @@ const otherOf = (e, id) => S.items.get(e.from === id ? e.to : e.from);
 const wordOf = (e, id) => RELS[e.type][e.from === id ? 0 : 1];
 // Grand écran : la fiche s'ouvre à droite de la liste, l'aperçu ne servirait à rien
 export const isWide = () => innerWidth >= 1100;
+// Largeur de la carte sur grand écran, mêmes mesures que --dock-list avec .np-map dans styles.css (dessin agrandi de 10 %)
+const wideMap = () => (innerWidth - 308 - Math.min(420, Math.max(320, innerWidth * .26)) - 42) / 1.1;
 
 function twoLines(s, max = 16) {
   const out = [''];
@@ -34,12 +36,12 @@ const dot = (x, [cx, cy], r, color, cls = '') => {
 };
 const lines = (edges, pos, me) => edges.filter(e => pos.has(e.from) && pos.has(e.to)).map(e => `<path class="${e.from === me || e.to === me ? 'on' : ''}" d="M${pos.get(e.from)}L${pos.get(e.to)}"/>`).join('');
 
-// Place les points sur trois colonnes, puis échange leurs places tant que cela raccourcit les traits.
+// Place les points en colonnes (trois sur téléphone), puis échange leurs places tant que cela raccourcit les traits.
 // Toujours le même dessin pour les mêmes notes, et jamais deux titres l'un sur l'autre.
-function place(ids, edges, pin = null) {
-  const rows = Math.ceil(ids.length / 3), slots = [];
-  for (let r = 0; r < rows; r++) COLS.forEach((x, c) => slots.push([x, 24 + r * ROW + (c === 1 ? DROP : 0)]));
-  const fixed = pin ? Math.floor((rows - 1) / 2) * 3 + 1 : -1, at = slots.map(() => null);
+function place(ids, edges, pin = null, cols = 3) {
+  const rows = Math.ceil(ids.length / cols), slots = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) slots.push([62 + c * COL, 24 + r * ROW + (c % 2 ? DROP : 0)]);
+  const fixed = pin ? Math.floor((rows - 1) / 2) * cols + 1 : -1, at = slots.map(() => null);
   if (pin) at[fixed] = pin;
   let s = 0;
   for (const id of ids) { if (id === pin) continue; while (s === fixed) s++; at[s++] = id; }
@@ -65,26 +67,34 @@ function place(ids, edges, pin = null) {
 
 // Vue « Carte » : une zone par groupe, les notes sans groupe à la fin
 export function carteHTML(list, edges) {
-  const groups = groupsOf(list), colors = colorsOf(groups.keys()), loose = list.filter(n => n.kind === 'note' && !groupOf(n));
+  const groups = groupsOf(list), colors = colorsOf(allGroups().keys()), loose = list.filter(n => n.kind === 'note' && !groupOf(n));
   if (loose.length) groups.set('', loose);
   const cur = groups.has(S.ui.mapGroup) ? S.ui.mapGroup : null, count = new Map();
   for (const e of edges) for (const i of [e.from, e.to]) count.set(i, (count.get(i) || 0) + 1);
   const label = (k, max = 24) => { const t = k ? groupName(k) : 'À ranger'; return esc(t.length > max ? t.slice(0, max - 1) + '…' : t); };
-  const pos = new Map();
-  let y = 0, heads = '', dots = '';
-  for (const [k, notes] of groups) {
-    if (cur !== null && cur !== k) continue;
-    const { pos: own, h } = place(notes.map(n => n.id), edges), c = colors.get(k) || 'var(--muted)';
-    heads += `<text class="nd-g" x="6" y="${y + 18}">${label(k, 40)}</text>`;
+  const wide = isWide(), full = wide ? Math.max(4, Math.floor(wideMap() / COL)) : 3;
+  const shown = [...groups].filter(([k]) => cur === null || cur === k);
+  // grand écran : les groupes côte à côte, les plus gros d'abord, chacun là où il monte le plus haut
+  if (wide) shown.sort(([a, x], [b, y]) => !a - !b || y.length - x.length);
+  const pos = new Map(), tops = Array(full).fill(0);
+  let back = '', heads = '', dots = '';
+  for (const [k, notes] of shown) {
+    const cols = wide ? Math.min(full, shown.length > 1 ? Math.max(2, Math.ceil(Math.sqrt(notes.length * 1.4))) : full) : 3;
+    const { pos: own, h } = place(notes.map(n => n.id), edges, null, cols), c = colors.get(k) || 'var(--muted)';
+    let at = 0, y = Infinity;
+    for (let i = 0; i + cols <= full; i++) { const t = Math.max(...tops.slice(i, i + cols)); if (t < y) { y = t; at = i; } }
+    const x = at * COL;
+    tops.fill(y + h + 28 + (wide ? 12 : 0), at, at + cols);
+    if (wide) back += `<rect x="${x + 4}" y="${y + 2}" width="${cols * COL - 4}" height="${h + 28}" rx="14" style="fill:${c}"/>`;
+    heads += `<text class="nd-g" x="${x + (wide ? 16 : 6)}" y="${y + (wide ? 25 : 18)}">${label(k, wide ? cols * 14 - 2 : 40)}</text>`;
     for (const n of notes) {
-      const p = [own.get(n.id)[0], own.get(n.id)[1] + y + 28];
+      const [px, py] = own.get(n.id), p = [px + x + (wide ? 2 : 0), py + y + (wide ? 34 : 28)];
       pos.set(n.id, p);
       dots += dot(n, p, 8 + Math.min(5, count.get(n.id) || 0) * 1.4, c);
     }
-    y += h + 28;
   }
   return `${groups.size > 1 ? `<div class="chips scroll">${chip('Tout', cur === null, 'map-group', '*')}${[...groups.keys()].map(k => chip(label(k), cur === k, 'map-group', k)).join('')}</div>` : ''}
-    <div class="np-g np-map"><svg class="dots" viewBox="0 0 ${W} ${y}">${lines(edges, pos)}${heads}${dots}</svg></div>`;
+    <div class="np-g np-map"><svg class="dots" viewBox="0 0 ${wide ? full * COL + 4 : W} ${Math.max(...tops)}">${back}${lines(edges, pos)}${heads}${dots}</svg></div>`;
 }
 
 // Autour d'une note : ses liens directs, ou un pas plus loin (les notes liées à ses notes liées)

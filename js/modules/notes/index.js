@@ -114,7 +114,7 @@ function step(d) {
   const i = cur < 0 ? (d > 0 ? 0 : rows.length - 1) : cur + d;
   if (!rows[i]) return;
   lastRow = i;
-  rows[i].click();
+  rows[i].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); // un point de la carte n'a pas de click()
   rows[i].scrollIntoView({ block: 'nearest' });
 }
 const press = sel => { const b = sheet.querySelector(sel); if (!b) return false; b.click(); };
@@ -126,9 +126,9 @@ const keys = {
   'mod+Enter': { sheet: true, typing: true, run: () => (document.activeElement?.closest('form') ? false : press('[data-act="note-ok"]')) }
 };
 
-// Une ou deux colonnes : on redessine seulement quand la largeur change de camp
+// Une ou deux colonnes : on redessine quand la largeur change de camp, et la carte dès que la fenêtre change
 let wide = isWide();
-addEventListener('resize', () => { if (wide !== isWide()) { wide = !wide; queueRender(); } });
+addEventListener('resize', () => { if (wide !== isWide() || (wide && $('.np-map'))) { wide = isWide(); queueRender(); } });
 
 registerModule({
   id: 'notes',
