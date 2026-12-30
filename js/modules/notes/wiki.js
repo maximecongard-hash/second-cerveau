@@ -2,7 +2,7 @@ import { $, esc } from '../../core/util.js';
 import { S, newItem, saveItem, patch, live, findByTitle, canEdit } from '../../core/store.js';
 import { SH } from '../../core/ui.js';
 import { kindLabel } from '../../core/links.js';
-import { folderOf } from './folders.js';
+import { groupOf, groupMeta } from './groups.js';
 import { repaint } from './live.js';
 
 // ---------------------------------------------------------------------------
@@ -82,8 +82,7 @@ export const wikiActs = {
     const p = area && pending(area);
     const title = p?.q.trim();
     if (!title) return;
-    const folder = folderOf(S.items.get(SH.editingId));
-    saveItem(newItem({ kind: 'note', title, ...(folder ? { meta: { folder } } : {}) }));
+    saveItem(newItem({ kind: 'note', title, meta: groupMeta(groupOf(S.items.get(SH.editingId))) }));
     insert(title);
   }
 };

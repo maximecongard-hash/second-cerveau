@@ -1,6 +1,8 @@
 import { esc, I, empty, chip, plain, domain, fmtAgo, sec, itemDateHtml } from '../../core/util.js';
-import { S, live, ofKind, itemTags } from '../../core/store.js';
-import { folderOf, treeHTML, projectsHTML } from './folders.js';
+import { S, live, ofKind, itemTags, findByTitle } from '../../core/store.js';
+import { groupOf } from './groups.js';
+import { planHTML } from './plan.js';
+import { carteHTML, isWide } from './map.js';
 import { received, shareMeta, isNewShare, newNotes } from '../../core/share.js';
 import { projectsOf, allEdges } from '../../core/links.js';
 
@@ -67,23 +69,22 @@ export function notesList() {
   };
   const fresh = pick(newNotes()), got = pick(received('note').filter(n => !isNewShare(n)));
   const top = fresh.length ? sec(`Nouvelles · ${fresh.length}`, fresh.map(noteRow).join('')) : '';
-  if (S.ui.noteScope === 'shared' && (got.length || fresh.length)) return top + got.map(noteRow).join('');
+  if (S.ui.noteScope === 'shared' && received('note').length) return top + got.map(noteRow).join('') || empty('Aucune note trouvée');
   const list = pick(ofKind('note'));
   const shared = got.length ? sec(`Partagées avec moi · ${got.length}`, got.map(noteRow).join('')) : '';
   // sous des nouvelles, mes notes ont leur titre
   const mine = html => (top ? sec('Mes notes', html) : html);
-  // projets d'abord, puis dossiers, sauf pendant une recherche ou un filtre
   if (!q && !S.ui.noteTag && list.length) {
-    const filed = [...list, ...ofKind('bookmark').sort(byPin)].filter(n => projectsOf(n).length);
-    const rest = list.filter(n => !projectsOf(n).length);
-    const head = t => `<div class="tree-head">${t}</div>`;
-    if (filed.length) {
-      return top + `<div class="tree">${head('Projets')}${projectsHTML(filed, projectsOf)}</div>`
-        + (rest.some(folderOf) ? head('Dossiers') + treeHTML(rest, head('Sans classement')) : rest.length ? head('Sans classement') + treeHTML(rest) : '') + shared;
-    }
-    if (list.some(folderOf)) return top + mine(treeHTML(list)) + shared;
+    // un signet n'est ici que s'il est dans le groupe d'un livre ou d'un projet
+    const all = [...list, ...ofKind('bookmark').filter(groupOf).sort(byPin)], ids = new Set(all.map(n => n.id));
+    const edges = allEdges().filter(e => ids.has(e.from) && ids.has(e.to));
+    const map = S.ui.noteView === 'carte';
+    const choice = `<div class="seg full np-seg">${[['plan', 'Plan'], ['carte', 'Carte']].map(([v, l]) => `<button class="${map === (v === 'carte') ? 'on' : ''}" data-act="note-view" data-v="${v}">${l}</button>`).join('')}</div>`;
+    return top + choice + (map ? carteHTML : planHTML)(all, edges) + shared;
   }
-  return top + (list.length ? mine(list.map(noteRow).join('')) : got.length || fresh.length ? '' : empty(q || S.ui.noteTag ? 'Aucune note trouvée' : 'Aucune note', q ? '' : 'Ton second cerveau commence ici : idées, références, apprentissages.')) + shared;
+  // recherche sans note de ce titre : la créer d'ici
+  const make = q && S.ui.noteScope !== 'shared' && !findByTitle(q) ? `<button class="row np-new" data-act="note-create">Créer « ${esc(S.ui.noteQuery.trim())} »</button>` : '';
+  return top + (list.length ? mine(list.map(noteRow).join('')) : got.length || fresh.length ? '' : empty(q || S.ui.noteTag ? 'Aucune note trouvée' : 'Aucune note', q ? '' : 'Ton second cerveau commence ici : idées, références, apprentissages.')) + make + shared;
 }
 export function bookmarksList() {
   const q = S.ui.bmQuery.trim().toLowerCase();
@@ -96,6 +97,7 @@ export function bookmarksList() {
   let got = received('bookmark');
   if (S.ui.bmFilter === 'todo') got = got.filter(b => b.status !== 'done');
   if (S.ui.bmFilter === 'done') got = got.filter(b => b.status === 'done');
+  if (S.ui.bmTag) got = got.filter(b => itemTags(b).includes(S.ui.bmTag));
   if (q) got = got.filter(b => matches(b, q));
   const shared = got.length ? sec(`Partagés avec moi · ${got.length}`, got.sort(byPin).map(bookmarkRow).join('')) : '';
   if (list.length || shared) return list.map(bookmarkRow).join('') + shared;
@@ -109,7 +111,6 @@ export function bookmarksList() {
 // ---------------------------------------------------------------------------
 export const views = {};
 // Grand écran : la liste à gauche, la note ouverte à droite (dock, voir core/ui.js) et le bouton d'ajout dans l'en-tête
-export const isWide = () => innerWidth >= 1100;
 const layout = (v, kind = 'note') => ({ skin: 'cards', ...(isWide()
   ? { ...v, dock: kind === 'bookmark' ? 'Choisis un signet pour le lire ici' : 'Choisis une note pour la lire ici',
       right: `<button class="btn primary gh-note" data-act="fab" data-v="${kind}">${I.plus}${kind === 'bookmark' ? 'Nouveau signet' : 'Nouvelle note'}</button>` }
@@ -124,7 +125,7 @@ function scopeChips() {
 
 views.notes = () => layout({
   title: 'Notes',
-  html: `<input id="note-q" class="search" type="search" placeholder="Rechercher dans les notes" value="${esc(S.ui.noteQuery)}" data-live="notes" autocomplete="off">
+  html: `<input id="note-q" class="search" type="search" placeholder="Chercher ou créer une note" value="${esc(S.ui.noteQuery)}" data-live="notes" autocomplete="off">
     ${scopeChips()}
     ${tagChips(S.ui.noteScope === 'shared' ? received('note') : ofKind('note'), S.ui.noteTag, 'note-tag')}
     <div id="notes-list" class="list">${notesList()}</div>`

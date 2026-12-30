@@ -1306,9 +1306,9 @@ body.ag-dragging, body.ag-dragging * { cursor: grabbing !important; -webkit-user
 #sheet-wrap.docked #sheet { inset: 0; max-width: none; max-height: none; border-radius: 0; transform: none; transition: none; padding: 0 max(24px, calc(50% - 380px)) 24px; }
 #sheet-wrap.docked #sheet:has(.ed-foot) { padding-bottom: 0; }
 #sheet-wrap.docked .wiki-bar { position: absolute; }
-.has-dock #main :is(.row, .tree-note).sel { background: var(--accent-soft); border-radius: var(--radius); }
+.has-dock #main .row.sel { background: var(--accent-soft); border-radius: var(--radius); }
 .has-dock #main .row { padding-left: 8px; padding-right: 8px; }
-.has-dock #main :is(.row, .tree-note) { scroll-margin: 100px 0 24px; }
+.has-dock #main .row { scroll-margin: 100px 0 24px; }
 
 /* Fond d'écran (js/core/scene.js) : canvas fixe derrière l'app, contenu posé sur une feuille translucide */
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; display: block; }
@@ -1366,12 +1366,12 @@ body.scene .tabs { background: color-mix(in srgb, var(--surface) 86%, transparen
 .bk-rate button.on { color: var(--star); }
 /* Carte des idées d'un livre */
 .bm-scroll { overflow-x: auto; margin: 14px -16px 6px; padding: 0 16px; }
-.bm { display: block; overflow: visible; margin: 0 auto; stroke: none; }
-.bm path { fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-linejoin: round; }
-.bm text { fill: var(--text); font: 500 13px var(--f-ui); text-anchor: middle; }
-.bm .bm-rel { fill: var(--accent); font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; pointer-events: none; }
-.bm .bm-sep { fill: var(--muted); font-size: 12px; }
-.bm { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+svg.bm { display: block; overflow: visible; margin: 0 auto; stroke: none; }
+svg.bm path { fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-linejoin: round; }
+svg.bm text { fill: var(--text); font: 500 13px var(--f-ui); text-anchor: middle; }
+svg.bm .bm-rel { fill: var(--accent); font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; pointer-events: none; }
+svg.bm .bm-sep { fill: var(--muted); font-size: 12px; }
+svg.bm { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .bm-node { cursor: pointer; outline: none; }
 .bm-node rect { fill: var(--bg); stroke: color-mix(in srgb, var(--text) 35%, transparent); stroke-width: 1.3; }
 .bm-node.alone rect { stroke-dasharray: 4 3; }
@@ -1392,29 +1392,56 @@ body.scene .tabs { background: color-mix(in srgb, var(--surface) 86%, transparen
 .cite:first-of-type { border-top: 0; }
 .cite-text { display: block; margin-top: 2px; font-family: var(--f-display); font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
 .cite mark { background: var(--hl); color: var(--text); }
-.tree { margin-top: 8px; }
-.tree-folder { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding-left: calc(var(--d) * 18px); }
-.tree-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 12px 0; text-align: left; font-weight: 600; }
-.tree-toggle .chev { display: inline-flex; width: 16px; transition: transform .15s; }
-.tree-folder.open .chev { transform: rotate(90deg); }
-.tree-toggle em { margin-left: auto; font: 12px var(--f-mono); color: var(--muted); }
 .tree-more { width: 40px; align-self: stretch; color: var(--muted); }
-.tree-note { padding: 11px 0 11px calc(var(--d) * 18px + 6px); border-bottom: 1px solid var(--line); font-family: var(--f-display); font-size: 17px; overflow-wrap: anywhere; cursor: pointer; }
-.tree-pick { display: block; width: 100%; text-align: left; padding: 12px 0 12px calc(var(--d) * 18px); border-bottom: 1px solid var(--line); }
-.tree-pick.on { font-weight: 600; }
-.tree-pick.on::after { content: " ✓"; color: var(--accent); }
 .folder-new { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; }
 .folder-new input, .folder-new select { min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
-.nmap { display: block; width: 100%; max-width: 420px; height: auto; margin: 4px auto 0; stroke: none; }
-.nmap path { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linejoin: round; }
-.nmap text { fill: var(--text); font: 500 13px var(--f-ui); text-anchor: middle; }
-.nmap .nm-word { fill: var(--muted); font: 500 10.5px var(--f-mono); paint-order: stroke; stroke: var(--bg); stroke-width: 6px; pointer-events: none; }
-.nm-node { cursor: pointer; }
-.nm-node rect { fill: var(--surface); stroke: var(--accent); stroke-width: 1.3; }
-.nm-node.proj rect { stroke: var(--proj); }
-.nm-node.me { cursor: default; }
-.nm-node.me rect { fill: var(--text); stroke: var(--text); }
-.nm-node.me text { fill: var(--bg); }
+/* Cartes de points : vue « Carte » et liens d'une note */
+.dots { display: block; width: 100%; max-width: 460px; height: auto; margin: 0 auto; stroke: none; }
+.dots path { fill: none; stroke: var(--muted); stroke-width: 1.2; opacity: .5; }
+.dots path.on { stroke: var(--accent); stroke-width: 2; opacity: 1; }
+.dots text { fill: var(--text); font: 500 12.5px var(--f-ui); text-anchor: middle; paint-order: stroke; stroke: var(--dots-bg, var(--bg)); stroke-width: 4px; }
+.dots .nd-g { font-weight: 600; font-size: 14.5px; text-anchor: start; }
+.nd { cursor: pointer; outline: none; }
+.nd .hit { fill: transparent; }
+.nd:focus-visible circle:not(.hit), .nd.sel circle:not(.hit), .nd.me circle:not(.hit) { stroke: var(--text); stroke-width: 3; }
+.nd.me { cursor: default; }
+.nd.oth circle:not(.hit) { stroke: var(--muted); stroke-width: 2; }
+.nd.far text { fill: var(--muted); }
+.peek-back { position: fixed; inset: 0; z-index: 54; }
+.peek { position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; max-width: 720px; margin: 0 auto; padding: 12px 16px calc(env(safe-area-inset-bottom) + 18px); border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; background: var(--surface); box-shadow: 0 -14px 34px -20px rgba(0,0,0,.6); animation: peek .22s cubic-bezier(.2,.8,.2,1); }
+.peek p { margin: 0 0 10px; }
+.peek-text { font: 17px/1.5 var(--f-display); overflow-wrap: anywhere; }
+@keyframes peek { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .peek { animation: none; } }
+/* Plan des notes : un arbre par groupe */
+.np-seg { margin: 10px 0 4px; background: var(--surface); }
+.np-g { --dots-bg: var(--surface); margin-top: 10px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.np-map { padding: 8px 4px 0; }
+.g-dot { flex: none; display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--c, var(--muted)); }
+.np-head { display: flex; align-items: stretch; }
+.np-head > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 10px 14px; text-align: left; }
+.np-head b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.np-head span { flex: none; font-size: 13.5px; color: var(--muted); }
+.np-tree { padding: 0 14px 12px 19px; }
+.np-note { display: block; position: relative; width: 100%; padding: 9px 0 9px calc(20px + var(--d) * 24px); border-left: 2px solid var(--c); text-align: left; font: 17px/1.3 var(--f-display); overflow-wrap: anywhere; }
+.np-note::before { content: ""; position: absolute; left: 0; top: 20px; width: calc(13px + var(--d) * 24px); border-top: 2px solid var(--c); }
+.np-note:last-child { border-left-color: transparent; }
+.np-note:last-child::after { content: ""; position: absolute; left: -2px; top: 0; height: 22px; border-left: 2px solid var(--c); }
+.np-note:active, .np-title:active { color: var(--accent); }
+.has-dock #main .np-note.sel { color: var(--accent); font-weight: 600; }
+.np-loose { padding: 11px 14px; }
+.np-loose + .np-loose { border-top: 1px solid var(--line); }
+.np-title { display: block; width: 100%; text-align: left; font: 17px/1.3 var(--f-display); overflow-wrap: anywhere; }
+.np-acts { display: flex; gap: 8px; margin-top: 8px; }
+.np-acts .chip { flex: none; }
+.np-acts .np-go { flex: 0 1 auto; min-width: 0; border-color: transparent; background: var(--accent-soft) !important; color: var(--accent); }
+.np-go span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-more { display: block; width: 100%; min-height: 48px; border-top: 1px solid var(--line); }
+.np-new { width: 100%; text-align: left; color: var(--accent); font-weight: 500; }
+.g-pick .chip { max-width: 100%; }
+.g-pick span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-pill { margin: 8px 0 4px; }
+.np-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nl-row { padding: 10px 0; border-top: 1px solid var(--line); }
 .nl-top { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
 .nl-rel { padding: 6px 11px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--muted); font: 500 11px var(--f-mono); }
@@ -1496,6 +1523,8 @@ button.row .row-main { text-align: left; }
 .note-links > .small-link { margin-top: 12px; }
 .link-ic { display: none; }
 .note-ed .sub-list { margin: 12px 0; padding: 0; background: none; border: 0; }
+/* au doigt, pendant la saisie : la barre passerait derrière celle du clavier */
+@media (pointer: coarse) { #sheet:has(.note-card.writing :is(input, textarea):focus) .note-bar { display: none; } }
 .note-bar { justify-content: space-around; margin-top: 20px; }
 .note-bar button { flex: 1; display: flex; justify-content: center; align-items: center; min-height: 44px; border-radius: var(--radius); }
 .note-bar button.on { background: var(--text); color: var(--bg); }
@@ -1697,7 +1726,7 @@ body:has(.clarify), body:has(.next-foot) { --tabs-h: 0px; }
   .small, .row-meta { font-size: 13.5px; }
   .row-meta .m-ctx, .sh-promo, .rc-s { font-size: 12.5px; }
   .sec-head h2, .tree-head, .sp-h, .sp-q, .sp-day-h, .sp-chart-t, .rc-seasons-t, .sh-from, .sp-hc-h > span, .sp-hc-sub { font-size: 12.5px; }
-  .sp-goal-t, .tree-toggle em { font-size: 13px; }
+  .sp-goal-t { font-size: 13px; }
   .sp-hc-n span, .ag-hour, .ag-time { font-size: 11.5px; }
   .sp-bar-c, .sp-chart-t small, .tabs a, .m-sport, .ag-month em { font-size: 11px; }
   .sp-bar-c u, .ag-grid.one .ag-kind { font-size: 10.5px; }
@@ -1705,11 +1734,11 @@ body:has(.clarify), body:has(.next-foot) { --tabs-h: 0px; }
   body.scene main { background: color-mix(in srgb, var(--bg) 80%, transparent); }
   body.scene main:is(.cards, .leaf) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   main.cards, body.scene main.cards { padding: 6px 12px 16px; background: none; }
-  .cards :is(.row, .tree, .empty, .ev-summary, .daynav, .sp-goal-bar, .sp-day, .sp-hc, .sp-chart, .sp-recs, .sp-import, .pn-rec, .bk-grid, .bk-current, .rc-card, .rc-seasons, .grp) { border: 1px solid var(--line); border-radius: 12px; background-color: var(--surface); }
+  .cards :is(.row, .empty, .ev-summary, .daynav, .sp-goal-bar, .sp-day, .sp-hc, .sp-chart, .sp-recs, .sp-import, .pn-rec, .bk-grid, .bk-current, .rc-card, .rc-seasons, .grp) { border: 1px solid var(--line); border-radius: 12px; background-color: var(--surface); }
   .cards :is(.row, .pn-rec) { margin-bottom: 8px; padding: 11px 12px; }
   .cards :is(.sp-goal-bar, .sp-chart, .bk-grid, .bk-current, .sp-import) { margin: 8px 0; padding: 12px; }
-  .cards :is(.tree, .sp-recs) { padding: 0 12px; }
-  .cards :is(.tree, .sp-recs) > :last-child { border-bottom: 0; }
+  .cards .sp-recs { padding: 0 12px; }
+  .cards .sp-recs > :last-child { border-bottom: 0; }
   .cards .empty { margin-top: 8px; }
   .cards .chip:not(.on) { background: var(--surface); }
   /* textes posés entre les cartes : une pastille pleine */
@@ -1717,7 +1746,6 @@ body:has(.clarify), body:has(.next-foot) { --tabs-h: 0px; }
   .cards .sec-head { align-items: center; margin-bottom: 8px; padding: 0; border: 0; }
   .cards .sec-head > *, .cards .tree-head, .cards .sp-h, .cards .wk-head, .cards .muted.pad { width: fit-content; padding: 5px 11px; border-radius: 12px; background: var(--surface); }
   .cards :is(.tree-head, .sp-h) { margin: 16px 0 8px; }
-  .cards .tree .tree-head { margin: 0; padding: 12px 0 0; }
   .cards .sh-store-h { padding: 8px 12px; border-radius: 12px 12px 0 0; background: var(--surface); }
   /* une carte par jour ou par rayon : ses lignes restent séparées par un filet */
   .cards :is(.sp-day, .grp) .row { margin: 0; padding: 11px 0; border: 0; border-radius: 0; background-color: transparent; }

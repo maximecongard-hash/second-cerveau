@@ -176,7 +176,7 @@ Chaînes locales `YYYY-MM-DD` avec `today()`, `ymd()`, `addDays()`, `parseYmd()`
 | `section` | gtd | section d'un projet | `sup` (section parente) |
 | `plog` | gtd | entrée de frise, récit dans `body` | `types[]` (`feature`, `code`, `fix`, `design`), `date`, `version` |
 | `work` | gtd | temps de travail sur un projet | `task` (action, facultative) |
-| `note` | notes | note Markdown | `folder` (« Jardin/Arbres »), `rels` (type des liens, voir 6.6) |
+| `note` | notes | note Markdown | `folder` (« Jardin/Arbres »), `group` (livre ou projet choisi comme groupe), `rels` (type des liens, voir 6.6) |
 | `bookmark` | notes | signet : `active` à lire, `done` lu | |
 | `workout` | sport | séance prévue | `sport`, `goal`, `blocks` ou `exercises`, `result`, `tpl`, `manualDur` |
 | `workout_log` | sport | séance faite, copie figée | comme `workout`, sans `tpl` ; `result.ext_id` si importée |
@@ -267,11 +267,13 @@ Jour et semaine en grille horaire, mois en points de couleur avec la journée en
 Notes Markdown, signets, éléments épinglés.
 
 - **Vues** : `notes`, `bookmarks`, `pinned`.
-- **Fichiers** : `editor.js`, `views.js`, `live.js` (mise en forme pendant la saisie : calque coloré sous un champ transparent), `wiki.js` (saisie des `[[liens]]`), `folders.js` (dossiers), `map.js` (liens au pied de la note : carte ou liste).
+- **Fichiers** : `editor.js`, `views.js`, `live.js` (mise en forme pendant la saisie : calque coloré sous un champ transparent), `wiki.js` (saisie des `[[liens]]`), `groups.js` (groupes), `plan.js` (vue « Plan »), `map.js` (cartes de points, phrases des liens, aperçu).
 - **Grand écran** (1100 px et plus, `isWide()`) : liste à gauche, note ou signet ouvert à droite (`dock`, chapitre 3), bouton d'ajout dans l'en-tête.
 - **Lecture d'abord** : une note s'ouvre mise en forme, ses liens se touchent. « Modifier » passe `SH.tab` à `edit` (texte brut, classement), « OK » le remet à `read`. Une note vide s'ouvre en écriture.
 - **Retour** : `openEditor()` empile la fiche quittée dans `SH.trail` ; `trailBack()` donne le bouton, `goBack()` y revient. Vidé à la fermeture.
-- Un dossier n'est qu'un chemin dans `meta.folder` : il existe tant qu'une note est dedans.
+- **Groupes** (`groupOf`) : une note est dans un seul groupe, sans schéma : `meta.group` (livre ou projet choisi à la main, `-` pour aucun), sinon `meta.folder` (chemin, il existe tant qu'une note est dedans), sinon le livre lié, sinon le projet. Ranger ne pose jamais de lien : un lien vers un élément partagé montrerait la note aux invités.
+- **Plan et Carte** (`S.ui.noteView`) : l'arbre et les points sont calculés à partir des liens (`allEdges`). Les notes sans groupe sont dans « À ranger », avec un groupe conseillé (`guessGroup`).
+- **Liens d'une note** : « Phrases » ou « Carte », cette dernière étendue d'un pas (`S.ui.noteFar`). Toucher un point montre un aperçu (`#peek`) ; sur grand écran il ouvre la note.
 
 ### 6.4 Sport (`sport`, éteint par défaut)
 
