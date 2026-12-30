@@ -225,7 +225,7 @@ Capture, tri, actions, projets, journée et revues.
 
 - **Vues** : `inbox`, `clarify`, `today` (accueil), `actions` (« À faire »), `dated`, `waiting`, `someday`, `loose` (sans projet), `projects`, `project`, `evening`, `review`, `recap`, `logbook`.
 - **Fichiers** : `model.js` (sélecteurs, répétitions, chrono, travail sur projet), `home.js` (accueil et listes), `look.js` (couleur et icône d'un projet), `views.js` (revues, récap, tous les projets), `rows.js` (lignes), `sheets.js` (fiches), `trier.js` (page Trier et sa suite), `actions.js` (clics), `project.js` (page d'un projet et ses menus), `frise.js` (sections et entrées du journal), `history.js` (historique d'un projet).
-- **Accueil « mosaïque »** (`home.js`) : pas d'onglets, tout s'ouvre depuis `today`. La journée, les compteurs, une tuile par projet. `page()` met en forme toute liste ou page de projet.
+- **Accueil « mosaïque »** (`home.js`) : pas d'onglets, tout s'ouvre depuis `today`. La journée, les compteurs, une tuile par projet, avec des pastilles pour n'afficher qu'un thème (le domaine du projet, `themeOf`). `page()` met en forme toute liste ou page de projet.
 - **Deux colonnes** à partir de 1100 px (`isWide`) : la journée reste à gauche, ce qu'on ouvre remplace la colonne de droite. On redessine seulement quand la largeur change de camp.
 - **Listes** (`LISTS`, `openTasks`) : une action ouverte est dans la journée, « À faire » (sans date), « Datées », « En attente » (avec ce que j'ai confié) ou « Un jour ». « À regarder » (`inbox`) réunit l'Inbox et les actions qu'on vient de me confier.
 - **Soleil** (`sun`) : met l'action dans la journée affichée (`S.ui.day`, aujourd'hui ou le jour qu'on prépare). L'annulation remet aussi `meta`, pour ne pas compter un report.

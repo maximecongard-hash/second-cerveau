@@ -51,7 +51,7 @@ Une barre latérale (fixe sur grand écran, ouverte par ☰ sur iPhone) donne ac
 
 | Module | Ce qu'il fait |
 |---|---|
-| **Organisation** | une seule page : **la journée** (Top 3, avancement), **À regarder** (idées à trier, actions confiées), actions **datées**, une tuile par **projet**, revues du soir et de la semaine. Une tâche peut avoir échéance, date, heure et durée, contexte, énergie, répétition (dont « le 25 de chaque mois », « 1er samedi du mois »), rappel et chronomètre |
+| **Organisation** | une seule page : **la journée** (Top 3, avancement), **À regarder** (idées à trier, actions confiées), actions **datées**, une tuile par **projet** (filtrables par thème), revues du soir et de la semaine. Une tâche peut avoir échéance, date, heure et durée, contexte, énergie, répétition (dont « le 25 de chaque mois », « 1er samedi du mois »), rappel et chronomètre |
 | **Agenda** | jour, semaine et mois. Toute tâche avec une heure devient un bloc. Touche un créneau vide pour y placer une tâche. Sur grand écran : glisser-déposer depuis « À placer » (un tiroir par projet, recherche, filtre et tri), sur une heure ou sur un jour sans heure. Tes calendriers iCloud s'ajoutent, chacun à sa couleur : affiche, crée, modifie |
 | **Notes** | notes en Markdown, signets (à lire / lus), épinglés, liés aux tâches et aux projets |
 | **Sport** (désactivé par défaut) | séances de course, vélo, natation, rando, renfo et mobilité ; modèles et semaines types ; mode direct (chrono, minuteur de repos) ; historique et progression |
