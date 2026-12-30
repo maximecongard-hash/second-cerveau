@@ -53,7 +53,10 @@ export function seriousness() {
 // ---------------------------------------------------------------------------
 // Boucle
 // ---------------------------------------------------------------------------
-let cv = null, ctx = null, layers = [], layerKey = '', raf = 0, lastDraw = 0;
+// L'animation coûte cher en batterie : peu d'images par seconde, et elle s'arrête en douceur quand on ne touche plus à l'app
+const FRAME_MS = 80, IDLE_MS = 8000, SLOW_MS = 1500;
+let cv = null, ctx = null, layers = [], layerKey = '', raf = 0, timer = 0, lastDraw = 0;
+let clock = 12, lastTouch = performance.now(); // clock : temps du décor en secondes, il n'avance que pendant l'animation
 let target = 0.5, cur = null, lastScore = 0;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const mode = () => S.prefs.scene || 'anim';
@@ -84,16 +87,17 @@ function frame(ms) {
   raf = 0;
   if (!cv || mode() === 'off') return;
   const still = mode() === 'still' || reduced.matches;
-  if (!still && ms - lastDraw < 33) { raf = requestAnimationFrame(frame); return; } // 30 images par seconde suffisent
+  const speed = still ? 0 : clamp((lastTouch + IDLE_MS + SLOW_MS - ms) / SLOW_MS); // 1 en marche, 0 en pause
+  clock += Math.min(ms - lastDraw, FRAME_MS * 2) / 1000 * speed;
   lastDraw = ms;
   const w = innerWidth, h = innerHeight, id = decorId(), decor = DECORS[id];
   const d = Math.min(devicePixelRatio || 1, w >= 700 ? 2 : decor.trois ? 3 : 1.5); // les images 3D demandent la pleine finesse de l'iPhone
   if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); layerKey = ''; }
-  cur = cur == null || still ? target : cur + (target - cur) * 0.02; // passage doux quand le score change
+  cur = cur == null || still ? target : cur + (target - cur) * 0.05; // passage doux quand le score change
   const t = contrast(cur), { s, oy, V } = geom(w, h, decor);
   const place = c => c.setTransform(d * s, 0, 0, d * s, 0, d * oy);
   const key = `${id}:${w}x${h}@${d}:${Math.round(t * 50)}:${Math.round(V.L)}:${Math.round(V.R)}:${Math.round(oy)}`;
-  const T = still ? 12 : ms / 1000;
+  const T = still ? 12 : clock;
   // Les plans fixes sont redessinés seulement quand le décor, la taille ou le score changent
   if (key !== layerKey) {
     layers = decor.plans.map((p, i) => {
@@ -109,9 +113,11 @@ function frame(ms) {
     if (p.fix) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layers[i], 0, 0); }
     else { place(ctx); ctx.save(); p.anim(ctx, t, T, V); ctx.restore(); }
   });
-  if (!still && !document.hidden) raf = requestAnimationFrame(frame);
+  if (speed && !document.hidden) timer = setTimeout(kick, FRAME_MS - 10); // l'écran ajoute quelques millisecondes
 }
-const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+// kick : redessine une image, même en pause ; wake : relance l'animation
+function kick() { clearTimeout(timer); timer = 0; if (!raf) raf = requestAnimationFrame(frame); }
+function wake() { lastTouch = performance.now(); if (cv && !raf && !timer) kick(); }
 
 // Aperçus du décor (Réglages) : une image fixe du cœur de la scène, gardée tant que rien ne change
 const previews = new Map();
@@ -139,7 +145,7 @@ export function updateScene() {
   const on = !!S.user && mode() !== 'off';
   document.body.classList.toggle('scene', on);
   document.body.classList.toggle('scene-nuit', on && !!DECORS[decorId()].nuit);
-  if (!on) { if (cv) { cancelAnimationFrame(raf); raf = 0; cv.remove(); cv = null; layers = []; } return; }
+  if (!on) { if (cv) { cancelAnimationFrame(raf); clearTimeout(timer); raf = timer = 0; cv.remove(); cv = null; layers = []; } return; }
   if (!cv) {
     cv = document.createElement('canvas'); cv.id = 'scene'; cv.setAttribute('aria-hidden', 'true');
     document.body.prepend(cv); ctx = cv.getContext('2d'); layerKey = '';
@@ -153,5 +159,6 @@ export const sceneDirty = () => { lastScore = 0; };
 
 addEventListener('resize', () => { layerKey = ''; kick(); previews.clear(); paintPreviews(); });
 addEventListener('decor-image', () => { layerKey = ''; kick(); previews.clear(); paintPreviews(); }); // une image du décor vient d'arriver
-document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
-reduced.addEventListener?.('change', kick);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+['pointerdown', 'pointermove', 'touchmove', 'wheel', 'keydown'].forEach(t => addEventListener(t, wake, { capture: true, passive: true }));
+reduced.addEventListener?.('change', wake);
