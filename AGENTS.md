@@ -159,7 +159,7 @@ Chaque information a une seule place :
 | Quoi | Où |
 |---|---|
 | ce qu'est l'app, modules, par où commencer | CLAUDE.md |
-| but, priorités et hors cadre | PRD.md, modifié seulement avec l'accord de l'utilisateur |
+| but, priorités et hors cadre | docs/PRD.md, modifié seulement avec l'accord de l'utilisateur |
 | comment c'est construit | ARCHITECTURE.md, dans le même commit que le code |
 | comment travailler | AGENTS.md |
 | ce qui reste à faire ou à tester, historique des versions | projet « App Brain » dans Brain (actions et frise) |
