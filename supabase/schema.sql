@@ -823,7 +823,7 @@ create or replace function public.parent_ok(p_parent uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select p_parent is null
       or not exists (select 1 from public.items i where i.id = p_parent)
-      or public.item_role(p_parent) in ('owner', 'edit');
+      or coalesce(public.item_role(p_parent) in ('owner', 'edit'), false); -- aucun droit : faux, jamais « inconnu » (guard_item le lirait comme un oui)
 $$;
 
 -- Un lien ajouté ou un élément déplacé ouvre l'accès à d'autres lignes : elles sont « touchées »
@@ -850,6 +850,120 @@ drop trigger if exists items_touch_related on public.items;
 create trigger items_touch_related after update of links, parent_id on public.items
   for each row execute function public.touch_related();
 
+-- L'élément est à moi : j'en suis propriétaire, ou propriétaire d'un ancêtre, ou compte agent de l'un d'eux
+create or replace function public.holds(p_parent uuid, p_user uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  with recursive up (user_id, parent_id, depth) as (
+    select p_user, p_parent, 0
+    union all
+    select i.user_id, i.parent_id, u.depth + 1
+    from public.items i join up u on i.id = u.parent_id
+    where u.depth < 12
+  )
+  select exists (
+    select 1 from up
+    where up.user_id = auth.uid()
+       or exists (select 1 from public.agent_grants g where g.owner_id = up.user_id and g.agent_id = auth.uid())
+  );
+$$;
+
+-- Contrôle des changements (schéma 34). Personne ne gagne un droit durable en rangeant, en liant ou en créant :
+--   1. créer au nom d'un autre : seulement dans un élément de cet autre, que je peux modifier (ou compte agent) ;
+--   2. ranger : il faut pouvoir modifier le nouveau parent, et l'élément d'un autre reste chez son propriétaire ;
+--   3. lier : un lien ajouté sans en avoir le droit est retiré, sans bloquer le reste de la modification.
+-- Une ligne inchangée sur ces points passe : une action confiée se coche même si son projet n'est pas partagé.
+-- Mêmes règles dans l'app : canPlace() et link() de js/core/store.js.
+create or replace function public.guard_item() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_mine boolean;
+  v_old  uuid[] := '{}';
+begin
+  -- serveur (raccourcis, purge, fonction brain) et triggers : hors contrôle
+  if auth.uid() is null or pg_trigger_depth() > 1 then return new; end if;
+
+  if tg_op = 'INSERT' then
+    -- « création ou mise à jour » d'une ligne existante : le contrôle se fait au passage en mise à jour
+    if exists (select 1 from public.items where id = new.id) then return new; end if;
+    if new.user_id is distinct from auth.uid()
+       and not exists (select 1 from public.agent_grants where owner_id = new.user_id and agent_id = auth.uid())
+       and not exists (select 1 from public.items p where p.id = new.parent_id and p.user_id = new.user_id
+                       and public.item_role(p.id) in ('owner', 'edit')) then
+      raise exception 'Création refusée : cet élément serait au nom d’un autre compte' using errcode = '42501';
+    end if;
+    if not public.parent_ok(new.parent_id) then
+      raise exception 'Rangement refusé : droit de modifier nécessaire' using errcode = '42501';
+    end if;
+    v_mine := public.holds(new.parent_id, new.user_id);
+  else
+    v_old := coalesce(old.links, '{}');
+    v_mine := public.holds(old.parent_id, old.user_id);
+    if new.parent_id is distinct from old.parent_id and new.parent_id is not null
+       and not (public.parent_ok(new.parent_id)
+                and (v_mine or exists (select 1 from public.items p where p.id = new.parent_id and p.user_id = old.user_id))) then
+      raise exception 'Rangement refusé : cet élément reste chez son propriétaire' using errcode = '42501';
+    end if;
+    -- rouvert : la suite demandée à spawn_next() n'a plus lieu d'être
+    if old.status = 'done' and new.status not in ('done', 'trashed') then new.meta := new.meta - 'next'; end if;
+  end if;
+
+  if not (coalesce(new.links, '{}') <@ v_old) then
+    new.links := array(
+      select x.l from unnest(new.links) with ordinality x (l, n)
+      where x.l = any (v_old)
+         or case when v_mine
+              then not exists (select 1 from public.items i where i.id = x.l) or public.item_role(x.l) is not null
+              else exists (select 1 from public.items i where i.id = x.l and i.user_id = new.user_id
+                           and public.item_role(i.id) in ('owner', 'edit')) end
+      order by x.n);
+  end if;
+  return new;
+end $$;
+drop trigger if exists items_guard on public.items;
+create trigger items_guard before insert or update on public.items
+  for each row execute function public.guard_item();
+
+-- Suite d'un élément répété, quand il est partagé ou terminé par un invité (schéma 34). L'app calcule les dates et les
+-- pose dans meta.next ; la base crée la copie chez le propriétaire, avec les mêmes partages. meta.from garde l'origine :
+-- rouvrir l'élément met la copie à la corbeille si elle n'a pas encore servi.
+create or replace function public.spawn_next() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_next jsonb := new.meta -> 'next';
+  v_meta jsonb;
+  v_id   uuid := gen_random_uuid();
+begin
+  if old.status = 'done' and new.status not in ('done', 'trashed') then
+    update public.items set status = 'trashed'
+    where user_id = new.user_id and status = 'active' and meta ->> 'from' = new.id::text;
+    return null;
+  end if;
+  if new.status <> 'done' or new.recurrence is null or jsonb_typeof(v_next) is distinct from 'object'
+     or (old.status = 'done' and old.meta -> 'next' is not distinct from v_next)
+     or exists (select 1 from public.items where user_id = new.user_id and status <> 'trashed' and meta ->> 'from' = new.id::text) then
+    return null;
+  end if;
+  v_meta := (new.meta - 'next') || jsonb_build_object('from', new.id);
+  -- créneau de travail : l'action associée n'est reprise que si elle est encore ouverte
+  if new.kind = 'work' and v_meta ->> 'task' is not null and not exists (
+       select 1 from public.items t where t.id::text = v_meta ->> 'task' and t.kind = 'task'
+         and t.parent_id = new.parent_id and t.status not in ('done', 'trashed')) then
+    v_meta := v_meta || '{"task": null}';
+  end if;
+  insert into public.items
+  select r.* from jsonb_populate_record(new, jsonb_build_object(
+    'id', v_id, 'status', 'active', 'meta', v_meta, 'created_at', now(),
+    'scheduled_date', v_next ->> 'scheduled_date', 'due_date', v_next ->> 'due_date', 'remind_at', v_next ->> 'remind_at',
+    'completed_at', null, 'completed_by', null, 'spent_sec', 0, 'timer_started_at', null,
+    'end_at', null, 'end_notified_at', null, 'reminded_at', null, 'day_order', null, 'focus', null)) r;
+  insert into public.shares (item_id, owner_id, user_id, role)
+  select v_id, s.owner_id, s.user_id, s.role from public.shares s where s.item_id = new.id;
+  return null;
+end $$;
+drop trigger if exists items_spawn_next on public.items;
+create trigger items_spawn_next after update of status, meta on public.items
+  for each row execute function public.spawn_next();
+
 -- Règles d'accès des éléments : le propriétaire, les invités du partage (rangement et liens),
 -- le propriétaire d'un ancêtre pour ce que ses invités y rangent, et le compte agent
 drop policy if exists "items_owner" on public.items;
@@ -862,20 +976,16 @@ create policy "items_select" on public.items
   for select to authenticated
   using (public.row_role(id, parent_id, user_id, links) is not null);
 
+-- L'app envoie « création ou mise à jour » : ces deux règles voient aussi les modifications ordinaires.
+-- Ce qui dépend d'un changement (rangement, liens, élément nouveau) est donc contrôlé par guard_item().
 create policy "items_insert" on public.items
   for insert to authenticated
-  with check (
-    public.row_role(id, parent_id, user_id, links) in ('owner', 'edit')
-    and public.parent_ok(parent_id)
-  );
+  with check (public.row_role(id, parent_id, user_id, links) in ('owner', 'edit'));
 
 create policy "items_update" on public.items
   for update to authenticated
   using (public.row_role(id, parent_id, user_id, links) in ('owner', 'edit'))
-  with check (
-    public.row_role(id, parent_id, user_id, links) in ('owner', 'edit')
-    and public.parent_ok(parent_id)
-  );
+  with check (public.row_role(id, parent_id, user_id, links) in ('owner', 'edit'));
 
 create policy "items_delete" on public.items
   for delete to authenticated
@@ -1030,7 +1140,8 @@ begin
   if tg_op = 'UPDATE' and coalesce(old.meta->>'assignee', '') ~ '^[0-9a-f-]{36}$' then v_old := (old.meta->>'assignee')::uuid; end if;
   select title into v_proj from public.items where id = new.parent_id;
   -- confiée (ou confiée à quelqu'un d'autre)
-  if v_to is distinct from v_old and v_to <> new.user_id and new.status not in ('done', 'trashed') then
+  -- rien pour celui qui vient d'agir (la suite d'une action répétée, créée quand il la coche)
+  if v_to is distinct from v_old and v_to <> new.user_id and v_to is distinct from auth.uid() and new.status not in ('done', 'trashed') then
     select name into v_who from public.profiles where id = new.user_id;
     insert into public.notices (user_id, item_id, title, body)
     values (v_to, new.id, coalesce(nullif(v_who, ''), 'Quelqu’un') || ' t’a confié une action',
@@ -1112,7 +1223,7 @@ $$;
 create or replace function public.brain_status() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'schema', 32, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
+    'schema', 34, -- à augmenter avec SCHEMA_VERSION de js/core/config.js
     'vapid', c.public_key is not null,
     'url', c.project_url,
     'cron', exists (select 1 from cron.job where jobname = 'brain-reminders'),
@@ -1164,7 +1275,7 @@ begin
   -- internes : jamais appelées depuis l'API
   foreach f in array array[
     'use_token(text, text)', 'brain_purge()', 'handle_new_user()', 'log_item_event()',
-    'touch_updated_at()', 'rearm_reminder()', 'keep_item_owner()', 'set_completed_by()', 'touch_related()', 'queue_notice()', 'queue_share_notice()', 'remind_audience(uuid)',
+    'touch_updated_at()', 'rearm_reminder()', 'keep_item_owner()', 'set_completed_by()', 'touch_related()', 'guard_item()', 'spawn_next()', 'holds(uuid, uuid)', 'queue_notice()', 'queue_share_notice()', 'remind_audience(uuid)',
     'icloud_store(uuid, text, text, jsonb)', 'icloud_keep(uuid, text[])'
   ] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);

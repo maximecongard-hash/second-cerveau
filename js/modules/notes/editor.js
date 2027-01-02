@@ -1,4 +1,4 @@
-import { esc, I, seg, md, domain, nowIso, createdTag } from '../../core/util.js';
+import { esc, I, seg, md, domain, urlCard, nowIso, createdTag } from '../../core/util.js';
 import { S, NULLABLE, newItem, saveItem, patch, canEdit, isMine, linked, liveAll } from '../../core/store.js';
 import { kindOwner } from '../../core/modules.js';
 import { SH, openEditor, dropDraft, hasDock, sheetBack, trailBack, route } from '../../core/ui.js';
@@ -11,7 +11,7 @@ import { shareBlock, sharesOf } from '../../core/share.js';
 // ---------------------------------------------------------------------------
 // Éditeur des notes et des signets
 // ---------------------------------------------------------------------------
-const linkCard = url => `<a class="link-card" href="${esc(url)}" target="_blank" rel="noopener">${I.external}<span>${esc(domain(url))}</span></a>`;
+const linkCard = url => urlCard(url, I.external);
 
 // Écriture : onglet « edit » de la fiche (le retour, le classement et « Lier à… » gardent cet onglet)
 const editing = it => canEdit(it) && (SH.tab === 'edit' || (!SH.tab && !it.title.trim() && !it.body.trim()));

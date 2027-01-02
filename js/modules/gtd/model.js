@@ -1,6 +1,6 @@
 import { uuid, today, parseYmd, addDays, daysBetween, ymd, nowIso, fmtDate } from '../../core/util.js';
 import { sb } from '../../core/config.js';
-import { S, meId, endAt, sameInstant, newItem, saveItem, patch, live, ofKind, ofKindAll, byTitle } from '../../core/store.js';
+import { S, meId, isMine, endAt, sameInstant, newItem, saveItem, patch, live, ofKind, ofKindAll, byTitle } from '../../core/store.js';
 import { toast, openEditor } from '../../core/ui.js';
 import { notifiesEnd } from '../../core/modules.js';
 
@@ -137,16 +137,25 @@ export function recDraftFor(it) {
 export const recRuleOf = d => (d.mode === 'nth' ? `nth:${d.n}:${d.wd}` : `monthday:${d.day}`);
 // Décale un instant de n jours en gardant l'heure locale, même à travers un changement d'heure
 const shiftDays = (iso, n) => { const d = new Date(iso); d.setDate(d.getDate() + n); return d.toISOString(); };
+// Renvoie la copie, ou ses seules dates quand c'est la base qui la crée.
 export function spawnNext(t) {
   const base = t.scheduled_date || t.due_date || today();
   const next = nextFuture(base, t.recurrence);
   const shift = s => (s ? addDays(s, daysBetween(base, next)) : null);
-  const copy = newItem({
-    ...t, id: uuid(), status: 'active', completed_at: null, completed_by: null, spent_sec: 0, timer_started_at: null, end_at: null, day_order: null, focus: null, created_at: nowIso(),
-    scheduled_date: shift(t.scheduled_date), due_date: shift(t.due_date),
+  const dates = {
+    scheduled_date: !t.scheduled_date && !t.due_date ? next : shift(t.scheduled_date), due_date: shift(t.due_date),
     remind_at: t.remind_at ? shiftDays(t.remind_at, daysBetween(base, next)) : null
+  };
+  // Élément d'un autre ou partagé directement : la base crée la suite chez son propriétaire, avec les mêmes partages
+  // (trigger spawn_next, schéma 34). Rouvrir l'élément la met à la corbeille.
+  if (!isMine(t) || S.shares.some(s => s.item_id === t.id)) {
+    patch(t.id, { meta: { ...(t.meta || {}), next: dates } });
+    return { id: null, ...dates };
+  }
+  const { next: _n, from: _f, ...meta } = t.meta || {};
+  const copy = newItem({
+    ...t, ...dates, meta: t.meta ? meta : null, id: uuid(), status: 'active', completed_at: null, completed_by: null, spent_sec: 0, timer_started_at: null, end_at: null, day_order: null, focus: null, created_at: nowIso()
   });
-  if (!t.scheduled_date && !t.due_date) copy.scheduled_date = next;
   // créneau de travail : l'action associée n'est reprise que si elle est encore ouverte
   if (t.kind === 'work' && copy.meta?.task && !openTaskOf(t)) copy.meta = { ...copy.meta, task: null };
   saveItem(copy);

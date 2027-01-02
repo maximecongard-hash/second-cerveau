@@ -192,7 +192,7 @@ Object.assign(ACTS, {
     liveLinkSearch($('#link-q').value);
   },
   'link-add': el => {
-    link(SH.linkFrom, el.dataset.id);
+    if (!link(SH.linkFrom, el.dataset.id)) return;
     toast('Lien ajouté');
     leavePicker();
   },

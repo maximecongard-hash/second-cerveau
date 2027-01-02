@@ -1,5 +1,5 @@
-import { $, esc, I, chip, pickChip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, domain, nowIso, createdTag } from '../../core/util.js';
-import { S, meId, isMine, NULLABLE, newItem, saveItem, patch, ofKind, ofKindAll, byTitle } from '../../core/store.js';
+import { $, esc, I, chip, pickChip, fRow, seg, sel, plural, today, addDays, fmtDate, fmtDur, urlCard, nowIso, createdTag } from '../../core/util.js';
+import { S, meId, isMine, NULLABLE, newItem, saveItem, patch, canPlace, ofKind, ofKindAll, byTitle } from '../../core/store.js';
 import { uploadImage } from '../../core/images.js';
 import { SH, sheet, showSheet, closeSheet, openEditor, renderEditor, toast, sheetHead, sheetBack, trailBack } from '../../core/ui.js';
 import { linksBlock } from '../../core/links.js';
@@ -16,13 +16,13 @@ import { sectionOptions, setMeta, sectionEditor, logEditor, sectionsOf } from '.
 // ---------------------------------------------------------------------------
 let capPreset = null;
 
-function projectOptions(cur) {
-  const ps = ofKind('project').filter(p => ['active', 'someday', 'clarify'].includes(p.status) || p.id === cur).sort(byTitle);
+function projectOptions(cur, it) {
+  const ps = ofKind('project').concat(it && !isMine(it) ? ofKindAll('project').filter(p => !isMine(p)) : []).filter(p => !it || canPlace(it, p.id)).filter(p => ['active', 'someday', 'clarify'].includes(p.status) || p.id === cur).sort(byTitle);
   const shared = cur && !ps.some(p => p.id === cur) ? S.items.get(cur) : null; // projet partagé par quelqu'un d'autre
   return [['', 'Aucun'], ...(shared ? [shared] : []).concat(ps).map(p => [p.id, p.title + (p.status === 'someday' ? ' (un jour)' : '')])];
 }
 function media(it) {
-  return `${it.image_path ? `<img class="cap-img" data-img="${esc(it.image_path)}" alt="">` : ''}${it.url ? `<a class="link-card" href="${esc(it.url)}" target="_blank" rel="noopener">${I.link}<span>${esc(domain(it.url))}</span></a>` : ''}`;
+  return `${it.image_path ? `<img class="cap-img" data-img="${esc(it.image_path)}" alt="">` : ''}${it.url ? urlCard(it.url, I.link) : ''}`;
 }
 function editorHead(it) {
   const kinds = [['task', 'Action'], ['project', 'Projet'], ...(kindOwner('note') ? [['note', 'Note']] : [])];
@@ -79,7 +79,7 @@ function workEditor(it) {
   const done = it.status === 'done';
   return `${sheetHead('Travail sur un projet')}
     <div class="fields">
-      ${fRow('Projet', sel('parent_id', it.parent_id, projectOptions(it.parent_id)))}
+      ${fRow('Projet', sel('parent_id', it.parent_id, projectOptions(it.parent_id, it)))}
       ${it.parent_id ? fRow('Action', sel('wtask', cur?.id || '', [['', 'Aucune'], ...ts.map(t => [t.id, t.title + (t.status === 'done' ? ' (faite)' : '')])])) : ''}
       ${fRow('Prévu le', `<div class="date-line"><input type="date" data-f="scheduled_date" value="${it.scheduled_date || ''}"><input type="time" data-f="scheduled_time" value="${it.scheduled_time || ''}"></div>`)}
       ${fRow('Durée', sel('duration_min', it.duration_min, [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [180, '3 h'], [240, '4 h']]))}
@@ -132,8 +132,8 @@ export function openAdd(pid, sid, type) {
 // Un réglage : son nom, ses pastilles, puis un complément éventuel
 export const ef = (label, chips, after = '') => `<div class="ef"><div class="ef-l">${label}</div>${chips ? `<div class="chips wrap">${chips}</div>` : ''}${after}</div>`;
 // Projets proposés en pastilles : tous s'ils tiennent, sinon les cinq derniers utilisés ; le reste dans « Autre… »
-export function projectChoices(cur) {
-  const all = projectOptions(cur).slice(1);
+export function projectChoices(cur, it) {
+  const all = projectOptions(cur, it).slice(1);
   const main = all.filter(([id]) => id === cur || ['active', 'clarify'].includes(S.items.get(id)?.status));
   let keep = main;
   if (main.length > 6) {
@@ -181,7 +181,7 @@ function tabQuand(it) {
         <button class="chip" data-act="timer-reset">Remettre à zéro</button></div>`) : '');
 }
 function tabRanger(it) {
-  const { shown, more } = projectChoices(it.parent_id), who = assigneeOf(it);
+  const { shown, more } = projectChoices(it.parent_id, it), who = assigneeOf(it);
   return ef('Statut', [['active', 'À faire'], ['waiting', 'En attente'], ['someday', 'Un jour']].map(([v, l]) => setChip('status', v, l, it.status === v)).join(''),
       it.status === 'waiting' ? `<input class="ef-input" data-f="waiting_for" id="f-waiting_for" value="${esc(it.waiting_for || '')}" placeholder="Attendu de… (personne, organisme)" aria-label="Attendu de" autocomplete="off">` : '')
     + ef('Projet', choices('parent_id', it.parent_id, shown, more, 'Autre projet'))
