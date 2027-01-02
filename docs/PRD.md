@@ -50,7 +50,7 @@ Ils n'évoluent que lorsque l'essentiel est terminé et vérifié.
 ## Technique et design
 
 HTML, CSS et JavaScript sans framework, Supabase, GitHub Pages. À ne pas changer sans l'accord de Maxime.
-Détail : [ARCHITECTURE.md](ARCHITECTURE.md). Style « carnet » : [AGENTS.md](AGENTS.md), « Direction artistique ».
+Détail : [ARCHITECTURE.md](../ARCHITECTURE.md). Style « carnet » : [AGENTS.md](../AGENTS.md), « Direction artistique ».
 
 ## Une idée qui n'est pas ici
 
