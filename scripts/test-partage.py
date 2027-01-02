@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test du partage (schéma 27) sur le vrai Supabase, sans toucher au compte du propriétaire.
+"""Test du partage et de ses protections (schéma 34) sur le vrai Supabase, sans toucher au compte du propriétaire.
 
 Deux comptes jouent les rôles :
   - le compte agent (BRAIN_AGENT_EMAIL / BRAIN_AGENT_PASSWORD) crée des éléments À LUI (user_id = agent)
@@ -61,13 +61,14 @@ def check(label, ok, detail=""):
 
 st, d = call("POST", "/rest/v1/rpc/brain_status", owner_jwt, {})
 schema = d.get("schema") if isinstance(d, dict) else None
-if schema is None or schema < 27:
-    sys.exit(f"Schéma {schema} sur Supabase : recoller supabase/schema.sql (27 attendu) avant le test.")
+if schema is None or schema < 34:
+    sys.exit(f"Schéma {schema} sur Supabase : recoller supabase/schema.sql (34 attendu) avant le test.")
 
-ids = {k: str(uuid.uuid4()) for k in ["D", "P", "A", "N", "L", "L2", "X", "T"]}
+ids = {k: str(uuid.uuid4()) for k in ["D", "P", "A", "N", "L", "L2", "X", "T", "C"]}
 def item(k, kind, title, parent=None, links=()):
     return {"id": ids[k], "user_id": owner_id, "kind": kind, "title": f"TEST partage {title}",
-            "parent_id": ids[parent] if parent else None, "links": [ids[x] for x in links]}
+            "parent_id": ids[parent] if parent else None, "links": [ids[x] for x in links],
+            "recurrence": None, "scheduled_date": None, "meta": None}  # mêmes colonnes partout : l'API l'exige dans un lot
 
 rows = [
     item("D", "area", "domaine"),
@@ -78,6 +79,8 @@ rows = [
     item("L2", "note", "note liée à la note liée"),          # deux sauts : ne doit PAS suivre
     item("X", "note", "note privée"),                        # sans rapport : jamais visible
     item("T", "task", "action seule"),                       # partagée seule
+    {**item("C", "task", "action confiée", "X"),             # confiée, répétée, rangée dans un élément non partagé
+     "recurrence": "daily", "scheduled_date": "2030-01-01", "meta": {"assignee": guest_id}},
 ]
 created_by_guest = []
 shares = []
@@ -98,7 +101,7 @@ def guest_patch(k, fields):
 
 try:
     st, d = call("POST", "/rest/v1/items", owner_jwt, rows, prefer="return=minimal")
-    check("Le propriétaire crée 8 éléments de test", st in (200, 201), str(d))
+    check("Le propriétaire crée 9 éléments de test", st in (200, 201), str(d))
 
     check("Avant partage, l'invitée ne voit rien", guest_sees() == set())
 
@@ -145,9 +148,50 @@ try:
     st, d = call("PATCH", f"/rest/v1/items?id=eq.{gid}", guest_jwt, {"parent_id": ids["X"]}, prefer="return=representation")
     check("Elle ne peut pas ranger son action dans la note privée", not (st == 200 and d))
 
+    nid = str(uuid.uuid4())
+    st, d = call("POST", "/rest/v1/items", guest_jwt, {"id": nid, "user_id": guest_id, "kind": "note", "title": "TEST partage intrus",
+                 "parent_id": ids["X"]}, prefer="return=minimal")
+    if st in (200, 201):
+        created_by_guest.append(nid)
+    check("Elle ne peut pas créer un élément dans la note privée", st not in (200, 201))
+
     st, d = share("T", "edit")
     check("Partage d'une action seule", st == 200, str(d))
     check("Elle voit l'action seule", ids["T"] in guest_sees())
+
+    # Protections du schéma 34. put : « création ou mise à jour » de la ligne entière, comme le fait l'app
+    def read(i, jwt=owner_jwt):
+        st, d = call("GET", f"/rest/v1/items?select=*&id=eq.{i}", jwt)
+        return d[0] if st == 200 and d else None
+    def put(jwt, row):
+        st, d = call("POST", "/rest/v1/items", jwt, row, prefer="resolution=merge-duplicates,return=minimal")
+        return st in (200, 201, 204), str(d)
+    gp, fake = str(uuid.uuid4()), str(uuid.uuid4())
+    created_by_guest.append(gp)
+    put(guest_jwt, {"id": gp, "user_id": guest_id, "kind": "project", "title": "TEST partage projet de l'invitée"})
+    ok, d = put(guest_jwt, {"id": fake, "user_id": owner_id, "kind": "note", "title": "TEST partage faux", "parent_id": gp})
+    if ok:
+        created_by_guest.append(fake)
+    check("Elle ne peut pas créer un élément au nom du propriétaire", not ok)
+    ok, d = put(guest_jwt, {**read(ids["T"]), "links": [ids["X"]], "body": "lien tenté"})
+    t = read(ids["T"])
+    check("Lier un élément caché : le lien est retiré, le reste est gardé", ok and t["links"] == [] and t["body"] == "lien tenté", d)
+    check("L'élément caché reste caché", ids["X"] not in guest_sees())
+    ok, d = put(guest_jwt, {**read(ids["T"]), "parent_id": gp})
+    check("Elle ne peut pas ranger chez elle l'action du propriétaire", not ok and read(ids["T"])["parent_id"] is None)
+
+    share("C", "edit")
+    c = read(ids["C"], guest_jwt)
+    ok, d = put(guest_jwt, {**c, "status": "done", "meta": {**c["meta"], "next": {"scheduled_date": "2030-01-02"}}})
+    check("Action confiée dans un projet non partagé : elle la coche", ok and read(ids["C"])["status"] == "done", d)
+    st, kids = call("GET", f"/rest/v1/items?select=*&meta->>from=eq.{ids['C']}", owner_jwt)
+    for i, k in enumerate(kids if st == 200 else []):
+        ids[f"suite{i}"] = k["id"]
+    check("Action répétée : une seule suite, chez le propriétaire, à la bonne date",
+          st == 200 and len(kids) == 1 and kids[0]["user_id"] == owner_id and kids[0]["scheduled_date"] == "2030-01-02", str(st))
+    check("La suite lui est aussi partagée", ids.get("suite0") in guest_sees())
+    ok, d = put(guest_jwt, {**read(ids["C"], guest_jwt), "status": "active"})
+    check("Rouvrir l'action met la suite à la corbeille", ok and read(ids.get("suite0", ids["C"]))["status"] == "trashed", d)
 
     st, d = call("PATCH", f"/rest/v1/items?id=eq.{ids['P']}", owner_jwt, {"links": []}, prefer="return=minimal")
     check("Lien retiré : la note liée disparaît chez elle", ids["L"] not in guest_sees())
@@ -159,6 +203,8 @@ finally:
         call("PATCH", f"/rest/v1/items?id=eq.{gid}", guest_jwt, {"status": "trashed"}, prefer="return=minimal")
     for sid in shares:
         call("DELETE", f"/rest/v1/shares?id=eq.{sid}", owner_jwt)
+    # les partages recopiés sur la suite d'une action répétée
+    call("DELETE", "/rest/v1/shares?item_id=in.(" + ",".join(ids.values()) + ")", owner_jwt)
     st, _ = call("PATCH", "/rest/v1/items?id=in.(" + ",".join(ids.values()) + ")", owner_jwt,
                  {"status": "trashed"}, prefer="return=minimal")
     left = guest_sees()

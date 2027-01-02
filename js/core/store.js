@@ -69,7 +69,7 @@ export function newItem(fields = {}) {
 export const meId = () => S.user?.id || S.uid;
 // Compte agent : les éléments du propriétaire qui m'a désigné comptent comme les miens (je les vois et les modifie partout)
 export const isMine = it => !it.user_id || it.user_id === meId() || S.grants.includes(it.user_id);
-// Mêmes règles que row_role() du schéma 27 : le partage suit le rangement (parent_id, à toutes les profondeurs)
+// Mêmes règles que row_role() de schema.sql : le partage suit le rangement (parent_id, à toutes les profondeurs)
 // et les liens directs (un saut, « modifier » au plus ; un lien posé depuis l'élément d'un autre propriétaire ne compte pas)
 const RANK = { owner: 3, edit: 2, view: 1 };
 const best = (a, b) => ((RANK[b] || 0) > (RANK[a] || 0) ? b : a);
@@ -99,6 +99,12 @@ export function roleOf(it) {
   return role;
 }
 export const canEdit = it => ['owner', 'edit'].includes(roleOf(it));
+// Ranger un élément ici est permis (mêmes règles que guard_item() du schéma 34) : il faut pouvoir modifier l'endroit,
+// et l'élément d'un autre reste chez son propriétaire, sinon on garderait l'accès après la fin du partage.
+export function canPlace(it, parentId) {
+  const p = S.items.get(parentId);
+  return !p || (canEdit(p) && (treeRole(it) === 'owner' || p.user_id === it.user_id));
+}
 const denied = () => toast('Lecture seule : ce partage ne permet pas de modifier');
 
 // Instant de fin d'un créneau (heure locale de l'appareil) pour la notification de fin ; null s'il n'y a rien à notifier
@@ -140,6 +146,7 @@ export function patch(id, p, opts) {
   const it = S.items.get(id);
   if (!it) return null;
   if (!canEdit(it)) { denied(); return it; }
+  if (p.parent_id && p.parent_id !== it.parent_id && !canPlace(it, p.parent_id)) { toast('Cet élément reste dans les projets de son propriétaire'); return it; }
   // Report : une date prévue déjà échue repoussée plus tard compte pour un report (meta.postponed)
   if (p.scheduled_date && it.scheduled_date && it.scheduled_date <= ymd(new Date()) && p.scheduled_date > it.scheduled_date && !('meta' in p)) {
     p = { ...p, meta: { ...(it.meta || {}), postponed: (it.meta?.postponed | 0) + 1 } };
@@ -183,9 +190,15 @@ export function linkedIds(id) {
 }
 export const linked = id => linkedIds(id).map(i => S.items.get(i)).filter(i => i && i.status !== 'trashed');
 export function link(a, b) {
-  const it = S.items.get(a);
-  if (!it || a === b || !S.items.has(b) || linkedIds(a).includes(b)) return;
-  patch(a, { links: [...(it.links || []), b] });
+  let it = S.items.get(a), to = S.items.get(b);
+  if (!it || a === b || !to || linkedIds(a).includes(b)) return false;
+  // Un lien posé sur l'élément d'un autre y donnerait un accès durable : il se pose de mon côté, et ouvre alors le mien
+  if (treeRole(it) !== 'owner' && treeRole(to) === 'owner') {
+    if (!confirm(`Ce lien rendra « ${to.title || 'Sans titre'} » visible par les personnes qui ont accès à « ${it.title || 'Sans titre'} ». Continuer ?`)) return false;
+    [it, to] = [to, it];
+  }
+  patch(it.id, { links: [...(it.links || []), to.id] });
+  return true;
 }
 export function unlink(a, b) {
   for (const [x, y] of [[a, b], [b, a]]) {

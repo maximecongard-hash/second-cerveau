@@ -1,4 +1,4 @@
-import { esc, I, empty, chip, plain, domain, fmtAgo, sec, itemDateHtml } from '../../core/util.js';
+import { esc, I, empty, chip, plain, domain, webUrl, fmtAgo, sec, itemDateHtml } from '../../core/util.js';
 import { S, live, ofKind, itemTags, findByTitle } from '../../core/store.js';
 import { groupOf } from './groups.js';
 import { planHTML } from './plan.js';
@@ -45,7 +45,7 @@ export function bookmarkRow(b) {
     <div class="row-main"><div class="row-title">${pinMark(b)}${bmTitle(b)}</div>${itemDateHtml(b)}
     ${snippet ? `<div class="row-snippet">${esc(snippet)}</div>` : ''}
     <div class="row-meta">${shareMeta(b)}${b.url && b.title ? `<span>${esc(domain(b.url))}</span>` : ''}${read ? '<span>Lu</span>' : ''}${projMeta(b)}${tagsMeta(b)}${linkMeta(b)}</div></div>
-    ${b.url ? `<a class="icon-btn open-btn" data-act="open-url" href="${esc(b.url)}" target="_blank" rel="noopener" aria-label="Ouvrir le lien">${I.external}</a>` : ''}
+    ${webUrl(b.url) ? `<a class="icon-btn open-btn" data-act="open-url" href="${webUrl(b.url)}" target="_blank" rel="noopener" aria-label="Ouvrir le lien">${I.external}</a>` : ''}
   </div>`;
 }
 export const anyRow = it => (it.kind === 'bookmark' ? bookmarkRow(it) : noteRow(it));

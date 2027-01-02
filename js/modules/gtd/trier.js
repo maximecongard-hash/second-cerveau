@@ -1,4 +1,4 @@
-import { $, esc, I, md, empty, pickChip, domain, today, addDays, nowIso, fmtDate, fmtAgo } from '../../core/util.js';
+import { $, esc, I, md, empty, pickChip, urlCard, today, addDays, nowIso, fmtDate, fmtAgo } from '../../core/util.js';
 import { S, meId, canEdit, newItem, saveItem, patch, ofKind } from '../../core/store.js';
 import { SH, render, toast, route, openEditor, closeSheet } from '../../core/ui.js';
 import { kindOwner } from '../../core/modules.js';
@@ -64,7 +64,7 @@ export function clarifyView(arg) {
     : `<div class="clar-head"><span>Capturé ${fmtAgo(it.created_at)}${it.source === 'shortcut' ? ' · raccourci' : ''}</span>${count}</div>
       <textarea class="clar-title" id="clar-title" rows="2" data-inline="title" data-id="${it.id}" aria-label="Titre">${esc(it.title)}</textarea>
       ${it.body ? `<div class="md">${md(it.body)}</div>` : ''}
-      ${it.url ? `<a class="link-card" href="${esc(it.url)}" target="_blank" rel="noopener">${I.link}<span>${esc(domain(it.url))}</span></a>` : ''}
+      ${it.url ? urlCard(it.url, I.link) : ''}
       ${it.image_path ? `<img class="cap-img" data-img="${esc(it.image_path)}" alt="">` : ''}`;
   return {
     title: isNew ? 'Noter' : 'Trier',
@@ -90,7 +90,7 @@ export function clarifyView(arg) {
 function placeRows(d, c) {
   const plus = (v, label) => `<button class="chip chip-new ${d.add === v ? 'open' : ''}" data-act="clar-set" data-k="add" data-v="${v}" aria-expanded="${d.add === v}">+ ${label}</button>`;
   const form = (v, ph) => (d.add === v ? `<form class="clar-add" data-form="clar-add"><input class="ef-input" id="clar-addName" data-clar="addName" value="${esc(d.addName)}" placeholder="${ph}" aria-label="${ph}" enterkeyhint="done" autocomplete="off"><button class="btn">Créer</button></form>` : '');
-  const { shown, more } = projectChoices(d.parent_id);
+  const { shown, more } = projectChoices(d.parent_id, S.items.get(d.id));
   let html = ef('Projet', shown.map(([v, l]) => c('parent_id', v, l)).join('')
     + (more.length ? pickChip('Autre…', false, `<select data-clar="parent_id" aria-label="Autre projet"><option value="" selected disabled>Autre projet</option>${more.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>`) : '')
     + plus('project', 'Projet'), form('project', 'Nom du projet'));

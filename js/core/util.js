@@ -59,6 +59,11 @@ export function fmtAgo(iso) {
   return d === 1 ? 'hier' : `il y a ${d} j`;
 }
 export function domain(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } }
+// Adresse d'un élément, prête pour href : http et https seulement. Le reste (« javascript: »…) s'affiche sans pouvoir s'ouvrir.
+export const webUrl = u => (/^https?:\/\//i.test(String(u ?? '').trim()) ? esc(String(u).trim()) : '');
+export const urlCard = (u, icon) => (webUrl(u)
+  ? `<a class="link-card" href="${webUrl(u)}" target="_blank" rel="noopener">${icon}<span>${esc(domain(u))}</span></a>`
+  : `<span class="link-card">${icon}<span>${esc(u)}</span></span>`);
 export const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
 export const I = {
@@ -112,15 +117,24 @@ export const I = {
 // ---------------------------------------------------------------------------
 // Markdown minimal (titres, gras, italique, listes, liens, [[wikiliens]], #tags)
 // ---------------------------------------------------------------------------
+// Sécurité : chaque code ou lien reconnu est mis de côté dès qu'il est fabriqué (repère \uE000n\uE001), puis remis à la fin.
+// Une règle ne relit donc jamais le HTML d'une autre : un texte piégé ne peut pas sortir d'un attribut.
+const styled = s => s
+  .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+  .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
 function inlineMd(s, known) {
-  return s
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
-    .replace(/\[\[([^\]]+)\]\]/g, (m, t) => `<a class="wiki${known && !known(t) ? ' missing' : ''}" data-act="wiki" data-title="${t}">${t}</a>`)
-    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-    .replace(/(^|\s)(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
-    .replace(/(^|\s)#([\p{L}\d_-]+)/gu, '$1<span class="tag">#$2</span>');
+  const kept = [];
+  const keep = html => `\uE000${kept.push(html) - 1}\uE001`;
+  const out = s.replace(/[\uE000\uE001]/g, '')
+    .replace(/`([^`]+)`|\[\[([^\]]+)\]\]|\[([^\]]+)\]\((https?:[^)\s]+)\)|(^|\s)(https?:\/\/(?:[^\s<*]|\*(?=[\w/]))+)/g, (m, code, wiki, label, href, sp, url) => {
+      if (code) return keep(`<code>${code}</code>`);
+      if (wiki) return keep(`<a class="wiki${known && !known(wiki) ? ' missing' : ''}" data-act="wiki" data-title="${wiki}">${wiki}</a>`);
+      if (label) return keep(`<a href="${href}" target="_blank" rel="noopener">${styled(label)}</a>`);
+      return sp + keep(`<a href="${url}" target="_blank" rel="noopener">${url}</a>`);
+    });
+  return styled(out)
+    .replace(/(^|\s)#([\p{L}\d_-]+)/gu, '$1<span class="tag">#$2</span>')
+    .replace(/\uE000(\d+)\uE001/g, (m, n) => kept[n]);
 }
 // known(titre échappé) : dit si un [[titre]] mène quelque part ; sinon il est montré « à créer »
 export function md(src, known = null) {

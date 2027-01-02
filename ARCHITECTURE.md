@@ -122,7 +122,7 @@ La barre des modules ramène à la dernière page vue dans chaque module, à la 
 - `queueRender()` regroupe les rendus. Le HTML est reconstruit à chaque fois : ne rien garder dans le DOM.
 - **Présentation sur téléphone** (`skin`, moins de 900 px, fin de `styles.css`) : `cards` pose chaque élément sur une carte pleine (`.grp` : une carte par rayon, lignes séparées par un filet), `leaf` pose la vue entière sur une seule carte (Agenda). Aucun texte ne doit rester directement sur le décor : tout nouveau bloc d'une vue `cards` s'ajoute à la liste des cartes. Sans `skin`, la feuille translucide laisse passer 20 % du décor.
 - **Fiche ancrée** (`dock`, texte du volet vide) : la vue garde sa liste à gauche et la fiche `#sheet` reste ouverte à droite, sans voile. `S.ui.dock` retient la fiche ouverte par vue. Après chaque rendu, `refreshDock()` la rouvre, ou la redessine si elle a changé ailleurs, jamais pendant une saisie. Une feuille sans élément (menu, dossier) passe par-dessus : `showSheet({ over: true })`. Dans l'app, ouvrir depuis une liste (`fresh`) ne crée pas de retour.
-- Texte de l'utilisateur : toujours `esc()`, ou `md()` pour le Markdown.
+- Texte de l'utilisateur : toujours `esc()`, ou `md()` pour le Markdown ; adresse : `webUrl()` ou `urlCard()`.
 
 ### Réagir
 
@@ -318,9 +318,17 @@ Un partage est une ligne de `shares` : élément, propriétaire, invité, droit 
 - le **rangement** : tout ce qui est rangé dans l'élément, à toutes les profondeurs. Ce qu'un invité y range appartient aussi au propriétaire ;
 - les **liens directs** : un seul saut, « modifier » au plus. Un lien posé depuis l'élément d'un autre propriétaire n'ouvre rien. Les `[[ ]]` ne partagent rien.
 
-Ranger dans un parent demande le droit de le modifier. Ne se partagent pas seuls : `recipe`, `shop_item`, `week_dish` (par le foyer), `section`, `plog` (par leur projet).
+Ranger dans un parent demande le droit de le modifier. **Personne ne gagne un droit durable** en créant, rangeant ou liant (trigger `guard_item`) :
 
-**Les mêmes règles sont écrites deux fois, à garder en phase** : `row_role`, `tree_role`, `parent_ok` dans `schema.sql`, et `roleOf` dans `store.js`.
+- créer au nom d'un autre : seulement dans un élément de cet autre, modifiable par soi (ou compte agent) ;
+- l'élément d'un autre reste dans les éléments de son propriétaire, sinon l'invité garderait l'accès après la fin du partage ;
+- un lien ajouté sans droit est retiré sans bloquer le reste. Dans l'app, lier l'élément d'un autre à une de ses notes pose le lien de son côté, après confirmation : sa note devient visible.
+
+Ces contrôles ne portent que sur ce qui change : l'app envoie des « création ou mise à jour », et une règle d'insertion plus stricte bloquerait les modifications ordinaires.
+
+Ne se partagent pas seuls : `recipe`, `shop_item`, `week_dish` (par le foyer), `section`, `plog` (par leur projet).
+
+**Les mêmes règles sont écrites deux fois, à garder en phase** : `row_role`, `tree_role`, `parent_ok`, `guard_item` dans `schema.sql`, et `roleOf`, `canPlace`, `link` dans `store.js`.
 
 ### Chez l'invité
 
@@ -333,6 +341,8 @@ Seul le propriétaire confie (`openAssign`). `meta.assignee` = la personne ; `me
 - **Chez la personne** : dans l'Agenda si l'action est datée ; sinon dans « À regarder » jusqu'à « Vu » (pref `assignSeen`), puis dans « À faire ».
 - **Chez le propriétaire** : « En attente », sous « Confiées ».
 - **Avis** : le trigger `queue_notice` remplit `notices` quand l'action est confiée, ou terminée par quelqu'un d'autre ; `brain/reminders` les envoie.
+
+- **Répétée** : si l'élément est partagé directement ou appartient à un autre, l'app pose les dates suivantes dans `meta.next` et c'est le trigger `spawn_next` qui crée la suite chez le propriétaire, avec les mêmes partages. `meta.from` garde l'origine ; rouvrir l'élément met la suite à la corbeille.
 
 ### Nouveau partage et rappels partagés
 
@@ -371,11 +381,11 @@ Photos : bucket privé `captures`, dans `<compte>/` (app) ou `inbox/<clé>/` (ra
 | `share_item` | app : partager |
 | `remind_audience` | fonction `brain` : qui reçoit un rappel |
 | `brain_status`, `brain_setup` | app : Réglages > Installation |
-| `row_role`, `tree_role`, `item_role`, `parent_ok` | règles d'accès de `items` |
+| `row_role`, `tree_role`, `item_role`, `parent_ok`, `holds` | règles d'accès et contrôle de `items` |
 
 ### Triggers de `items`
 
-Fixer `updated_at`, réarmer un rappel déplacé, garder le propriétaire, noter qui a terminé, « toucher » les éléments ouverts par un lien ou un rangement (pour que l'invité les reçoive), écrire l'historique, préparer les avis.
+Fixer `updated_at`, réarmer un rappel déplacé, garder le propriétaire, noter qui a terminé, « toucher » les éléments ouverts par un lien ou un rangement (pour que l'invité les reçoive), écrire l'historique, préparer les avis, contrôler création, rangement et liens (`guard_item`), créer la suite d'un élément répété partagé (`spawn_next`).
 
 ### Tâches planifiées (`pg_cron`)
 
@@ -409,6 +419,8 @@ Une seule Edge Function, « Verify JWT » désactivé : chaque route vérifie el
 - Le mot de passe d'app iCloud est chiffré (AES-GCM) avec une clé tirée de `service_role`, absente de la base ; il ne part que vers `*.icloud.com`. Changer `service_role` oblige à reconnecter iCloud.
 - La clé `service_role` n'existe que dans la fonction `brain`. `config.js` et `widget/Brain.js` ne contiennent que la clé publique.
 - Sans compte (`anon`), seules les fonctions derrière une clé ou un jeton sont ouvertes : `capture`, `capture_activity`, `sync_events`, `widget_today`, `calendar_feed`, `capture_token_valid`, plus le dépôt de fichiers dans `inbox/<clé>/`. Ne pas élargir.
+- Un texte ou un lien peut venir d'un autre compte : `md()` ne relit jamais le HTML qu'elle fabrique, et une adresse passe par `webUrl()` ou `urlCard()` (http et https seulement).
+- Seconde barrière : la règle `Content-Security-Policy` d'`index.html`. Pas de code dans la page (`onclick=`, `<script>` sans fichier) ; une nouvelle adresse externe s'y ajoute.
 - `is_admin` et `agent_grants` ne s'accordent que dans le SQL Editor.
 - Risques connus : README, partie 10.
 
