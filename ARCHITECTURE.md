@@ -58,7 +58,7 @@ Quatre idées suffisent pour s'y retrouver :
 | `supabase/functions/brain/index.ts` | la seule fonction serveur |
 | `raccourcis/` | raccourcis iOS signés, fabriqués par `build.py` (sur Mac) |
 | `widget/Brain.js` | widget Scriptable |
-| `scripts/` | `check.py` (avant commit), `brain-read.sh` et `brain-write.sh` (compte agent), `test-partage.py`, `bivouac/` (scène 3D qui a produit `decor/` : `serve.py`, puis `render()` et `sprite()` dans la console de la page) |
+| `scripts/` | `check.py` (avant commit), `brain-read.sh` et `brain-write.sh` (compte agent), `test-partage.py`, `sauvegarde.py` et `test-sauvegarde.py` (copie chiffrée, README partie 12), `bivouac/` (scène 3D qui a produit `decor/` : `serve.py`, puis `render()` et `sprite()` dans la console de la page) |
 
 ### Cœur (`js/core/`)
 
@@ -412,6 +412,7 @@ Une seule Edge Function, « Verify JWT » désactivé : chaque route vérifie el
 - **Calendrier Apple** : Calendrier vers Brain par iCloud (CalDAV), en lecture et en écriture ; sans connexion, l'ancien raccourci « Agenda Apple » remplit encore `events` en lecture seule. Brain vers Calendrier : les abonnements ICS existants marchent jusqu'à leur révocation, l'app n'en crée plus. Un événement avec des invités ne se modifie pas depuis Brain, et l'heure d'une série entière non plus. Essais sans réseau : `node scripts/test-icloud.mjs`.
 - **Notifications** : Web Push sans service tiers. Il faut l'app installée sur l'écran d'accueil. Un toucher ouvre `#/open/<id>`.
 - **Fond d'écran** : `seriousness()` note la semaine de 0 à 100 (tâches, échéances, sport) ; le décor change avec la note (« Ciel du bivouac » est un simple dégradé, plus profond en mode sombre). Prefs `scene` (`anim`, `still`, `off`) et `decor`. L'animation est volontairement lente (`FRAME_MS`) et se met en pause après 8 s sans activité (`IDLE_MS`) : à 30 images par seconde en continu, elle occupait la moitié d'un cœur du Mac.
+- **Sauvegarde** : `scripts/sauvegarde.py`, lancé chaque heure par launchd sur le Mac, fait une copie par jour (`pg_dump` par le relais de Supabase, photos, image AES-256). Il s'exécute depuis une copie dans `~/Library/Application Support/Brain-sauvegarde`, pour ne pas dépendre de la branche en cours. macOS lui interdit de lister iCloud Drive et de toucher aux fichiers créés par une autre app : il tient sa liste dans `copies.txt`. Une table ajoutée dans `public` est copiée d'office ; une nouvelle zone de stockage, non.
 
 ## 10. Sécurité
 
@@ -422,6 +423,7 @@ Une seule Edge Function, « Verify JWT » désactivé : chaque route vérifie el
 - Un texte ou un lien peut venir d'un autre compte : `md()` ne relit jamais le HTML qu'elle fabrique, et une adresse passe par `webUrl()` ou `urlCard()` (http et https seulement).
 - Seconde barrière : la règle `Content-Security-Policy` d'`index.html`. Pas de code dans la page (`onclick=`, `<script>` sans fichier) ; une nouvelle adresse externe s'y ajoute.
 - `is_admin` et `agent_grants` ne s'accordent que dans le SQL Editor.
+- Les accès de la sauvegarde sont dans le trousseau du Mac, jamais dans un fichier ni un argument de commande. Une restauration sur le vrai projet est refusée par le script.
 - Risques connus : README, partie 10.
 
 ## 11. Recettes
