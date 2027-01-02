@@ -20,6 +20,7 @@ Stack : HTML, CSS et modules ES natifs, sans build ni npm. Hébergement GitHub P
 9. [Comptes et partage](#9-comptes-et-partage)
 10. [Risques connus](#10-risques-connus)
 11. [Développement](#11-développement)
+12. [Sauvegarde et restauration](#12-sauvegarde-et-restauration)
 
 ---
 
@@ -308,6 +309,7 @@ Choix assumés, faibles pour un usage entre comptes de confiance :
 | `supabase/functions/brain/` | la fonction unique |
 | `raccourcis/`, `widget/` | raccourcis iOS signés et leur script ; widget Scriptable |
 | `scripts/check.py` | vérifications avant un commit |
+| `scripts/sauvegarde.py` | sauvegarde chiffrée et restauration (partie 12) |
 | `ARCHITECTURE.md` | comment l'app est construite |
 | `AGENTS.md`, `CLAUDE.md` | consignes pour les agents de code |
 
@@ -339,3 +341,58 @@ L'app se sert depuis son cache : **sans nouvelle version, personne ne reçoit le
 ### Refaire les raccourcis
 
 Sur un Mac : `python3 raccourcis/build.py`. Le script les signe avec l'outil `shortcuts`. La clé d'accès est demandée à l'installation, jamais écrite dans les fichiers. À refaire si `capture()`, l'URL Supabase ou la clé publique changent.
+
+---
+
+## 12. Sauvegarde et restauration
+
+L'offre gratuite de Supabase ne fait pas de sauvegarde. Un Mac en fait une chaque jour, chiffrée, dans **iCloud Drive > Sauvegardes Brain** (`Brain-AAAA-MM-JJ.dmg`).
+
+- **Contenu** : tous les comptes, éléments, partages, réglages, l'historique, les photos, et le code de la base.
+- **Quand** : une fois par jour, dès que le Mac est allumé et connecté.
+- **Gardé** : les 30 dernières copies, et la première de chacun des 12 derniers mois.
+- **Alerte** : une notification sur le Mac après 3 jours sans copie réussie.
+
+Le **mot de passe de sauvegarde** ouvre les copies. Sans lui, elles sont illisibles : garde-le à deux endroits.
+
+### Installer
+
+Il faut [Postgres.app](https://postgresapp.com) avec PostgreSQL 17 (à ne pas enlever ensuite), le mot de passe de la base (Supabase > Database > Settings) et une clé secrète `sb_secret_` nommée « sauvegarde » (Settings > API Keys).
+
+```bash
+/usr/bin/python3 scripts/sauvegarde.py acces
+/usr/bin/python3 scripts/sauvegarde.py installer
+```
+
+`acces` demande les trois accès et les range dans le trousseau du Mac, jamais dans un fichier. `installer` active la copie quotidienne ; à relancer si `sauvegarde.py` change ou si le dossier du code est déplacé. Si tu changes le mot de passe de la base ou la clé, relance `acces`.
+
+### Contrôler
+
+```bash
+/usr/bin/python3 scripts/sauvegarde.py verifier
+/usr/bin/python3 scripts/sauvegarde.py essai
+```
+
+`verifier` rouvre la dernière copie et contrôle chaque fichier. `essai` la recharge dans une base temporaire du Mac, compare chaque ligne, puis efface tout. À faire de temps en temps. Le journal est dans `~/Library/Application Support/Brain-sauvegarde/journal.txt`.
+
+### Restaurer
+
+La restauration se fait toujours dans un **autre** projet Supabase, neuf et vide ; le script refuse le vrai. Elle a été essayée entre bases locales, pas encore dans un vrai projet Supabase.
+
+1. Crée le projet (région `eu-west-3`) et colle `supabase/schema.sql` dans son SQL Editor.
+2. Range ses deux accès dans le trousseau. Chaque commande demande la valeur : d'abord le mot de passe de la base, puis la clé secrète.
+
+```bash
+security add-generic-password -U -s brain-restauration -a base -w
+security add-generic-password -U -s brain-restauration -a service -w
+```
+
+3. Recharge la copie, avec la référence du nouveau projet :
+
+```bash
+/usr/bin/python3 scripts/sauvegarde.py restaurer "chemin/vers/Brain-AAAA-MM-JJ.dmg" --projet REFERENCE
+```
+
+4. Termine à la main : fonction `brain` (partie 2, étape 5), `config.js`, notifications, connexion iCloud, raccourcis et widget.
+
+Sur un nouveau Mac, range d'abord le mot de passe de sauvegarde : `security add-generic-password -U -s brain-sauvegarde -a copie -w`. Sans le script, une copie s'ouvre aussi par double-clic ; `lisible/` contient les éléments en JSON.

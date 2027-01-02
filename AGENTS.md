@@ -33,6 +33,7 @@ python3 -m http.server 5173
 - Écritures de test seulement sur des éléments marqués « TEST agent », mis à la corbeille ensuite. Ne jamais tester sur le compte réel.
 - Pas de tests automatisés de l'interface : vérifier à la main en largeur mobile (~390 px), en clair et en sombre, puis lire la console (une erreur d'import casse toute l'app).
 - Partage : `python3 scripts/test-partage.py` (compte agent et compte de test `BRAIN_TEST_EMAIL` / `BRAIN_TEST_PASSWORD` dans `.env.local`).
+- Sauvegarde : `/usr/bin/python3 scripts/test-sauvegarde.py` (bases locales, fausses données) ; à lancer aussi quand `schema.sql` change. Si `sauvegarde.py` change, relancer `sauvegarde.py installer`.
 - Avant chaque commit : `python3 scripts/check.py`.
 
 ## Publier une nouvelle version
